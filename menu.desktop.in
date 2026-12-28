@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=Revolution Isolated
+GenericName=Private game session
+Comment=Open Sober and selected local apps in a private display
+Keywords=Sober;Roblox;Isolated;Flatpak;AppImage;
+Icon=io.local.RevolutionIsolated
+Exec="@COMMAND@" open
+Terminal=false
+Categories=Game;
+StartupNotify=false
+Actions=Start;Show;Stop;Demo;
+
+[Desktop Action Start]
+Name=Start or show session
+Exec="@COMMAND@" open
+
+[Desktop Action Show]
+Name=Show viewer
+Exec="@COMMAND@" menu-show
+
+[Desktop Action Stop]
+Name=Stop session…
+Exec="@COMMAND@" menu-stop
+
+[Desktop Action Demo]
+Name=Test with spinning gears
+Exec="@COMMAND@" menu-demo
+

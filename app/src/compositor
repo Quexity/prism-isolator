@@ -1,0 +1,31 @@
+#!/bin/bash
+# This file is sourced inside the new namespaces. Never use the host compositor.
+case "$PRIVATE_BACKEND" in
+ kwin)
+    caps=$(kwin_wayland --help 2>&1)
+    [[ $caps == *--virtual* ]] || { echo "KWin lacks --virtual; use Weston"; exit 1; }
+    extra=()
+    for opt in --no-lockscreen --no-global-shortcuts --no-kactivities; do
+      if [[ $caps == *"$opt"* ]]; then extra+=("$opt"); fi
+    done
+    kwin_wayland --virtual --width 1280 --height 720 "${extra[@]}" --socket private-wl &
+    k=$! ;;
+ weston|local-weston)
+    weston_cmd=(/usr/bin/weston)
+    if [[ $PRIVATE_BACKEND == local-weston ]]; then
+        l=/runtime/lib/x86_64-linux-gnu
+        modules=("$l"/libweston-*/headless-backend.so)
+        [[ ${#modules[@]} == 1 && -f ${modules[0]} ]]
+        d=${modules[0]%/*}
+        weston_cmd=(env "LD_LIBRARY_PATH=$l:$l/weston" WESTON_DATA_DIR=/runtime/share/weston
+          "WESTON_MODULE_MAP=headless-backend.so=$d/headless-backend.so;gl-renderer.so=$d/gl-renderer.so;kiosk-shell.so=$l/weston/kiosk-shell.so"
+          /runtime/bin/weston)
+    fi
+    caps=$("${weston_cmd[@]}" --help 2>&1)
+    extra=()
+    if [[ $caps == *--fake-seat* ]]; then extra+=(--fake-seat); fi
+    "${weston_cmd[@]}" --no-config --backend=headless-backend.so --use-gl --shell=kiosk-shell.so --idle-time=0 --width=1280 --height=720 --socket=private-wl "${extra[@]}" &
+    k=$! ;;
+ *) echo "Unknown private display backend"; exit 1 ;;
+esac
+echo "Private compositor $PRIVATE_BACKEND"

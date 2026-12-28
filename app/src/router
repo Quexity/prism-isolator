@@ -1,0 +1,10 @@
+#!/bin/sh
+# Inside Revolution's private Flatpak. Only forward supported Sober URIs.
+set -eu
+[ "$#" -eq 1 ] && [ "$DISPLAY" = :83 ] || exit 1
+case "$1" in roblox:*|roblox-player:*) ;; *) exit 1;; esac
+exec /usr/bin/flatpak-spawn --host --clear-env --directory="$HOME" \
+  --env=HOME="$HOME" --env=USER="$USER" --env=PATH=/usr/local/bin:/usr/bin:/bin \
+  --env=XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" --env=DISPLAY=:83 \
+  --env=DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
+  --env=XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth" /usr/local/bin/xdg-open "$1"

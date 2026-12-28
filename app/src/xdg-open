@@ -1,0 +1,10 @@
+#!/bin/bash
+# Installed only inside the private mount namespace. No host browser fallback.
+set -eu
+[[ $# == 1 && ${DISPLAY:-} == :83 && -S /tmp/.X11-unix/X83 && -f /lab/options ]]
+case $1 in
+  roblox:*|roblox-player:*) ;;
+  *) echo 'Only Roblox protocol links are supported in the private session' >&2; exit 1;;
+esac
+source /lab/options
+exec "${f[@]}" "$game_scope" --branch=stable --arch=x86_64 --command=sober "$game" -- "$1"

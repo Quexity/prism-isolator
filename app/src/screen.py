@@ -1,0 +1,88 @@
+"""Private session end of the local viewer. No listening sockets or clipboard."""
+import ctypes as c
+import os, sys, time, threading, subprocess as sp
+from PIL import ImageGrab, ImageDraw
+
+mode=sys.argv[1]
+if (os.getenv("LAB_PRIVATE")!="1" or os.getenv("DISPLAY")!=":83" or
+    os.readlink("/proc/self/ns/net")==os.getenv("OUTER_NETWORK") or
+    any(os.path.exists(p) for p in ("/dev/input","/dev/uinput","/tmp/.X11-unix/X0"))):
+    sys.exit("Missing private display")
+x=c.CDLL("libX11.so.6")
+t=c.CDLL("libXtst.so.6")
+x.XOpenDisplay.restype=c.c_void_p
+d=c.c_void_p(x.XOpenDisplay(b":83"))
+if not d: sys.exit("No private X connection")
+root=x.XDefaultRootWindow(d)
+W,H=1280,720
+keys=set()
+buttons=set()
+def send(kind,num,down):
+    held=keys if kind=="key" else buttons
+    f=t.XTestFakeKeyEvent if kind=="key" else t.XTestFakeButtonEvent
+    if not down and num not in held: return
+    (held.add if down else held.discard)(num)
+    f(d,num,int(down),0)
+from function_keys import FunctionKeys
+fn=FunctionKeys(x,d,root,keys,send)
+def reset():
+    fn.physical.clear()
+    for k in keys.copy(): send("key",k,False)
+    for b in buttons.copy(): send("button",b,False)
+    x.XFlush(d)
+def frame(selected=""):
+    pic=ImageGrab.grab(xdisplay=":83").convert("RGB")
+    if pic.size!=(W,H): raise RuntimeError("Unexpected desktop dimensions")
+    a,b=c.c_ulong(),c.c_ulong()
+    u,v,i,j,m=(c.c_int() for _ in range(5))
+    x.XQueryPointer(d,root,*(c.byref(k) for k in (a,b,u,v,i,j,m)))
+    px,py=u.value,v.value
+    ImageDraw.Draw(pic).polygon([(px,py),(px+3,py+16),(px+7,py+10),(px+15,py+9)],fill="white",outline="black")
+    if mode in ("start","demo"):
+        note=tasks.message.encode("utf8") if mode=="start" else b""
+        target=fn.target()
+        focused=tracked=""
+        if mode=="start":
+            for key,ids in tasks.ids.copy().items():
+                child=tasks.running.get(key)
+                if child and child.poll() is None:
+                    if key==selected: tracked=key
+                    if target in ids: focused=key
+        data=target.to_bytes(4,"big")+focused.encode("ascii").ljust(32,b"\0")+tracked.encode("ascii").ljust(32,b"\0")
+        sys.stdout.buffer.write(data+note[:188].ljust(188,b"\0"))
+    sys.stdout.buffer.write(pic.tobytes())
+    sys.stdout.buffer.flush()
+from tasks import Tasks
+if mode!="start":
+    sp.Popen(["glxgears","-geometry","480x320+190+160"],stdin=sp.DEVNULL,stdout=sp.DEVNULL)
+    time.sleep(.7)
+    if mode=="demo" and os.path.exists("/lab/monitor.py") and os.getenv("LAB_UI_CHECK")=="1":
+        sp.Popen(["python3","-u","/lab/monitor.py"],stdin=sp.DEVNULL,stdout=sys.stderr)
+else:
+    sp.run(["xsetroot","-solid","#172437"])
+    sp.run(["xset","s","off"])
+    tasks=Tasks()
+print("Viewer channel ready",file=sys.stderr)
+try:
+    for line in sys.stdin:
+        for p in sys.argv[2:]: os.kill(int(p),0)
+        cmd,*args=line.split()
+        if cmd=="quit": break
+        if cmd=="frame": frame(args[0] if args else "")
+        elif cmd=="release": reset()
+        elif cmd=="fn" and mode in ("start","demo") and len(args)==3:
+            fn.handle(int(args[0]),args[1],int(args[2]))
+        elif cmd=="move":
+            u,v=map(int,args)
+            t.XTestFakeMotionEvent(d,0,max(0,min(W-1,u)),max(0,min(H-1,v)),0)
+        elif cmd in ("key","button"):
+            if mode=="demo" and os.getenv("LAB_UI_CHECK")=="1":
+                print("test-event",cmd,file=sys.stderr)
+            num,down=map(int,args)
+            if (8<=num<=255 if cmd=="key" else 1<=num<=7): send(cmd,num,down)
+        elif cmd in ("open","focus") and mode=="start" and len(args)==1: tasks.request(cmd,args[0])
+        elif cmd=="settings-test" and mode=="check":
+            sp.run(["bash","/lab/settings-test"],stdin=sp.DEVNULL,stdout=sys.stderr,check=True)
+        x.XFlush(d)
+finally:
+    reset()

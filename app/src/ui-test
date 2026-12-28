@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+[[ $DISPLAY == :83 && $LAB_PRIVATE == 1 && ! -S /tmp/.X11-unix/X0 ]]
+mkdir -p /tmp/ui/{src,logs}
+cp -R /lab/. /tmp/ui/src
+cp /entry /tmp/ui/isolate
+cd /tmp/ui
+printf "%s" "$PRIVATE_BACKEND" >backend
+if [[ $PRIVATE_BACKEND == local-weston ]]; then
+    mkdir -p "$HOME/.local/share/revolution-isolated-runtime"
+    ln -s /runtime "$HOME/.local/share/revolution-isolated-runtime/usr"
+    touch "$HOME/.local/share/revolution-isolated-runtime/.revolution-runtime"
+fi
+LAB_UI_CHECK=1 ./isolate demo &
+pid=$!
+trap 'tail -15 logs/demo-session.log || true' ERR
+for ((i=0;i<100;i++)); do
+  kill -0 "$pid"
+  grep -qs 'Viewer channel ready' logs/demo-session.log && break
+  sleep .15
+done
+sleep .5
+wid=$(xdotool search --onlyvisible --name '^Revolution Isolated.*Demo' | head -1)
+echo "Private GTK viewer on outer disposable X server $wid"
+./isolate status
+python3 - <<'PY'
+from PIL import ImageGrab
+import time,hashlib
+def snap():
+    return hashlib.sha256(ImageGrab.grab(xdisplay=":83").crop((160,130,700,620)).tobytes()).digest()
+a=snap()
+time.sleep(.5)
+assert a!=snap(), "viewer not updating"
+print("PASS animated GUI preview")
+PY
+# Both this viewer and its child X server are disposable. No KDE handles exist here.
+[[ $(readlink /proc/self/ns/net) != "$OUTER_NETWORK" && -f /lab/session ]]
+coords=$(cat logs/control-position)
+[[ $coords =~ ^[0-9]+\ [0-9]+$ ]]
+xdotool mousemove --window "$wid" "${coords% *}" "${coords#* }" click 1
+sleep .2
+xdotool mousemove --window "$wid" 350 390 click 1 key b
+sleep .4
+grep -q 'test-event button' logs/demo-session.log
+grep -q 'test-event key' logs/demo-session.log
+echo 'PASS Control session forwarded test click and key'
+xdotool windowminimize "$wid"
+sleep .4
+xprop -id "$wid" _NET_WM_STATE | grep HIDDEN
+first=$(wc -l <logs/demo-session.log)
+sleep 1.5
+xprop -id "$wid" _NET_WM_STATE | grep HIDDEN
+count=$(tail -n "+$((first+1))" logs/demo-session.log | grep '^focused-sample' | sort -u | wc -l)
+echo "Distinct focused GPU frames captured while viewer hidden: $count"
+[[ $count -ge 5 ]]
+xdotool windowactivate "$wid"
+sleep .6
+n=$(grep -c 'test-event' logs/demo-session.log)
+xdotool mousemove --window "$wid" 360 390 click 1 key b
+sleep .4
+[[ $(grep -c 'test-event' logs/demo-session.log) == "$n" ]]
+echo 'PASS controls locked after focus loss'
+./isolate stop
+wait "$pid"
+./isolate status
+echo 'PASS private demo minimise, restore and stop'

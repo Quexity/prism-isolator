@@ -1,0 +1,351 @@
+#!/usr/bin/python3
+"""Local, fixed-frame viewer. Only input events over this window can go inward."""
+import fcntl, os, sys, subprocess as sp, time, signal, threading, queue, hashlib
+from pathlib import Path
+W,H=1280,720
+mode=sys.argv[1]
+lock=open("logs/viewer.lock","a+")
+stop=Path("logs/stop-request")
+try:
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except BlockingIOError:
+    if mode=="stop":
+        stop.touch()
+        print("Stop requested for this project's viewer")
+        sys.exit(0)
+    if mode=="status":
+        print("Private viewer running")
+        sys.exit(0)
+    sys.exit("An isolated viewer is already running")
+if mode in ("status","stop"):
+    print("Private viewer stopped")
+    sys.exit(0)
+stop.unlink(missing_ok=True)
+if mode=="start":
+    running=sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
+    from catalog import Registry
+    registry=Registry(Path(Path("state-path").read_text())/"catalog")
+    if "org.vinegarhq.Sober" in running:
+        sys.exit("Close your normal Sober session before using start. It was left untouched.")
+log=open("logs/"+mode+"-session.log","w")
+proc=sp.Popen(["bash","src/sandbox",mode],stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
+def send(msg):
+    proc.stdin.write((msg+"\n").encode("ascii"))
+    proc.stdin.flush()
+def receive():
+    header=proc.stdout.read(256) if mode in ("start","demo") else b""
+    buf=proc.stdout.read(W*H*3)
+    if len(buf)!=W*H*3: raise RuntimeError("Private display ended. See "+log.name)
+    if mode=="check": return buf
+    if len(header)!=256: raise RuntimeError("Private focus status unavailable")
+    def field(i,j): return header[i:j].rstrip(b"\0").decode(errors="replace")
+    return int.from_bytes(header[:4],"big"),field(4,36),field(36,68),field(68,256),buf
+def quit_now(*_):
+    raise SystemExit(0)
+signal.signal(signal.SIGTERM,quit_now)
+
+def check():
+    import gi
+    gi.require_version("GdkPixbuf","2.0")
+    from gi.repository import GdkPixbuf,GLib
+    hashes=set()
+    for i in range(6):
+        if i==2: time.sleep(1)
+        send("frame")
+        buf=receive()
+        pb=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
+        hashes.add(hashlib.sha256(pb.get_pixels()).digest())
+        time.sleep(.1)
+    if len(hashes)<5: raise RuntimeError("No live frames")
+    print("PASS",len(hashes),"distinct GPU frames over viewer pipe including a 1 second pause",flush=True)
+    send("settings-test")
+    send("frame")
+    receive()
+    print("PASS private settings launch. See "+log.name,flush=True)
+
+def gui():
+    import gi
+    gi.require_version("Gtk","3.0")
+    gi.require_version("Gdk","3.0")
+    from gi.repository import Gtk,Gdk,GdkPixbuf,GLib
+    GLib.set_prgname("io.local.RevolutionIsolated")
+    GLib.set_application_name("Revolution Isolated")
+    Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
+    win=Gtk.Window(title="Revolution Isolated  ·  "+mode)
+    show=Path("show-request")
+    show.unlink(missing_ok=True)
+    hide=Path("hide-request")
+    win.set_title("Revolution Isolated" + ("  ·  Demo" if mode=="demo" else ""))
+    monitor=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+    work=monitor.get_workarea()
+    initial=(min(1280,max(780,work.width-48)),min(922,max(420,work.height-92)))
+    win.set_default_size(*initial)
+    layout=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    win.add(layout)
+    def section(name):
+        row=Gtk.Box(spacing=8,margin_start=14,margin_end=14,margin_top=6,margin_bottom=6)
+        heading=Gtk.Label(xalign=0)
+        heading.set_markup("<b>"+name+"</b>")
+        heading.set_size_request(92,-1)
+        row.pack_start(heading,False,False,0)
+        layout.pack_start(row,False,False,0)
+        layout.pack_start(Gtk.Separator(),False,False,0)
+        return row
+    bar=section("Session")
+    status=Gtk.Label(label="Starting…",xalign=0,ellipsize=3)
+    bar.pack_start(status,True,True,0)
+    def btn(title,callback,tip):
+        b=Gtk.Button(label=title)
+        b.set_can_focus(False)
+        b.set_tooltip_text(tip)
+        b.connect("clicked",lambda *_:callback())
+        bar.pack_start(b,False,False,0)
+        return b
+    focused=tracked=""
+    active=False
+    stopped=False
+    collapsed=False
+    saved_size=initial
+    target=0
+    last_frame=0.
+    physical={}
+    control=Gtk.ToggleButton(label="Control session")
+    control.set_can_focus(False)
+    control.set_tooltip_text("Forward keyboard and pointer input over the preview until focus leaves this window")
+    bar.pack_start(control,False,False,0)
+    bar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,4)
+    def set_preview(visible):
+        nonlocal collapsed,saved_size
+        if stopped or visible!=collapsed: return
+        release()
+        collapsed=not visible
+        if visible:
+            canvas.show()
+            win.resize(*saved_size)
+        else:
+            saved_size=win.get_size()
+            canvas.hide()
+            win.resize(saved_size[0],1)
+        update()
+    def restart():
+        if stopped:
+            os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
+    def stop_now():
+        nonlocal stopped,active
+        if stopped: return
+        release()
+        if mode=="start":
+            dialog=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
+                buttons=Gtk.ButtonsType.CANCEL,text="Stop the private session?")
+            dialog.format_secondary_text("This closes all private apps. Save any work first.")
+            dialog.add_button("Stop session",Gtk.ResponseType.OK)
+            ok=dialog.run()==Gtk.ResponseType.OK
+            dialog.destroy()
+            if not ok: return
+        stopped=True
+        active=False
+        canvas.hide()
+        win.resize(win.get_size()[0],1)
+        pic.clear()
+        shutdown()
+        if mode=="start": feedback("Start a session to open apps")
+        update()
+    start_button=btn("Start",restart,"Start a new private session")
+    show_button=btn("Show",lambda:set_preview(True),"Show the private display")
+    hide_button=btn("Hide",lambda:set_preview(False),"Collapse the preview and keep apps running")
+    stop_button=btn("Stop",stop_now,"Close all private apps")
+    stop_button.get_style_context().add_class("destructive-action")
+    if mode=="start":
+        from collection import install_ui
+        apps=section("Apps")
+        imports=section("Import")
+        feedback=install_ui(win,apps,imports,registry,send,lambda:release())
+    # Buttons intentionally send just one tap even with physical input locked.
+    keybar=section("Function keys")
+    def available():
+        return bool(active and target and proc.poll() is None and win.get_mapped()
+                    and win.is_active() and time.monotonic()-last_frame<.8)
+    def tap(b,number):
+        if available(): send(f"fn {number} tap {target}")
+    for first in (1,5,9):
+        group=Gtk.Box(homogeneous=True)
+        group.get_style_context().add_class("linked")
+        group.set_size_request(204,-1)
+        keybar.pack_start(group,False,False,0)
+        for number in range(first,first+4):
+            b=Gtk.Button(label=f"F{number}")
+            b.set_can_focus(False)
+            b.set_focus_on_click(False)
+            b.set_tooltip_text(f"Send F{number} once to the focused private app")
+            b.connect("clicked",tap,number)
+            group.pack_start(b,True,True,0)
+    keyhint=Gtk.Label(label="Waiting for private focus",xalign=0,ellipsize=3)
+    keyhint.get_style_context().add_class("dim-label")
+    keybar.pack_start(keyhint,True,True,6)
+    canvas=Gtk.Overlay()
+    area=Gtk.EventBox()
+    area.set_size_request(320,180)
+    area.set_can_focus(True)
+    area.get_style_context().add_class("view")
+    pic=Gtk.Image()
+    pic.set_halign(Gtk.Align.CENTER)
+    pic.set_valign(Gtk.Align.CENTER)
+    canvas.add(area)
+    canvas.add_overlay(pic)
+    canvas.set_overlay_pass_through(pic,True)
+    layout.pack_start(canvas,True,True,0)
+    def fit():
+        w,h=area.get_allocated_width(),area.get_allocated_height()
+        scale=min(w/W,h/H)
+        width,height=max(1,int(W*scale)),max(1,int(H*scale))
+        return width,height,(w-width)//2,(h-height)//2
+    def release(*_):
+        nonlocal target
+        target=0
+        keybar.set_sensitive(False)
+        physical.clear()
+        if not stopped and proc.poll() is None: send("release")
+        control.set_active(False)
+        return False
+    def changed(b):
+        if b.get_active(): area.grab_focus()
+        else:
+            physical.clear()
+            if not stopped and proc.poll() is None: send("release")
+        update()
+    def update():
+        enabled=available()
+        running=active and not stopped
+        status_text="Stopped" if stopped else "Starting…" if not running else (
+            "Running  ·  Preview hidden" if collapsed else
+            "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
+        if status.get_text()!=status_text: status.set_text(status_text)
+        name=feedback.names.get(focused) if mode=="start" else None
+        hint=("Send once to "+(name or "the focused private app")) if enabled else "No active private window"
+        if keyhint.get_text()!=hint: keyhint.set_text(hint)
+        for button,can in ((start_button,stopped),(show_button,running and collapsed),
+                (hide_button,running and not collapsed),(stop_button,not stopped),
+                (control,running and not collapsed),(keybar,enabled)):
+            if button.get_sensitive()!=can: button.set_sensitive(can)
+        if mode=="start": feedback.state(running,tracked)
+    control.connect("toggled",changed)
+    win.connect("focus-out-event",release)
+    def hide_viewer(*_):
+        release()
+        win.hide()
+        print("Viewer hidden",flush=True)
+    update()
+
+    win.connect("destroy",lambda *_: Gtk.main_quit())
+    area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK |
+                    Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK)
+    def event(widget,e):
+        if not (control.get_active() and win.is_active()): return False
+        E=Gdk.EventType
+        if e.type in (E.KEY_PRESS,E.KEY_RELEASE):
+            code=e.hardware_keycode
+            if e.type==E.KEY_RELEASE and code in physical:
+                send(f"fn {physical.pop(code)} up 0")
+            elif Gdk.KEY_F1<=e.keyval<=Gdk.KEY_F12:
+                if e.type==E.KEY_PRESS and code not in physical and available():
+                    number=e.keyval-Gdk.KEY_F1+1
+                    physical[code]=number
+                    send(f"fn {number} down {target}")
+            else:
+                send("key %d %d"%(code,e.type==E.KEY_PRESS))
+        else:
+            width,height,left,top=fit()
+            inside=left<=e.x<left+width and top<=e.y<top+height
+            if not inside and e.type!=E.BUTTON_RELEASE: return True
+            if inside: send("move %d %d"%((e.x-left)*W/width,(e.y-top)*H/height))
+            if e.type in (E.BUTTON_PRESS,E.BUTTON_RELEASE):
+                send("button %d %d"%(e.button,e.type==E.BUTTON_PRESS))
+            if e.type==E.SCROLL:
+                n=4 if e.direction==Gdk.ScrollDirection.UP else 5
+                send(f"button {n} 1"); send(f"button {n} 0")
+        return True
+    for sig in ("motion-notify-event","button-press-event","button-release-event","scroll-event"):
+        area.connect(sig,event)
+    for sig in ("key-press-event","key-release-event"): win.connect(sig,event)
+    q=queue.Queue(maxsize=1)
+    def reader():
+        try:
+            while True: q.put(receive())
+        except Exception as e: q.put(e)
+    threading.Thread(target=reader,daemon=True).start()
+    pending=False
+    failed=[]
+    def refresh():
+        nonlocal active,pending,target,last_frame,focused,tracked
+        if stop.exists(): Gtk.main_quit(); return False
+        if hide.exists():
+            hide.unlink(missing_ok=True)
+            hide_viewer()
+        if show.exists():
+            show.unlink(missing_ok=True)
+            win.show()
+            win.deiconify()
+            win.present()
+            print("Viewer presented",flush=True)
+        if stopped: return True
+        if proc.poll() is not None:
+            failed.append("Session ended. See "+log.name)
+            Gtk.main_quit(); return False
+        if not q.empty():
+            buf=q.get()
+            if isinstance(buf,Exception):
+                failed.append(str(buf)); Gtk.main_quit(); return False
+            target,focused,tracked,note,buf=buf
+            last_frame=time.monotonic()
+            if mode=="start": feedback(note)
+            if not collapsed:
+                pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
+                width,height,_,_=fit()
+                if (width,height)!=(W,H):
+                    pix=pix.scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
+                pic.set_from_pixbuf(pix)
+            pending=False
+            active=True
+        update()
+        if not pending and win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED:
+            if not collapsed or time.monotonic()-last_frame>.20:
+                selected=feedback.selected() if mode=="start" else ""
+                send("frame "+(selected or ""))
+                pending=True
+        return True
+    GLib.timeout_add(90,refresh)
+    win.show_all()
+    if mode=="demo" and os.getenv("LAB_UI_CHECK")=="1":
+        def test_position():
+            if not control.is_sensitive(): return True
+            box=control.get_allocation()
+            pos=control.translate_coordinates(win,box.width//2,box.height//2)
+            Path("logs/control-position").write_text("%d %d"%pos)
+            return False
+        GLib.timeout_add(100,test_position)
+    Gtk.main()
+    if failed: sys.exit(failed[0])
+
+def shutdown():
+    if proc.stdin.closed: return
+    try:
+        send("quit")
+        proc.stdin.close()
+    except (BrokenPipeError,OSError): pass
+    # Closing the read end also releases an unfinished frame write.
+    proc.stdout.close()
+    try: proc.wait(timeout=5)
+    except sp.TimeoutExpired:
+        os.killpg(proc.pid,signal.SIGTERM)
+        try: proc.wait(timeout=3)
+        except sp.TimeoutExpired:
+            os.killpg(proc.pid,signal.SIGKILL)
+            proc.wait()
+
+try:
+    if mode=="check": check()
+    else: gui()
+finally:
+    shutdown()
+    stop.unlink(missing_ok=True)
+    log.close()

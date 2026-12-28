@@ -1,0 +1,62 @@
+# Revolution Isolated 1.2.1
+
+A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. Upload buttons open local file pickers. They do not transmit any files.
+
+## Install
+
+Use a terminal in the directory containing the installer. Run as your regular user.
+
+    python3 Revolution-Isolated-1.2.1.pyz --check
+    python3 Revolution-Isolated-1.2.1.pyz
+
+Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+
+The app menu entry is **Revolution Isolated**. Open it to start or restore the viewer. The menu also offers Start, Show, Stop and a spinning gears test. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+
+## Choose and open apps
+
+1. Use **Upload Flatpak**, **Upload AppImage**, **Upload .deb**, **Upload .py** or **Upload folder**. Choose only trusted software. For folders, select the project directory, then choose the Python entry script from its tree. All files including hidden files become part of the snapshot. Keep secrets and virtual environments out of it.
+2. Check the preview, launch target, scope, architecture, version or branch, and SHA-256. The digest identifies the copy. Compare it to the publisher's release. File structure alone cannot authenticate a publisher. Cancel discards staging files. Confirming registers a private copy. No selected program is run at import.
+3. Select a name in the shared dropdown. **Open app** launches it in the private display. **Focus app** raises a tracked window. Focus tracking uses newly mapped X11 windows and may miss splash screens, daemonizing programs, slow launches or multiple windows. You can also interact with a visible window via **Control session**.
+4. Use **Edit app** to rename, change a folder entry or a supported Debian executable, set arguments for native formats, and choose autostart. A dot marks autostart. Quote arguments with spaces. There is no shell expansion. Changes apply on the next launch. Close the guest normally before relaunching. Sober starts first if enabled. Imported apps start only after Open or explicit autostart opt-in.
+5. **Remove** unregisters the selected import. It leaves running processes, original files, snapshots and profiles untouched. Sober is required but you can turn its autostart off. To update a snapshot, close its app, remove its registration and import the new copy.
+
+**Control session** forwards keyboard and pointer input over the preview while the viewer has focus. It starts off. Focus loss or Hide releases held inputs. **Hide** folds away the preview, leaving your apps and the toolbar running. **Show** brings it back. The separate CLI hide command hides the entire window. Reopen the application menu entry or use CLI show to restore it. **Stop** ends the private session and leaves a stopped controller. **Start** opens a new session. Close the window to exit entirely. The preview scales to fit while the private display stays at 1280 × 720.
+
+## Function keys
+
+The F1–F12 row above the display sends one short key press and release to the currently focused private window. This works even while normal keyboard and pointer forwarding is off. Use Focus app first if needed. Selecting a name alone does not switch focus. The buttons disable when focus or the preview is unavailable. Focus is checked again on the private server before each press.
+
+Turn on Control session for physical keys. F1–F12 received by the GTK viewer are mapped by key name on the private display. System shortcuts, media keys and Fn-lock can prevent a physical F-key event from reaching GTK. The buttons work independently. Apps that ignore X11 input or require a particular internal focus may still ignore shortcuts. No host key grabs or desktop shortcut changes are used.
+
+## Supported imports
+
+- **Flatpak** accepts x86_64 single-file application bundles with valid application metadata and an already installed matching runtime. On confirmation, Flatpak installs offline into a dedicated per-user store. The installed commit must match the bundle. No normal desktop entry, overrides or remotes are added to the usual store. Generic apps get a restricted X11 launch without network, desktop portals, host bus or direct GPU access. Apps that require them, including some GTK image loaders, can fail. System runtime lookup was tested. User-only runtime lookup is experimental. No flatpakref, runtime bundles or automatic dependency downloads.
+- **Optional Revolution** uses Upload Flatpak. Only the official x86_64 master bundles for v0.9d-hotfix5 and v0.9d-hotfix6 with the pinned SHA-256 are accepted by this build. Other versions need review before using the private Sober integration. Existing normal installations and private settings stay in place. Importing a verified copy reconnects the app to the existing private profile. Opening it first runs its private backend check. Do not enable autostart until you have reviewed its settings.
+- **AppImage** requires an x86_64 type 2 ELF image with SquashFS and AppRun, plus unsquashfs from squashfs-tools. Opening extracts in memory and runs AppRun. There is no FUSE mount or execution of the outer runtime. Packages needing FUSE, GPU devices, writable installation paths or desktop services may fail.
+- **Debian** requires dpkg-deb. Only amd64 or all packages containing regular files and directories with a supported executable under usr/bin are accepted. No links, special files or maintainer scripts are used. Data is unpacked in a disposable directory on launch. No system installation, dependency resolution or root access. Programs with hardcoded install paths may fail.
+- **Python** uses system Python 3 in isolated mode. Standalone scripts and selected entries must parse and compile and be at most 4 MiB. For multiple files use **Upload folder**. It preserves relative paths, assets and empty directories, sets the working directory to /project and adds the entry directory and project root to the import path. Use absolute package imports or a small entry script. There is no pip, venv activation or dependency installation. Missing modules and common missing shared libraries appear in the status line.
+- Folder limits are 512 MiB, 20,000 entries, depth 48. Links including hardlinks, special files and traversal are refused. Single packages are limited to 2 GiB, Debian data to under 1 GiB. Large packages may exhaust RAM. Native apps have a read-only payload, temporary home and temporary storage, without network, session bus or host input devices. Changes in these temporary areas disappear on exit. See Isolation.md for trust boundaries.
+
+## Dependencies and desktops
+
+Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
+
+- `--with-apps` offers only stable org.vinegarhq.Sober from Flathub, with confirmation before adding the user remote or installing.
+- `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
+- `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
+
+The zipapp packages launcher source and icon only. A conventional single Flatpak cannot orchestrate a private compositor, sibling Flatpak installations and host-side controls here without additional access. No blanket access to the user's real session is requested. Tested on Siduction x86_64 with NVIDIA using private KWin and a disposable Weston desktop. Other distributions, GPUs, system policies and combinations of installed runtimes need independent testing.
+
+## Inspect, stop and uninstall
+
+    ~/.local/bin/revolution-isolated doctor
+    ~/.local/bin/revolution-isolated status
+    ~/.local/bin/revolution-isolated start
+    ~/.local/bin/revolution-isolated hide
+    ~/.local/bin/revolution-isolated show
+    ~/.local/bin/revolution-isolated stop
+    ~/.local/bin/revolution-isolated uninstall
+
+The CLI stop command does not prompt. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+

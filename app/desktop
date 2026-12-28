@@ -1,0 +1,87 @@
+#!/usr/bin/python3 -B
+"""Per-user launcher. Never grants a session control over the host."""
+import ctypes, fcntl, os, shutil, sys, subprocess as sp
+from pathlib import Path
+
+os.umask(0o077)
+base=Path(__file__).resolve().parent
+os.chdir(base)
+cmd=sys.argv[1] if len(sys.argv)>1 else "open"
+interactive=cmd in ("open","menu-show","menu-stop","menu-demo")
+def message(text,question=False):
+    print(text,file=sys.stderr,flush=True)
+    if not interactive: return False
+    try:
+        import gi
+        gi.require_version("Gtk","3.0")
+        from gi.repository import Gtk
+        dlg=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION if question else Gtk.MessageType.INFO,
+                              buttons=Gtk.ButtonsType.CANCEL if question else Gtk.ButtonsType.OK,
+                              text="Revolution Isolated")
+        dlg.format_secondary_text(text)
+        if question: dlg.add_button("Stop session",Gtk.ResponseType.OK)
+        result=dlg.run()
+        dlg.destroy()
+        return result==Gtk.ResponseType.OK
+    except Exception:
+        if shutil.which("zenity") and not question: sp.run(["zenity","--error","--no-markup","--text="+text])
+        return False
+
+def check(full):
+    errors=[]
+    from runtime import check as inspect_runtime
+    selected,missing=inspect_runtime(Path("backend").read_text())
+    if missing: errors.append("Missing dependencies: "+", ".join(missing))
+    if not list(Path("/dev/dri").glob("renderD*")): errors.append("No GPU render node")
+    if full:
+        helper=Path("pasta-path").read_text().strip()
+        if not os.access(helper,os.X_OK): errors.append("Missing pasta network helper at "+helper)
+        if not os.access("/dev/net/tun",os.R_OK|os.W_OK): errors.append("/dev/net/tun unavailable")
+        if not shutil.which("flatpak"): errors.append("Missing flatpak")
+        else:
+            from dependencies import sober_scope
+            try: print("Flathub Sober",sober_scope())
+            except RuntimeError as e: errors.append(str(e))
+    if errors:
+        message("Cannot start.\n"+"\n".join(errors)+"\nSee "+str(base/"README.md"))
+        sys.exit(1)
+
+if cmd=="doctor":
+    check(True)
+    print("Required commands, GTK, XCB, GPU, network helper and Flathub Sober found.")
+    sys.exit()
+if cmd=="uninstall":
+    os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove"])
+if cmd not in ("start","open","demo","menu-demo","status","stop","menu-stop","show","menu-show","hide"):
+    sys.exit("Usage: revolution-isolated [start|show|hide|status|stop|demo|doctor|uninstall]")
+handle=open("desktop.lock","a")
+try:
+    fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    owned=False
+except BlockingIOError: owned=True
+if owned:
+    if cmd=="status": print("Desktop viewer running")
+    elif cmd in ("stop","menu-stop"):
+        if cmd=="stop" or message("Stop the private session and close its apps? Unsaved progress may be lost.",True):
+            sp.run(["./isolate","stop"],check=True)
+    else:
+        Path("hide-request" if cmd=="hide" else "show-request").touch()
+        print("Viewer request sent")
+    sys.exit()
+if sp.check_output(["./isolate","status"],text=True).strip()=="Private viewer running":
+    message("The original launcher is running. Restore it from the taskbar and finish that session before using the desktop app. It was left untouched.")
+    sys.exit(0 if cmd=="status" else 1)
+if cmd in ("stop","menu-stop","status","show","menu-show","hide"):
+    message("Desktop viewer stopped. Open Revolution Isolated to start it.")
+    sys.exit()
+mode="demo" if cmd in ("demo","menu-demo") else "start"
+check(mode=="start")
+for name in ("show-request","hide-request"): Path(name).unlink(missing_ok=True)
+with open("logs/desktop.log","w") as log:
+    result=sp.run(["./isolate",mode],stdout=log,stderr=sp.STDOUT)
+if result.returncode:
+    if "Close your normal" in Path("logs/desktop.log").read_text(errors="replace"):
+        message("Close regular Sober before starting. It was left untouched.")
+    else:
+        message("The session ended unexpectedly. See "+str(Path("logs").resolve())+"/desktop.log and "+mode+"-session.log")
+sys.exit(result.returncode)

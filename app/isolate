@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+umask 077
+mode=${1:-test}
+case $mode in
+ test|diagnose|ui-test)
+   python3 src/watch.py timeout -k 3 75 bash src/sandbox "$mode" 2>&1 | tee "logs/$mode.log"
+   ;;
+ check)
+   python3 src/watch.py timeout -k 3 60 python3 -B src/viewer.py check 2>&1 | tee logs/check.log
+   ;;
+ start|demo|status|stop) exec python3 -B src/viewer.py "$mode";;
+ *) echo "Usage: ./isolate test|diagnose|ui-test|check|demo|start|status|stop"; exit 2;;
+esac

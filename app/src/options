@@ -1,0 +1,7 @@
+macro=com.revolutionmacro.RevolutionMacro
+game=org.vinegarhq.Sober
+game_scope=${SOBER_SCOPE:---system}
+if [[ -f "$XDG_RUNTIME_DIR/sober-scope" ]]; then game_scope=$(<"$XDG_RUNTIME_DIR/sober-scope"); fi
+[[ $game_scope == --system || $game_scope == --user ]]
+f=(flatpak run --no-documents-portal --no-a11y-bus --nosocket=wayland --socket=x11 --nosocket=fallback-x11 --nosocket=pulseaudio --nodevice=all --device=dri --env=GDK_BACKEND=x11 --env=SDL_VIDEODRIVER=x11 --env=SDL_VIDEO_DRIVER=x11 --env=XDG_SESSION_TYPE=x11 --unset-env=WAYLAND_DISPLAY)
+rev=("${f[@]}" --user --filesystem=xdg-run/revo-open:ro --env="PATH=$XDG_RUNTIME_DIR/revo-open:/app/bin:/usr/bin")

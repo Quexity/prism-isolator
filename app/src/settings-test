@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+echo 'Checking Sober settings with disposable profile and private networking'
+bash /lab/launch config >/tmp/sober 2>&1 &
+for ((i=0;i<60;i++)); do
+    sleep .25
+    if grep -q 'FATAL:' /tmp/sober; then break; fi
+    if xdotool search --onlyvisible --class '[Ss]ober' >/dev/null; then
+        sleep 1
+        if ! grep -q 'FATAL:' /tmp/sober && ! xdotool search --onlyvisible --name '^Crash$' >/dev/null; then
+            xdotool search --onlyvisible --class '[Ss]ober' getwindowname %@ | cut -c1-65
+            echo 'PASS Sober config entry produced a window'
+            exit 0
+        fi
+    fi
+done
+grep -Ei 'ERROR:|FATAL:|desktop:|warning:|window:' /tmp/sober | cut -c1-150 | tail -20 || true
+exit 1

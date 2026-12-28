@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+source /lab/options
+"${rev[@]}" --command=linuxdiag "$macro" >/tmp/report 2>&1
+python3 - <<'PY'
+import json
+s=open("/tmp/report").read()
+r=json.JSONDecoder().raw_decode(s[s.index("\n{\n")+1:])[0]
+def find(d):
+    if isinstance(d, dict):
+        if {"keyboard","input","capture"} <= d.keys(): return d
+        for v in d.values():
+            m=find(v)
+            if m: return m
+b=find(r)
+print("Revolution",r["provenance"]["version"],"private display",r["x11_display"],"backends",b)
+print("Private Sober adapters",r.get("sober_host",{}).get("launch_adapters",[]))
+if (not b or b["input"]!="x11-xtest" or b["keyboard"]!="x11-xtest"
+    or b["capture"]!="xcomposite" or r["x11_display"]!=":83" or r["wayland_display"]
+    or r["uinput_write"] or r["input_read"]):
+    raise SystemExit("Backend check failed, refusing to start the macro")
+PY

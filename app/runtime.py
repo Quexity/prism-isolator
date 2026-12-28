@@ -1,0 +1,130 @@
+"""Prerequisites for the Linux desktop package. Does not alter login sessions."""
+from pathlib import Path
+import argparse, ctypes, os, platform, re, shutil, subprocess as sp, sys, tempfile, shlex
+HOME=Path.home()
+LOCAL=HOME/".local/share/revolution-isolated-runtime"
+PROJECT=HOME/"Projects/revolution-isolated"
+MANAGERS=("apt-get","dnf","pacman","zypper")
+# Grouped by the command or library we need, not the host desktop.
+PKGS={
+"weston":"weston",
+"kwin_wayland":"kwin-wayland|/usr/bin/kwin_wayland|kwin|kwin6",
+"Xwayland":"xwayland|xorg-x11-server-Xwayland|xorg-xwayland|xwayland",
+"flatpak":"flatpak","libflatpak.so.0":"libflatpak0|flatpak-libs|flatpak|libflatpak0",
+"bwrap":"bubblewrap","pasta":"passt","marco":"marco","xdotool":"xdotool",
+"wayland-info":"wayland-utils","mcookie":"util-linux",
+"xauth":"xauth|xorg-x11-xauth|xorg-xauth|xauth",
+"xdpyinfo":"x11-utils|/usr/bin/xdpyinfo|xorg-xdpyinfo|xdpyinfo",
+"xprop":"x11-utils|/usr/bin/xprop|xorg-xprop|xprop",
+"xset":"x11-xserver-utils|/usr/bin/xset|xorg-xset|xset",
+"xsetroot":"x11-xserver-utils|/usr/bin/xsetroot|xorg-xsetroot|xsetroot",
+"glxinfo":"mesa-utils|/usr/bin/glxinfo|mesa-utils|Mesa-demo-x",
+"glxgears":"mesa-utils|/usr/bin/glxgears|mesa-utils|Mesa-demo-x",
+"dbus-daemon":"dbus-daemon|dbus-daemon|dbus|dbus-1",
+"dbus-update-activation-environment":"dbus-bin|dbus-tools|dbus|dbus-1",
+"libX11.so.6":"libx11-6|libX11|libx11|libX11-6",
+"libXtst.so.6":"libxtst6|libXtst|libxtst|libXtst6",
+"gtk":"python3-gi gir1.2-gtk-3.0|python3-gobject gtk3|python-gobject gtk3|python3-gobject typelib-1_0-Gtk-3_0",
+"pillow":"python3-pil|python3-pillow|python-pillow|python3-Pillow",
+"tk":"python3-tk|python3-tkinter|tk|python3-tk",
+}
+def manager():
+    return next((m for m in MANAGERS if shutil.which(m,path="/usr/bin:/bin")),None)
+def plan(m,missing):
+    if m not in MANAGERS: return []
+    pkgs=[]
+    for dep in missing:
+        values=PKGS[dep].split("|")
+        pkgs.extend(values[0 if len(values)==1 else MANAGERS.index(m)].split())
+    cmd={"apt-get":["apt-get","install","--no-install-recommends"],
+         "dnf":["dnf","install","--setopt=install_weak_deps=False"],
+         "pacman":["pacman","-S","--needed"],
+         "zypper":["zypper","install","--no-recommends"]}[m]
+    return cmd+sorted(set(pkgs)) if pkgs else []
+def installed(name):
+    return bool(shutil.which(name,path="/usr/bin:/bin"))
+def backend(choice="auto",has=installed,local=None):
+    if local is None: local=(LOCAL/"usr/bin/weston").is_file()
+    if choice=="auto":
+        if has("kwin_wayland"): return "kwin"
+        if local: return "local-weston"
+        return "weston"
+    return choice
+def helper():
+    for p in (PROJECT/"deps/local/usr/bin/pasta",LOCAL/"usr/bin/pasta",Path("/usr/bin/pasta")):
+        if os.access(p,os.X_OK): return p
+    return None
+def library(name):
+    try: ctypes.CDLL(name); return True
+    except OSError: return False
+def check(choice):
+    selected=backend(choice)
+    required=[k for k in PKGS if k not in ("weston","kwin_wayland","pasta","gtk","pillow","tk") and ".so." not in k]
+    missing=[k for k in required if not installed(k)]
+    if selected=="kwin" and not installed("kwin_wayland"): missing.append("kwin_wayland")
+    if selected=="weston" and not installed("weston"): missing.append("weston")
+    if selected=="local-weston" and not (LOCAL/"usr/bin/weston").exists(): missing.append("weston")
+    if not helper(): missing.append("pasta")
+    for k in PKGS:
+        if ".so." in k and not library(k): missing.append(k)
+    try:
+        import gi
+        gi.require_version("Gtk","3.0")
+    except (ImportError,ValueError): missing.append("gtk")
+    try:
+        from PIL import Image
+        if not getattr(Image.core,"HAVE_XCB",False): missing.append("pillow")
+    except ImportError: missing.append("pillow")
+    try: import tkinter
+    except ImportError: missing.append("tk")
+    print("Private compositor:",selected," / host DE:",os.getenv("XDG_CURRENT_DESKTOP","unspecified"))
+    if missing:
+        print("Missing:",", ".join(missing))
+        cmd=plan(manager(),missing)
+        if cmd: print("Package preview:",shlex.join(cmd))
+        else: print("No supported package manager found. Install the listed tools separately.")
+    return selected,missing
+def approve(command):
+    print("Review:",shlex.join(command),flush=True)
+    if not sys.stdin.isatty() or input("Type INSTALL to continue, or press Enter to cancel: ")!="INSTALL":
+        raise SystemExit("Cancelled without running that command.")
+def system(missing):
+    m=manager()
+    cmd=plan(m,missing)
+    if not cmd: raise SystemExit("Cannot plan packages on this system")
+    if Path("/run/ostree-booted").exists(): raise SystemExit("Immutable host detected. System provisioning disabled.")
+    cmd=["/usr/bin/sudo","--","/usr/bin/"+cmd[0]]+cmd[1:]
+    approve(cmd)
+    sp.run(cmd,check=True)
+def provision_local():
+    if LOCAL.exists(): raise SystemExit("A private runtime already exists. It was left unchanged.")
+    if manager()!="apt-get": raise SystemExit("Local extraction currently requires Debian-family APT.")
+    env=dict(os.environ,LC_ALL="C")
+    deps=sp.check_output(["apt-cache","depends","weston"],text=True,env=env)
+    lib=re.search(r"Depends: (libweston-[0-9]+-0)\b",deps)
+    if not lib: raise SystemExit("Cannot identify matching libweston. Choose a native backend.")
+    names=["weston",lib[1]]
+    if not helper(): names.append("passt")
+    print("User-local only. APT download and extraction:",*names,"to",LOCAL,flush=True)
+    LOCAL.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=LOCAL.parent) as tmp:
+        root=Path(tmp)/"root"
+        sp.run(["apt-get","download",*names],cwd=tmp,check=True,env=env)
+        files=list(Path(tmp).glob("*.deb"))
+        if len(files)!=len(names): raise SystemExit("Unexpected APT download set")
+        for f in files:
+            if sp.check_output(["dpkg-deb","-f",str(f),"Package"],text=True).strip() not in names:
+                raise SystemExit("Unexpected package name")
+            sp.run(["dpkg-deb","-x",str(f),str(root)],check=True)
+        libdir=root/"usr/lib/x86_64-linux-gnu"
+        env["LD_LIBRARY_PATH"]=str(libdir)+":"+str(libdir/"weston")
+        mods=list(libdir.glob("libweston-*/headless-backend.so"))
+        if len(mods)!=1: raise SystemExit("Missing Weston headless backend")
+        for target in (mods[0],mods[0].parent/"gl-renderer.so",libdir/"weston/kiosk-shell.so",root/"usr/bin/weston"):
+            raw=sp.check_output(["ldd",str(target)],text=True,env=env)
+            if "not found" in raw: raise SystemExit("Missing shared libraries. Use native Weston instead.\n"+raw)
+        sp.run([str(root/"usr/bin/weston"),"--version"],env=env,check=True)
+        (root/".revolution-runtime").write_text("1.1\n")
+        root.rename(LOCAL)
+    print("Private runtime ready",LOCAL)
+

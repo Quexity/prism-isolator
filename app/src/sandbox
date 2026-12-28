@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/.."
+umask 077
+mode=${1:?mode}
+case $mode in test|diagnose|check|demo|start|ui-test) ;; *) exit 2;; esac
+outer=$(readlink /proc/self/ns/net)
+prefix=()
+args=(--unshare-all --die-with-parent --new-session --clearenv
+  --ro-bind /usr /usr --ro-bind /etc /etc --ro-bind /sys /sys
+  --symlink usr/bin /bin --symlink usr/sbin /sbin
+  --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --tmpfs /home
+  --dir "/run/user/$UID" --dir "$HOME" --dir /var/tmp
+  --ro-bind "$PWD/isolate" /entry --ro-bind "$PWD/src" /lab --chdir /lab
+  --tmpfs /usr/local/bin --ro-bind "$PWD/src/xdg-open" /usr/local/bin/xdg-open
+  --setenv HOME "$HOME" --setenv USER "$(id -un)" --setenv LANG C.UTF-8
+  --setenv PATH /usr/local/bin:/usr/bin:/bin --setenv XDG_RUNTIME_DIR "/run/user/$UID"
+  --setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/run/no-system-bus
+  --setenv GSETTINGS_BACKEND memory --setenv NO_AT_BRIDGE 1
+  --setenv OUTER_NETWORK "$outer" --setenv RUN_UID "$UID")
+for dir in /lib /lib64; do
+  if [[ -L $dir ]]; then args+=(--symlink "$(readlink "$dir")" "$dir")
+  elif [[ -d $dir ]]; then args+=(--ro-bind "$dir" "$dir"); fi
+done
+for n in /dev/dri/renderD* /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm /dev/nvidia-modeset; do
+    if [[ -c $n ]]; then args+=(--dev-bind "$n" "$n"); fi
+done
+backend=$(<backend)
+args+=(--setenv PRIVATE_BACKEND "$backend")
+if [[ $backend == local-weston ]]; then
+  runtime="$HOME/.local/share/revolution-isolated-runtime"
+  [[ -x "$runtime/usr/bin/weston" && -f "$runtime/.revolution-runtime" ]]
+  args+=(--ro-bind "$runtime/usr" /runtime)
+fi
+if [[ $mode == demo && ${LAB_UI_CHECK:-} == 1 ]]; then args+=(--setenv LAB_UI_CHECK 1); fi
+if [[ $mode == start ]]; then
+  data=$(<state-path)
+  [[ $data == /* && -d $data ]]
+  mkdir -p "$data/profile"
+  [[ ! -L "$data/profile" && $(stat -c %a "$data/profile") == 700 ]]
+  mkdir -p "$data/catalog"
+  [[ ! -L "$data/catalog" && $(stat -c %a "$data/catalog") == 700 ]]
+  args+=(--bind "$data/profile" "$HOME" --ro-bind "$data/catalog" /catalog)
+fi
+if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
+  scope=$(python3 -B dependencies.py sober)
+  [[ $scope == --user || $scope == --system ]]
+  args+=(--setenv SOBER_SCOPE "$scope")
+  if [[ -d /var/lib/flatpak ]]; then args+=(--ro-bind /var/lib/flatpak /var/lib/flatpak); fi
+  if [[ -d "$HOME/.local/share/flatpak/runtime" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak/runtime" /run/ri-user-runtimes); fi
+  if [[ -d "$HOME/.local/share/flatpak" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak" "$HOME/.local/share/flatpak"); fi
+fi
+if [[ $mode == check || $mode == start ]]; then
+  # Share ONLY pasta's inner network. The session verifies its namespace before use.
+  prefix=("$(<pasta-path)" -q -t none -u none -T none -U none --no-map-gw --config-net --)
+  args+=(--share-net --uid "$UID" --gid "$(id -g)")
+fi
+exec "${prefix[@]}" /usr/bin/bwrap "${args[@]}" /bin/bash -c 'exec 3>&1 4<&0 1>&2 0</dev/null; exec bash /lab/session "$1"' lab "$mode"

@@ -1,0 +1,62 @@
+#!/bin/bash
+set -euo pipefail
+# Only the project launcher provides the private filesystem and namespaces.
+[[ -f /lab/session && -n ${OUTER_NETWORK:-} && $(readlink /proc/self/ns/net) != "$OUTER_NETWORK" ]]
+[[ ! -e /dev/input && ! -e /dev/uinput && ! -e /run/user/$UID/bus && ! -e /tmp/.X11-unix/X0 && -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ]]
+[[ $UID != 0 && $(id -u) == "$RUN_UID" ]]
+echo "Private network, PID, X11 and IPC namespaces. No input devices."
+chmod 700 "$XDG_RUNTIME_DIR"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+# Only activate the local Flatpak helper. No host bridge, portal or service manager.
+mkdir -p /tmp/bus-services
+cp /usr/share/dbus-1/services/org.freedesktop.Flatpak.service /tmp/bus-services/
+dbus-daemon --config-file=/lab/bus.conf --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
+source /lab/compositor
+for ((i=0;i<160;i++)); do
+  kill -0 "$k" || exit 1
+  [[ -S "$XDG_RUNTIME_DIR/private-wl" ]] && break
+  sleep .05
+done
+export WAYLAND_DISPLAY=private-wl
+wayland-info | grep -Ei 'dmabuf|wl_output|wl_seat'
+export DISPLAY=:83 XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth"
+mkdir -p /tmp/.X11-unix
+touch "$XAUTHORITY"
+xauth add "$DISPLAY" . "$(mcookie)"
+Xwayland "$DISPLAY" -geometry 1280x720 -auth "$XAUTHORITY" -nolisten tcp -noreset &
+x=$!
+for ((i=0;i<160;i++)); do
+  kill -0 "$x" || exit 1
+  xdpyinfo >/dev/null 2>&1 && break
+  sleep .05
+done
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
+dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
+xdpyinfo >/tmp/extensions
+for ext in XTEST DRI3 MIT-SHM Composite; do grep -w "$ext" /tmp/extensions; done
+glxinfo -B >/tmp/gpu
+grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu
+grep -q 'direct rendering: Yes' /tmp/gpu
+if grep -qiE 'llvmpipe|softpipe' /tmp/gpu; then echo 'Software GPU, stopping'; exit 1; fi
+marco --no-composite &
+m=$!
+for ((i=0;i<140;i++)); do
+    kill -0 "$m" || exit 1
+    if xprop -root _NET_SUPPORTED | grep -q '_NET_ACTIVE_WINDOW'; then break; fi
+    sleep .05
+done
+xprop -root _NET_SUPPORTED | grep -q '_NET_ACTIVE_WINDOW' || { echo "Private WM not ready"; exit 1; }
+mkdir -p "$XDG_RUNTIME_DIR/revo-open"
+install -m 700 /lab/router "$XDG_RUNTIME_DIR/revo-open/xdg-open"
+if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR/sober-scope"; fi
+export LAB_PRIVATE=1
+case $1 in
+  ui-test) bash /lab/ui-test;;
+  test) python3 -u /lab/dummy.py;;
+  diagnose) python3 -u /lab/dummy.py;;
+  check|demo|start)
+
+    python3 -u /lab/screen.py "$1" "$k" "$x" "$m" <&4 >&3
+    ;;
+esac
