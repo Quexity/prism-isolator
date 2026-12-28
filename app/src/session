@@ -7,10 +7,18 @@ set -euo pipefail
 echo "Private network, PID, X11 and IPC namespaces. No input devices."
 chmod 700 "$XDG_RUNTIME_DIR"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+python3 -IB /lab/schemas.py
+if [[ -d /ri-schemas ]]; then export GSETTINGS_SCHEMA_DIR=/ri-schemas; fi
+if [[ $1 == start || $1 == check ]]; then
+    grep -qs '^nameserver ' /etc/resolv.conf || { echo "Private DNS missing"; exit 70; }
+    echo "Private resolver configuration mounted"
+fi
 # Only activate the local Flatpak helper. No host bridge, portal or service manager.
 mkdir -p /tmp/bus-services
 cp /usr/share/dbus-1/services/org.freedesktop.Flatpak.service /tmp/bus-services/
 dbus-daemon --config-file=/lab/bus.conf --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
+start_display() {
+if [[ $PRIVATE_BACKEND != xvfb ]]; then
 source /lab/compositor
 for ((i=0;i<160;i++)); do
   kill -0 "$k" || exit 1
@@ -19,12 +27,20 @@ for ((i=0;i<160;i++)); do
 done
 export WAYLAND_DISPLAY=private-wl
 wayland-info | grep -Ei 'dmabuf|wl_output|wl_seat'
+fi
 export DISPLAY=:83 XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth"
 mkdir -p /tmp/.X11-unix
 touch "$XAUTHORITY"
 xauth add "$DISPLAY" . "$(mcookie)"
+if [[ $PRIVATE_BACKEND == xvfb ]]; then
+    echo 'Private server Xvfb (standalone X11, software rendering)'
+    /private-Xvfb "$DISPLAY" -screen 0 1280x720x24 -auth "$XAUTHORITY" -nolisten tcp -noreset -extension XINERAMA &
+    k=$!
+else
 Xwayland "$DISPLAY" -geometry 1280x720 -auth "$XAUTHORITY" -nolisten tcp -noreset &
 x=$!
+fi
+if [[ $PRIVATE_BACKEND == xvfb ]]; then x=$k; fi
 for ((i=0;i<160;i++)); do
   kill -0 "$x" || exit 1
   xdpyinfo >/dev/null 2>&1 && break
@@ -34,11 +50,34 @@ unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
 xdpyinfo >/tmp/extensions
-for ext in XTEST DRI3 MIT-SHM Composite; do grep -w "$ext" /tmp/extensions; done
+for ext in XTEST MIT-SHM Composite; do grep -w "$ext" /tmp/extensions; done
 glxinfo -B >/tmp/gpu
 grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu
+if [[ $PRIVATE_BACKEND != xvfb ]]; then
+grep -w DRI3 /tmp/extensions
 grep -q 'direct rendering: Yes' /tmp/gpu
 if grep -qiE 'llvmpipe|softpipe' /tmp/gpu; then echo 'Software GPU, stopping'; exit 1; fi
+fi
+}
+start_display
+if [[ $PRIVATE_BACKEND == kwin ]]; then
+  # Force real damage before launching any registered application.
+  glxgears -geometry 160x120+5+5 >/dev/null 2>&1 &
+  smoke=$!
+  sleep .7
+  kill "$smoke" 2>/dev/null || true
+  wait "$smoke" 2>/dev/null || true
+  if [[ -f /tmp/ri-gl-fault ]]; then
+    echo "KWin framebuffer incompatible. No private apps launched."
+    [[ -n ${RI_FALLBACK:-} ]] || { echo "Install Weston or run the installer --local-weston and retry."; exit 72; }
+    echo "Retrying Wayland with $RI_FALLBACK"
+    kill "$x" "$k" 2>/dev/null || true
+    wait "$x" "$k" 2>/dev/null || true
+    unset DISPLAY XAUTHORITY WAYLAND_DISPLAY
+    PRIVATE_BACKEND=$RI_FALLBACK
+    start_display
+  fi
+fi
 marco --no-composite &
 m=$!
 for ((i=0;i<140;i++)); do

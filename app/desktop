@@ -83,5 +83,16 @@ if result.returncode:
     if "Close your normal" in Path("logs/desktop.log").read_text(errors="replace"):
         message("Close regular Sober before starting. It was left untouched.")
     else:
-        message("The session ended unexpectedly. See "+str(Path("logs").resolve())+"/desktop.log and "+mode+"-session.log")
+        session=Path("logs")/(mode+"-session.log")
+        detail=session.read_text(errors="replace")[-16000:] if session.exists() else ""
+        hint="The session ended unexpectedly."
+        if "KWin framebuffer incompatible" in detail and "Retrying Wayland" not in detail:
+            hint="Private KWin could not render. Install Weston or run the installer with --local-weston, then retry."
+        elif "Missing Marco settings" in detail:
+            hint="Missing Marco settings. Run the installer --check or --local-schemas."
+        elif "No configured DNS" in detail or "Private DNS missing" in detail:
+            hint="No DNS resolver available to the private session. Check the host network."
+        elif "Xvfb failed to start" in Path("logs/desktop.log").read_text(errors="replace"):
+            hint="Xvfb failed to start. The next launch will use Wayland."
+        message(hint+" See "+str(Path("logs").resolve())+"/desktop.log and "+mode+"-session.log")
 sys.exit(result.returncode)

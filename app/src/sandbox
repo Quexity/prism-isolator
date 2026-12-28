@@ -26,7 +26,27 @@ for n in /dev/dri/renderD* /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm /dev
     if [[ -c $n ]]; then args+=(--dev-bind "$n" "$n"); fi
 done
 backend=$(<backend)
+case ${RI_PRIVATE_DISPLAY:-wayland} in
+ wayland) ;;
+ x11)
+    backend=xvfb
+    xvfb=/usr/bin/Xvfb
+    if [[ ! -x $xvfb ]]; then xvfb="$HOME/.local/share/revolution-isolated-x11/usr/bin/Xvfb"; fi
+    [[ -x $xvfb ]] || { echo "Missing Xvfb. Install the optional private X11 runtime first."; exit 1; }
+    args+=(--ro-bind "$xvfb" /private-Xvfb);;
+ *) exit 2;;
+esac
 args+=(--setenv PRIVATE_BACKEND "$backend")
+if [[ -f $HOME/.local/share/revolution-isolated-schemas/gschemas.compiled ]]; then
+  args+=(--ro-bind "$HOME/.local/share/revolution-isolated-schemas" /ri-schemas)
+fi
+if [[ $backend == kwin ]]; then
+  if [[ -x /usr/bin/weston ]]; then
+    args+=(--setenv RI_FALLBACK weston)
+  elif [[ -x $HOME/.local/share/revolution-isolated-runtime/usr/bin/weston && -f $HOME/.local/share/revolution-isolated-runtime/.revolution-runtime ]]; then
+    args+=(--setenv RI_FALLBACK local-weston --ro-bind "$HOME/.local/share/revolution-isolated-runtime/usr" /runtime)
+  fi
+fi
 if [[ $backend == local-weston ]]; then
   runtime="$HOME/.local/share/revolution-isolated-runtime"
   [[ -x "$runtime/usr/bin/weston" && -f "$runtime/.revolution-runtime" ]]
@@ -52,7 +72,13 @@ if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
 fi
 if [[ $mode == check || $mode == start ]]; then
   # Share ONLY pasta's inner network. The session verifies its namespace before use.
-  prefix=("$(<pasta-path)" -q -t none -u none -T none -U none --no-map-gw --config-net --)
+  resolver=$(mktemp -d)
+  trap 'rm -f "$resolver/resolv" "$resolver/plan"; rmdir "$resolver"' EXIT
+  python3 -IB src/dns_plan.py "$resolver/resolv" >"$resolver/plan"
+  mapfile -t dns <"$resolver/plan"
+  [[ ${#dns[@]} -ge 3 ]]
+  args+=(--ro-bind "$resolver/resolv" "${dns[0]}")
+  prefix=("$(<pasta-path)" -q -t none -u none -T none -U none --no-map-gw --config-net "${dns[@]:1}" --)
   args+=(--share-net --uid "$UID" --gid "$(id -g)")
 fi
-exec "${prefix[@]}" /usr/bin/bwrap "${args[@]}" /bin/bash -c 'exec 3>&1 4<&0 1>&2 0</dev/null; exec bash /lab/session "$1"' lab "$mode"
+"${prefix[@]}" /usr/bin/bwrap "${args[@]}" /bin/bash -c 'exec 3>&1 4<&0 1>&2 0</dev/null; exec bash /lab/session "$1"' lab "$mode"

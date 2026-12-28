@@ -27,19 +27,32 @@ if mode=="start":
     registry=Registry(Path(Path("state-path").read_text())/"catalog")
     if "org.vinegarhq.Sober" in running:
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
+display_file=(registry.root.parent/"session-display" if mode=="start" else Path("logs/demo-display"))
+display="x11" if display_file.is_file() and display_file.read_text().strip()=="x11" else "wayland"
+def save_display(name):
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode="w",dir=display_file.parent,delete=False) as f: f.write(name)
+    os.replace(f.name,display_file)
 log=open("logs/"+mode+"-session.log","w")
-proc=sp.Popen(["bash","src/sandbox",mode],stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
     proc.stdin.flush()
 def receive():
     header=proc.stdout.read(256) if mode in ("start","demo") else b""
+    if header[:4]==b"\xff"*4:
+        if len(header)!=256: raise RuntimeError("Incomplete reply")
+        size=int.from_bytes(header[21:23],"big")
+        if size>16384: raise RuntimeError("Invalid reply")
+        data=proc.stdout.read(size)
+        if len(data)!=size: raise RuntimeError("Incomplete reply")
+        return ("clip",header[4:20].decode("ascii"),header[20]==1,data)
     buf=proc.stdout.read(W*H*3)
     if len(buf)!=W*H*3: raise RuntimeError("Private display ended. See "+log.name)
     if mode=="check": return buf
     if len(header)!=256: raise RuntimeError("Private focus status unavailable")
     def field(i,j): return header[i:j].rstrip(b"\0").decode(errors="replace")
-    return int.from_bytes(header[:4],"big"),field(4,36),field(36,68),field(68,256),buf
+    return int.from_bytes(header[:4],"big"),field(4,36),field(36,68),header[68]==1,field(69,256),buf
 def quit_now(*_):
     raise SystemExit(0)
 signal.signal(signal.SIGTERM,quit_now)
@@ -109,6 +122,42 @@ def gui():
     target=0
     last_frame=0.
     physical={}
+    has_clip=False
+    notice=["",0.]
+    def notify(msg):
+        notice[:]=[msg,time.monotonic()+3.]
+    def switch_backend(*_):
+        choice=chooser.get_active_id()
+        if not choice or choice==display: return
+        release()
+        label="X11 (Xvfb)" if choice=="x11" else "Wayland"
+        missing=choice=="x11" and not any(os.access(p,os.X_OK) for p in
+                         ("/usr/bin/Xvfb",Path.home()/".local/share/revolution-isolated-x11/usr/bin/Xvfb"))
+        dialog=Gtk.MessageDialog(transient_for=win,modal=True,
+            message_type=Gtk.MessageType.INFO if missing else Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK if missing else Gtk.ButtonsType.CANCEL,
+            text="Xvfb is required" if missing else "Restart the private session with "+label+"?")
+        if missing:
+            dialog.format_secondary_text("No changes made. On Debian, run the installer with --local-x11. Native package options include xvfb, xorg-x11-server-Xvfb and xorg-server-xvfb.")
+        else:
+            dialog.format_secondary_text("All private apps will close. Save your work first. Apps marked for startup will reopen. Your desktop login stays unchanged."+
+               (" Xvfb uses software rendering. Sober may be slow or unable to start." if choice=="x11" else ""))
+            dialog.add_button("Restart private session",Gtk.ResponseType.OK)
+        ok=dialog.run()==Gtk.ResponseType.OK
+        dialog.destroy()
+        if missing or not ok: return
+        save_display(choice)
+        shutdown()
+        os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
+    chooser=Gtk.ComboBoxText()
+    chooser.append("wayland","Wayland")
+    chooser.append("x11","X11 (Xvfb)")
+    chooser.set_active_id(display)
+    chooser.set_tooltip_text("Private display only. Wayland uses a private compositor with Xwayland. X11 uses standalone Xvfb.")
+    bar.pack_start(chooser,False,False,0)
+    switch=btn("Restart…",switch_backend,"Switch the private display and restart all private apps")
+    chooser.connect("changed",lambda c:switch.set_sensitive(c.get_active_id()!=display))
+    switch.set_sensitive(False)
     control=Gtk.ToggleButton(label="Control session")
     control.set_can_focus(False)
     control.set_tooltip_text("Forward keyboard and pointer input over the preview until focus leaves this window")
@@ -165,12 +214,20 @@ def gui():
     def available():
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and time.monotonic()-last_frame<.8)
+    route=Gtk.ComboBoxText()
+    route.append("session","Session hotkeys")
+    route.append("focus","Focused app")
+    route.set_active_id("session")
+    route.set_tooltip_text("Session hotkeys reach private global listeners without typing into the game. Focused app sends normal F-keys.")
+    keybar.pack_start(route,False,False,0)
     def tap(b,number):
-        if available(): send(f"fn {number} tap {target}")
+        if available():
+            if route.get_active_id()=="session": send(f"hotkey {number} {target}")
+            else: send(f"fn {number} tap {target}")
     for first in (1,5,9):
         group=Gtk.Box(homogeneous=True)
         group.get_style_context().add_class("linked")
-        group.set_size_request(204,-1)
+        group.set_size_request(168,-1)
         keybar.pack_start(group,False,False,0)
         for number in range(first,first+4):
             b=Gtk.Button(label=f"F{number}")
@@ -179,6 +236,8 @@ def gui():
             b.set_tooltip_text(f"Send F{number} once to the focused private app")
             b.connect("clicked",tap,number)
             group.pack_start(b,True,True,0)
+    from clipboard_actions import ClipboardActions
+    clipboard=ClipboardActions(keybar,send,lambda:target if available() and has_clip and not collapsed else 0,notify)
     keyhint=Gtk.Label(label="Waiting for private focus",xalign=0,ellipsize=3)
     keyhint.get_style_context().add_class("dim-label")
     keybar.pack_start(keyhint,True,True,6)
@@ -202,6 +261,7 @@ def gui():
     def release(*_):
         nonlocal target
         target=0
+        clipboard.cancel()
         keybar.set_sensitive(False)
         physical.clear()
         if not stopped and proc.poll() is None: send("release")
@@ -211,6 +271,7 @@ def gui():
         if b.get_active(): area.grab_focus()
         else:
             physical.clear()
+            clipboard.ctrl.clear()
             if not stopped and proc.poll() is None: send("release")
         update()
     def update():
@@ -219,9 +280,14 @@ def gui():
         status_text="Stopped" if stopped else "Starting…" if not running else (
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
+        if time.monotonic()<notice[1]: status_text=notice[0]
+        if chooser.get_active_id()!=display: status_text="Restart to apply display change"
+        clipboard.update()
         if status.get_text()!=status_text: status.set_text(status_text)
         name=feedback.names.get(focused) if mode=="start" else None
         hint=("Send once to "+(name or "the focused private app")) if enabled else "No active private window"
+        if enabled and route.get_active_id()=="session": hint="Private shortcuts"
+        if running and not has_clip: hint="Clipboard unavailable"
         if keyhint.get_text()!=hint: keyhint.set_text(hint)
         for button,can in ((start_button,stopped),(show_button,running and collapsed),
                 (hide_button,running and not collapsed),(stop_button,not stopped),
@@ -243,14 +309,20 @@ def gui():
         if not (control.get_active() and win.is_active()): return False
         E=Gdk.EventType
         if e.type in (E.KEY_PRESS,E.KEY_RELEASE):
+            if clipboard.key(e): return True
             code=e.hardware_keycode
             if e.type==E.KEY_RELEASE and code in physical:
-                send(f"fn {physical.pop(code)} up 0")
+                number=physical.pop(code)
+                if number: send(f"fn {number} up 0")
             elif Gdk.KEY_F1<=e.keyval<=Gdk.KEY_F12:
                 if e.type==E.KEY_PRESS and code not in physical and available():
                     number=e.keyval-Gdk.KEY_F1+1
-                    physical[code]=number
-                    send(f"fn {number} down {target}")
+                    if route.get_active_id()=="session":
+                        physical[code]=0
+                        send(f"hotkey {number} {target}")
+                    else:
+                        physical[code]=number
+                        send(f"fn {number} down {target}")
             else:
                 send("key %d %d"%(code,e.type==E.KEY_PRESS))
         else:
@@ -276,7 +348,7 @@ def gui():
     pending=False
     failed=[]
     def refresh():
-        nonlocal active,pending,target,last_frame,focused,tracked
+        nonlocal active,pending,target,last_frame,focused,tracked,has_clip
         if stop.exists(): Gtk.main_quit(); return False
         if hide.exists():
             hide.unlink(missing_ok=True)
@@ -295,7 +367,10 @@ def gui():
             buf=q.get()
             if isinstance(buf,Exception):
                 failed.append(str(buf)); Gtk.main_quit(); return False
-            target,focused,tracked,note,buf=buf
+            if buf[0]=="clip":
+                clipboard.reply(*buf[1:])
+                return True
+            target,focused,tracked,has_clip,note,buf=buf
             last_frame=time.monotonic()
             if mode=="start": feedback(note)
             if not collapsed:
@@ -324,7 +399,11 @@ def gui():
             return False
         GLib.timeout_add(100,test_position)
     Gtk.main()
-    if failed: sys.exit(failed[0])
+    if failed:
+        if display=="x11" and not active:
+            save_display("wayland")
+            print("Xvfb failed to start. Next launch restored to Wayland.",file=sys.stderr)
+        sys.exit(failed[0])
 
 def shutdown():
     if proc.stdin.closed: return

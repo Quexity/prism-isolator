@@ -78,3 +78,48 @@ class FunctionKeys:
             try: time.sleep(.065)
             finally: self.send("key",code,False)
 
+    def shortcut(self,number,expected):
+        """A passive private root grab protects the game from core key events.
+        A pre-existing root binding takes precedence. XI2 raw listeners remain active.
+        """
+        if not 1<=number<=12 or not expected: return False
+        x,d=self.x,self.d
+        code=x.XKeysymToKeycode(d,0xffbe+number-1)
+        if code in self.held or not 8<=code<=255: return False
+        errors=[]
+        @c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_void_p)
+        def trap(display,error):
+            errors.append(c.c_ubyte.from_address(error+32).value)
+            return 0
+        x.XSetErrorHandler.restype=c.c_void_p
+        x.XGrabServer(d)
+        try:
+            if self._target()!=expected: return False
+            a,b=c.c_ulong(),c.c_ulong()
+            u,v,i,j,m=(c.c_int() for _ in range(5))
+            if not x.XQueryPointer(d,self.root,*(c.byref(k) for k in (a,b,u,v,i,j,m))): return False
+            mods=m.value & 255
+            # Refuse chords involving desktop switching or other modified actions.
+            if mods & ~18: return False
+            bits=(c.c_ubyte*32)()
+            x.XQueryKeymap(d,bits)
+            if bits[code//8] & (1<<(code%8)): return False
+            x.XSync(d,0)
+            old=x.XSetErrorHandler(trap)
+            try:
+                x.XGrabKey(d,code,mods,self.root,0,1,1)
+                x.XSync(d,0)
+            finally:
+                x.XSetErrorHandler(c.c_void_p(old))
+            if errors and errors!=[10]: return False
+            try:
+                self.send("key",code,True)
+                self.send("key",code,False)
+                x.XSync(d,0)
+            finally:
+                if not errors: x.XUngrabKey(d,code,mods,self.root)
+            return True
+        finally:
+            x.XUngrabServer(d)
+            x.XFlush(d)
+

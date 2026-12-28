@@ -1,4 +1,4 @@
-# Revolution Isolated 1.2.1
+# Revolution Isolated 1.2.2
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. Upload buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.2.1.pyz --check
-    python3 Revolution-Isolated-1.2.1.pyz
+    python3 Revolution-Isolated-1.2.2.pyz --check
+    python3 Revolution-Isolated-1.2.2.pyz
 
-Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.2.1 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.2.2.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Revolution Isolated**. Open it to start or restore the viewer. The menu also offers Start, Show, Stop and a spinning gears test. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -25,9 +25,30 @@ The app menu entry is **Revolution Isolated**. Open it to start or restore the v
 
 ## Function keys
 
-The F1–F12 row above the display sends one short key press and release to the currently focused private window. This works even while normal keyboard and pointer forwarding is off. Use Focus app first if needed. Selecting a name alone does not switch focus. The buttons disable when focus or the preview is unavailable. Focus is checked again on the private server before each press.
+**Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar, or enable Control session for physical keys. Each tap produces a single press and release on the private X server. A temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
 
-Turn on Control session for physical keys. F1–F12 received by the GTK viewer are mapped by key name on the private display. System shortcuts, media keys and Fn-lock can prevent a physical F-key event from reaching GTK. The buttons work independently. Apps that ignore X11 input or require a particular internal focus may still ignore shortcuts. No host key grabs or desktop shortcut changes are used.
+Revolution uses its private X11 XTEST hotkey option with evdev off. On the tested official hotfix5 build the defaults are F1 Start, F2 Pause and F3 Stop. Only Stop was exercised in a separate offline session. Check your own configured bindings. F1–F12 require active private focus. Modified chords other than Num Lock and Caps Lock are suppressed in Session hotkeys. Desktop shortcuts and Fn-lock may prevent physical key delivery.
+
+Choose **Focused app** to send normal X11 function-key input to the active guest. A global listener may still observe those events. No host shortcut registration is used.
+
+## Clipboard
+
+Show the private preview, check which app is focused, and select the destination field. Use **Paste clipboard**, or press Ctrl+V with **Control session** enabled. The viewer reads plain text only for that action. The private process provides a temporary selection, sends the paste chord, serves at most one text request from the focused X11 client and drops the selection on success or after about one second. Pasting replaces the previous private clipboard. It leaves the desktop clipboard alone.
+
+For the opposite direction, copy text in the private app first. Keep it focused and click **Copy from session**. This replaces the desktop clipboard. Your desktop clipboard manager may retain that text. Avoid copying sensitive data out of the session.
+
+Transfers support UTF-8 text up to 16 KiB including line breaks and tabs. Larger input, binary data, other control characters, focus changes, hidden previews, unavailable X-Resource support and cross-client clipboard helpers can cause refusal. There is no background sync, automatic export, clipboard history, host socket sharing or text logging by this bridge. Only paste secrets into trusted apps. Other private X11 clients may observe input and the destination app may save what you paste.
+
+## Private display and startup repair
+
+**Wayland** is the default. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select a different display and click **Restart…**. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
+
+Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified. If Xvfb is missing on Debian, run the installer with `--local-x11` once. This only downloads and extracts the X server under ~/.local/share/revolution-isolated-x11. The normal installation and upgrade commands are separate. Other distros can use the native Xvfb package suggested by `--check`.
+
+If Marco aborts with a missing **org.mate.peripherals-mouse** schema, use `--local-schemas` on Debian-family systems and run `--check` again. This compiles only the required XML data under ~/.local/share/revolution-isolated-schemas and obtains missing XML through configured APT repositories. No MATE desktop or settings daemon is started. The alternative is to review the distro package preview. The installer and private session validate the available GLib schemas before starting Marco.
+
+The private network uses the configured system DNS servers. A loopback stub is forwarded only on DNS ports by pasta. No public fallback resolver is added. Host DNS must be working. The launcher checks for repeated KWin framebuffer errors during a short rendering test before opening apps. It retries using installed Weston when available. Otherwise install the optional Weston runtime with `--local-weston` on Debian or use native Weston. A positive direct-rendering report alone cannot establish a usable compositor. Cursor, PipeWire, X11 directory ownership and XKB warnings alone did not prevent the successful test runs.
+
 
 ## Supported imports
 

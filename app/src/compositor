@@ -8,7 +8,17 @@ case "$PRIVATE_BACKEND" in
     for opt in --no-lockscreen --no-global-shortcuts --no-kactivities; do
       if [[ $caps == *"$opt"* ]]; then extra+=("$opt"); fi
     done
-    kwin_wayland --virtual --width 1280 --height 720 "${extra[@]}" --socket private-wl &
+    kwin_wayland --virtual --width 1280 --height 720 "${extra[@]}" --socket private-wl 2> >(
+      count=0
+      while IFS= read -r msg; do
+        if [[ $msg == *GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT* || $msg == *GL_INVALID_OPERATION*"incompatible"* ]]; then
+          ((++count))
+          if (( count==2 )); then touch /tmp/ri-gl-fault; fi
+          if (( count>4 )); then continue; fi
+        fi
+        printf '%s\n' "$msg" >&2
+      done
+    ) &
     k=$! ;;
  weston|local-weston)
     weston_cmd=(/usr/bin/weston)

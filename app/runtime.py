@@ -23,6 +23,10 @@ PKGS={
 "dbus-daemon":"dbus-daemon|dbus-daemon|dbus|dbus-1",
 "dbus-update-activation-environment":"dbus-bin|dbus-tools|dbus|dbus-1",
 "libX11.so.6":"libx11-6|libX11|libx11|libX11-6",
+"mouse-schema":"mate-settings-daemon-common|/usr/share/glib-2.0/schemas/org.mate.peripherals-mouse.gschema.xml|mate-settings-daemon|mate-settings-daemon",
+"desktop-schemas":"mate-desktop-common|/usr/share/glib-2.0/schemas/org.mate.interface.gschema.xml|mate-desktop|mate-desktop",
+"marco-schemas":"marco-common|/usr/share/glib-2.0/schemas/org.mate.marco.gschema.xml|marco|marco",
+"libXRes.so.1":"libxres1|libXres|libxres|libXRes1",
 "libXtst.so.6":"libxtst6|libXtst|libxtst|libXtst6",
 "gtk":"python3-gi gir1.2-gtk-3.0|python3-gobject gtk3|python-gobject gtk3|python3-gobject typelib-1_0-Gtk-3_0",
 "pillow":"python3-pil|python3-pillow|python-pillow|python3-Pillow",
@@ -59,7 +63,7 @@ def library(name):
     except OSError: return False
 def check(choice):
     selected=backend(choice)
-    required=[k for k in PKGS if k not in ("weston","kwin_wayland","pasta","gtk","pillow","tk") and ".so." not in k]
+    required=[k for k in PKGS if k not in ("weston","kwin_wayland","pasta","gtk","pillow","tk") and ".so." not in k and "-schema" not in k]
     missing=[k for k in required if not installed(k)]
     if selected=="kwin" and not installed("kwin_wayland"): missing.append("kwin_wayland")
     if selected=="weston" and not installed("weston"): missing.append("weston")
@@ -70,6 +74,12 @@ def check(choice):
     try:
         import gi
         gi.require_version("Gtk","3.0")
+        from src.schemas import missing as absent,REQUIRED
+        bad=absent(HOME/".local/share/revolution-isolated-schemas")
+        if bad:
+            print("Missing Marco schemas:",", ".join(bad))
+            print("Debian-family user-local repair: run the installer with --local-schemas.")
+            missing.extend(sorted({REQUIRED[k] for k in bad}))
     except (ImportError,ValueError): missing.append("gtk")
     try:
         from PIL import Image
@@ -78,6 +88,8 @@ def check(choice):
     try: import tkinter
     except ImportError: missing.append("tk")
     print("Private compositor:",selected," / host DE:",os.getenv("XDG_CURRENT_DESKTOP","unspecified"))
+    if not installed("Xvfb") and not os.access(HOME/".local/share/revolution-isolated-x11/usr/bin/Xvfb",os.X_OK):
+        print("Optional standalone X11 requires Xvfb. Debian --local-x11 or xvfb, Fedora xorg-x11-server-Xvfb, Arch xorg-server-xvfb, openSUSE xvfb.")
     if missing:
         print("Missing:",", ".join(missing))
         cmd=plan(manager(),missing)

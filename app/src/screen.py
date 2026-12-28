@@ -1,4 +1,4 @@
-"""Private session end of the local viewer. No listening sockets or clipboard."""
+"""Private session end of the local viewer. Private pipes and explicit text selections only."""
 import ctypes as c
 import os, sys, time, threading, subprocess as sp
 from PIL import ImageGrab, ImageDraw
@@ -25,6 +25,25 @@ def send(kind,num,down):
     f(d,num,int(down),0)
 from function_keys import FunctionKeys
 fn=FunctionKeys(x,d,root,keys,send)
+from private_clip import Bridge,MAX
+import base64
+bridge=Bridge(fn)
+def transfer(args):
+    if len(args) not in (3,4): return
+    op,expected,ident=args[:3]
+    if len(ident)!=16 or not all(i in "0123456789abcdef" for i in ident): return
+    ok=False
+    reply=b""
+    try:
+        if op=="copy" and len(args)==3:
+            ok,reply=bridge.run(op,int(expected),b"")
+        elif op=="paste" and len(args)==4 and len(args[3])<=4*((MAX+2)//3):
+            ok,reply=bridge.run(op,int(expected),base64.b64decode(args[3],validate=True))
+    except Exception:
+        ok,reply=False,b""
+    header=b"\xff"*4+ident.encode("ascii")+bytes([int(ok)])+len(reply).to_bytes(2,"big")
+    sys.stdout.buffer.write(header.ljust(256,b"\0")+reply)
+    sys.stdout.buffer.flush()
 def reset():
     fn.physical.clear()
     for k in keys.copy(): send("key",k,False)
@@ -49,7 +68,7 @@ def frame(selected=""):
                     if key==selected: tracked=key
                     if target in ids: focused=key
         data=target.to_bytes(4,"big")+focused.encode("ascii").ljust(32,b"\0")+tracked.encode("ascii").ljust(32,b"\0")
-        sys.stdout.buffer.write(data+note[:188].ljust(188,b"\0"))
+        sys.stdout.buffer.write(data+bytes([int(bridge.enabled)])+note[:187].ljust(187,b"\0"))
     sys.stdout.buffer.write(pic.tobytes())
     sys.stdout.buffer.flush()
 from tasks import Tasks
@@ -70,6 +89,11 @@ try:
         if cmd=="quit": break
         if cmd=="frame": frame(args[0] if args else "")
         elif cmd=="release": reset()
+        elif cmd=="clip" and mode in ("demo","start"):
+            transfer(args)
+            del args,line
+        elif cmd=="hotkey" and len(args)==2 and mode in ("start","demo"):
+            fn.shortcut(int(args[0]),int(args[1]))
         elif cmd=="fn" and mode in ("start","demo") and len(args)==3:
             fn.handle(int(args[0]),args[1],int(args[2]))
         elif cmd=="move":

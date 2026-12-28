@@ -6,7 +6,7 @@ def run(src):
     sys.path.insert(0,str(src/"app"))
     import runtime as rt
     from dependencies import sober_scope,SOBER,output
-    parser=argparse.ArgumentParser(description="Revolution Isolated 1.2.1 • Linux desktop installer")
+    parser=argparse.ArgumentParser(description="Revolution Isolated 1.2.2 • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default="auto")
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -15,11 +15,18 @@ def run(src):
     parser.add_argument("--remove",action="store_true",help="remove the user launcher, keeping data")
     parser.add_argument("--upgrade",action="store_true",help="upgrade an unchanged managed install with rollback")
     parser.add_argument("--readme",action="store_true")
+    parser.add_argument("--local-schemas",action="store_true",help="build private Marco schemas only, using APT for any missing XML")
+    parser.add_argument("--local-x11",action="store_true",help="extract Xvfb only from APT for the optional standalone X11 session")
     args=parser.parse_args()
     if args.readme: print((src/"README.md").read_text()); return
     if os.getuid()==0: raise SystemExit("Do not use sudo to launch this installer.")
     if platform.machine()!="x86_64" or sys.platform!="linux" or sys.version_info<(3,10):
         raise SystemExit("Requires Linux x86_64 and Python 3.10 or newer.")
+    if (args.local_schemas or args.local_x11) and not args.check:
+        from optional import provision
+        if args.local_schemas: provision("schemas")
+        if args.local_x11: provision("x11")
+        return
     if args.remove:
         sp.run([sys.executable,"-B",str(src/"install.py"),"remove"],check=True)
         return
@@ -48,6 +55,9 @@ def run(src):
         c=["flatpak","install","--user","flathub",SOBER]
         rt.approve(c); sp.run(c,check=True)
         print("Sober verified",sober_scope())
+    if args.local_weston and not args.check and not args.upgrade and (Path.home()/".local/share/revolution-isolated/installed.json").is_file():
+        print("Local Weston is available for the next launch. Run --upgrade separately to upgrade the application.")
+        return
     if args.check: print("Prerequisites found. Use the gears demo to check graphics."); return
     cmd=[sys.executable,"-B",str(src/"install.py")]
     env=dict(os.environ,RI_BACKEND=selected)
