@@ -1,4 +1,4 @@
-# Revolution Isolated 1.2.2
+# Revolution Isolated 1.2.3
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. Upload buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.2.2.pyz --check
-    python3 Revolution-Isolated-1.2.2.pyz
+    python3 Revolution-Isolated-1.2.3.pyz --check
+    python3 Revolution-Isolated-1.2.3.pyz
 
-For a managed 1.2.1 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.2.2.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.2.2 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.2.3.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Revolution Isolated**. Open it to start or restore the viewer. The menu also offers Start, Show, Stop and a spinning gears test. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -25,6 +25,8 @@ The app menu entry is **Revolution Isolated**. Open it to start or restore the v
 
 ## Function keys
 
+For Revolution, open the imported app, then choose **To Revolution Macro** (or the name you assigned it) in the Function keys dropdown. This preference is saved in the session. Leave the private game focused. The viewer briefly activates the tracked private app, sends a genuine XTEST press and release and returns to the previous private window if the destination still holds focus. The toolbar and physical F1–F12 with Control session enabled use the same target. An unavailable or ambiguous window is refused. Other private X11 global listeners can observe shortcuts. This does not register shortcuts outside the viewer.
+
 **Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar, or enable Control session for physical keys. Each tap produces a single press and release on the private X server. A temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
 
 Revolution uses its private X11 XTEST hotkey option with evdev off. On the tested official hotfix5 build the defaults are F1 Start, F2 Pause and F3 Stop. Only Stop was exercised in a separate offline session. Check your own configured bindings. F1–F12 require active private focus. Modified chords other than Num Lock and Caps Lock are suppressed in Session hotkeys. Desktop shortcuts and Fn-lock may prevent physical key delivery.
@@ -33,11 +35,13 @@ Choose **Focused app** to send normal X11 function-key input to the active guest
 
 ## Clipboard
 
-Show the private preview, check which app is focused, and select the destination field. Use **Paste clipboard**, or press Ctrl+V with **Control session** enabled. The viewer reads plain text only for that action. The private process provides a temporary selection, sends the paste chord, serves at most one text request from the focused X11 client and drops the selection on success or after about one second. Pasting replaces the previous private clipboard. It leaves the desktop clipboard alone.
+**Sync desktop text** is off by default. Enable it to share desktop text with the focused app while the viewer is active. Copy text on the desktop, return to the viewer and use ordinary Ctrl+V with **Control session** enabled. The private clipboard is updated on focus and clipboard changes. This also lets the private app request the text before you paste. Disable it before copying secrets. Focus loss clears the bridge. Hiding the viewer or preview turns sync off. Only one viewer can enable it at a time. No automatic transfer back to the desktop occurs.
+
+With sync off, show the private preview, check which app is focused, and select the destination field. Use **Paste clipboard**, or press Ctrl+V with **Control session** enabled. The viewer reads plain text only for that action. The private process provides a temporary selection, sends the paste chord, serves at most one text request from the focused X11 client and drops the selection on success or after about one second. Pasting replaces the previous private clipboard. It leaves the desktop clipboard alone.
 
 For the opposite direction, copy text in the private app first. Keep it focused and click **Copy from session**. This replaces the desktop clipboard. Your desktop clipboard manager may retain that text. Avoid copying sensitive data out of the session.
 
-Transfers support UTF-8 text up to 16 KiB including line breaks and tabs. Larger input, binary data, other control characters, focus changes, hidden previews, unavailable X-Resource support and cross-client clipboard helpers can cause refusal. There is no background sync, automatic export, clipboard history, host socket sharing or text logging by this bridge. Only paste secrets into trusted apps. Other private X11 clients may observe input and the destination app may save what you paste.
+Transfers support UTF-8 text up to 16 KiB including line breaks and tabs. Larger input, binary data, other control characters, focus changes, hidden previews, unavailable X-Resource support and cross-client clipboard helpers can cause refusal. There is no automatic export, clipboard history, host socket sharing or text logging by this bridge. Only paste secrets into trusted apps. Other private X11 clients may observe input and the destination app may save what you paste.
 
 ## Private display and startup repair
 

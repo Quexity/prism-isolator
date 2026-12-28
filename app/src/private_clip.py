@@ -189,3 +189,44 @@ class Bridge:
             x.XDestroyWindow(d,win)
             x.XFlush(d)
 
+    live=None
+    def clear(self):
+        if self.live:
+            self.x.XDestroyWindow(self.d,self.live[0])
+            self.x.XFlush(self.d)
+            self.live=None
+    def sync(self,target,raw):
+        self.clear()
+        if not self.enabled or not target or not valid(raw): return
+        with self.locked():
+            if self.fn._target()!=target: return
+            client=self.client(target)
+            if not client: return
+            win=self.x.XCreateSimpleWindow(self.d,self.fn.root,0,0,1,1,0,0,0)
+            self.live=(win,target,client,raw)
+            self.x.XSetSelectionOwner(self.d,self.clip,win,0)
+    def serve(self,paste=0):
+        if not self.live: return
+        x,d=self.x,self.d
+        win,target,client,raw=self.live
+        with self.locked():
+            if (self.fn._target()!=target or x.XGetSelectionOwner(d,self.clip)!=win
+                or self.client(target)!=client):
+                self.clear()
+                return
+            if paste==target: self.paste_chord()
+            ev=Event()
+            for _ in range(40):
+                if not x.XPending(d): break
+                x.XNextEvent(d,c.byref(ev))
+                r=ev.request
+                if ev.type!=30 or r.synthetic or r.selection!=self.clip or r.owner!=win: continue
+                @c.CFUNCTYPE(I,P,P)
+                def ignore(*_): return 0
+                x.XSetErrorHandler.restype=P
+                old=x.XSetErrorHandler(ignore)
+                try:
+                    self.answer(r,raw,self.client(r.requestor)==client)
+                    x.XSync(d,False)
+                finally: x.XSetErrorHandler(P(old))
+

@@ -45,11 +45,13 @@ def transfer(args):
     sys.stdout.buffer.write(header.ljust(256,b"\0")+reply)
     sys.stdout.buffer.flush()
 def reset():
+    bridge.clear()
     fn.physical.clear()
     for k in keys.copy(): send("key",k,False)
     for b in buttons.copy(): send("button",b,False)
     x.XFlush(d)
 def frame(selected=""):
+    bridge.serve()
     pic=ImageGrab.grab(xdisplay=":83").convert("RGB")
     if pic.size!=(W,H): raise RuntimeError("Unexpected desktop dimensions")
     a,b=c.c_ulong(),c.c_ulong()
@@ -92,6 +94,16 @@ try:
         elif cmd=="clip" and mode in ("demo","start"):
             transfer(args)
             del args,line
+        elif cmd=="sync" and len(args)==2:
+            try:
+                if len(args[1])<=4*((MAX+2)//3): bridge.sync(int(args[0]),base64.b64decode(args[1],validate=True))
+            except Exception: bridge.clear()
+            del args,line
+        elif cmd=="syncpaste" and len(args)==1: bridge.serve(int(args[0]))
+        elif cmd=="unsync": bridge.clear()
+        elif cmd=="target" and mode=="start" and len(args)==3:
+            try: tasks.route_key(args[0],int(args[1]),int(args[2]),fn)
+            except Exception: tasks.report("Could not route shortcut to that app")
         elif cmd=="hotkey" and len(args)==2 and mode in ("start","demo"):
             fn.shortcut(int(args[0]),int(args[1]))
         elif cmd=="fn" and mode in ("start","demo") and len(args)==3:

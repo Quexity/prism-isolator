@@ -117,3 +117,51 @@ class Tasks:
                 return
             time.sleep(.15)
         self.report("No visible window yet for "+row["name"])
+    def route_key(self,key,number,previous,fn):
+        """Activate one tracked private window, send a real XTEST tap, restore focus."""
+        if key not in read_rows(ROOT) or not self.running.get(key) or self.running[key].poll() is not None:
+            self.report("Open the selected shortcut app first")
+            return
+        allowed=self.ids.get(key,set()) & windows()
+        if key in self.classes:
+            result=sp.run(["xdotool","search","--onlyvisible","--class",self.classes[key]],
+                          timeout=2,text=True,capture_output=True)
+            matching=windows() & {int(v) for v in result.stdout.split() if v.isdecimal()}
+            allowed &= matching
+            # Revolution opens a modal dialog alongside its main window.
+            # Only consider visible windows on its original X11 connection.
+            from private_clip import Bridge
+            bridge=Bridge(fn)
+            if key in self.classes and self.classes[key]=="[Rr]evolution" and allowed and bridge.enabled:
+                clients={bridge.client(w) for w in allowed}
+                if len(clients)==1 and None not in clients:
+                    allowed={w for w in matching if bridge.client(w) in clients}
+            if len(allowed)>1 and previous not in allowed:
+                modalities={}
+                for w in allowed:
+                    info=sp.check_output(["xprop","-id",str(w),"_NET_WM_STATE","_NET_WM_WINDOW_TYPE"],timeout=1)
+                    modalities[w]="modal" if b"_NET_WM_STATE_MODAL" in info else ("main" if b"_NET_WM_WINDOW_TYPE_NORMAL" in info else "other")
+                allowed={w for w,k in modalities.items() if k==("modal" if "modal" in modalities.values() else "main")}
+        if not allowed or (len(allowed)>1 and previous not in allowed):
+            self.report("No unique shortcut window. Focus the app manually.")
+            return
+        target=previous if previous in allowed else next(iter(allowed))
+        if not previous or fn.target()!=previous or not 1<=number<=12 or fn.held: return
+        def activate(w):
+            sp.run(["xdotool","windowactivate",str(w)],capture_output=True,timeout=1,check=True)
+            for _ in range(35):
+                if fn.target()==w: return True
+                time.sleep(.012)
+            return False
+        try:
+            if previous!=target:
+                if not activate(target): return
+                time.sleep(.08)
+            if fn.target()!=target: return
+            fn.handle(number,"tap",target)
+            fn.x.XSync(fn.d,0)
+            time.sleep(.05)
+        finally:
+            if previous!=target and fn.target()==target and previous in windows():
+                if not activate(previous): self.report("Restore private focus manually")
+

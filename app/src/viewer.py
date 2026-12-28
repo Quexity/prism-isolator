@@ -173,6 +173,7 @@ def gui():
             win.resize(*saved_size)
         else:
             saved_size=win.get_size()
+            clipboard.sync.set_active(False)
             canvas.hide()
             win.resize(saved_size[0],1)
         update()
@@ -191,6 +192,7 @@ def gui():
             ok=dialog.run()==Gtk.ResponseType.OK
             dialog.destroy()
             if not ok: return
+        clipboard.sync.set_active(False)
         stopped=True
         active=False
         canvas.hide()
@@ -215,15 +217,40 @@ def gui():
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and time.monotonic()-last_frame<.8)
     route=Gtk.ComboBoxText()
-    route.append("session","Session hotkeys")
-    route.append("focus","Focused app")
-    route.set_active_id("session")
-    route.set_tooltip_text("Session hotkeys reach private global listeners without typing into the game. Focused app sends normal F-keys.")
+    saved_route=registry.root.parent/"function-target" if mode=="start" else None
+    route_names={}
+    def routes():
+        if mode!="start" and route.get_active_id(): return
+        old=route.get_active_id()
+        if not old and saved_route and saved_route.exists(): old=saved_route.read_text()
+        route.remove_all()
+        route.append("session","Session hotkeys")
+        route.append("focus","Focused app")
+        if mode=="start":
+            route_names.clear()
+            route_names.update(feedback.names)
+            for key,title in route_names.items(): route.append(key,"To "+title)
+        if not route.set_active_id(old or "session"):
+            route.append(old,"Missing app")
+            route.set_active_id(old)
+    routes()
+    def save_route(w):
+        value=w.get_active_id()
+        if saved_route and value:
+            import tempfile
+            with tempfile.NamedTemporaryFile(mode="w",dir=saved_route.parent,delete=False) as f: f.write(value)
+            os.replace(f.name,saved_route)
+    route.connect("changed",save_route)
+    cell=route.get_cells()[0]
+    cell.set_property("ellipsize",3)
+    cell.set_property("width-chars",19)
+    route.set_tooltip_text("Select an app to briefly focus its private window, send a key and return to the previous private window. Global listeners can also observe X11 events.")
     keybar.pack_start(route,False,False,0)
     def tap(b,number):
         if available():
             if route.get_active_id()=="session": send(f"hotkey {number} {target}")
-            else: send(f"fn {number} tap {target}")
+            elif route.get_active_id()=="focus": send(f"fn {number} tap {target}")
+            elif route.get_active_id() in route_names: send(f"target {route.get_active_id()} {number} {target}")
     for first in (1,5,9):
         group=Gtk.Box(homogeneous=True)
         group.get_style_context().add_class("linked")
@@ -233,11 +260,11 @@ def gui():
             b=Gtk.Button(label=f"F{number}")
             b.set_can_focus(False)
             b.set_focus_on_click(False)
-            b.set_tooltip_text(f"Send F{number} once to the focused private app")
+            b.set_tooltip_text(f"Send F{number} using the selected private destination")
             b.connect("clicked",tap,number)
             group.pack_start(b,True,True,0)
     from clipboard_actions import ClipboardActions
-    clipboard=ClipboardActions(keybar,send,lambda:target if available() and has_clip and not collapsed else 0,notify)
+    clipboard=ClipboardActions(section("Clipboard"),send,lambda:target if available() and has_clip and not collapsed else 0,notify)
     keyhint=Gtk.Label(label="Waiting for private focus",xalign=0,ellipsize=3)
     keyhint.get_style_context().add_class("dim-label")
     keybar.pack_start(keyhint,True,True,6)
@@ -286,7 +313,9 @@ def gui():
         if status.get_text()!=status_text: status.set_text(status_text)
         name=feedback.names.get(focused) if mode=="start" else None
         hint=("Send once to "+(name or "the focused private app")) if enabled else "No active private window"
+        if mode=="start" and route_names!=feedback.names: routes()
         if enabled and route.get_active_id()=="session": hint="Private shortcuts"
+        elif enabled and route.get_active_id()!="focus": hint="To "+route_names.get(route.get_active_id(),"unavailable app")
         if running and not has_clip: hint="Clipboard unavailable"
         if keyhint.get_text()!=hint: keyhint.set_text(hint)
         for button,can in ((start_button,stopped),(show_button,running and collapsed),
@@ -298,6 +327,7 @@ def gui():
     win.connect("focus-out-event",release)
     def hide_viewer(*_):
         release()
+        clipboard.sync.set_active(False)
         win.hide()
         print("Viewer hidden",flush=True)
     update()
@@ -317,9 +347,9 @@ def gui():
             elif Gdk.KEY_F1<=e.keyval<=Gdk.KEY_F12:
                 if e.type==E.KEY_PRESS and code not in physical and available():
                     number=e.keyval-Gdk.KEY_F1+1
-                    if route.get_active_id()=="session":
+                    if route.get_active_id()!="focus":
                         physical[code]=0
-                        send(f"hotkey {number} {target}")
+                        tap(None,number)
                     else:
                         physical[code]=number
                         send(f"fn {number} down {target}")

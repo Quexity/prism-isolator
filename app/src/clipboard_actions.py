@@ -1,4 +1,4 @@
-"""Only viewer actions initiate a transfer. There is no clipboard monitor."""
+"""Explicit clipboard actions and exclusive, opt-in live desktop text."""
 import base64,os,time
 from gi.repository import Gtk,Gdk,GLib
 from private_clip import valid,MAX
@@ -22,12 +22,23 @@ class ClipboardActions:
             b.connect("clicked",lambda _,action=op:self.begin(action))
             row.pack_start(b,False,False,0)
             self.buttons.append(b)
+        self.clip=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        self.sync=Gtk.CheckButton(label="Sync desktop text")
+        self.sync.set_tooltip_text("While this viewer is active, share your current and newly copied desktop text with the focused private app. Only one viewer at a time. Closing the viewer turns this off.")
+        self.sync.set_can_focus(False)
+        self.owner=self.lock=None
+        self.generation=self.synced=0
+        self.shared=False
+        self.sync.connect("toggled",self.enable_sync)
+        row.pack_start(self.sync,False,False,0)
         self.update()
     def update(self):
+        if not self.pending and self.sync.get_active() and self.current()!=self.synced: self.sync_text()
         can=bool(not self.pending and self.current())
         for b in self.buttons:
             if b.get_sensitive()!=can: b.set_sensitive(can)
     def cancel(self):
+        self.forget()
         self.pending=None
         self.blocked.clear()
         self.ctrl.clear()
@@ -45,6 +56,7 @@ class ClipboardActions:
     def begin(self,op):
         target=self.current()
         if not target or self.pending: return
+        self.forget()
         ident=os.urandom(8).hex()
         self.pending=(ident,target,op,time.monotonic()+3.)
         self.update()
@@ -89,7 +101,55 @@ class ClipboardActions:
         if (e.type==Gdk.EventType.KEY_PRESS and e.keyval in (Gdk.KEY_v,Gdk.KEY_V)
             and ((e.state & Gtk.accelerator_get_default_mod_mask()) | (Gdk.ModifierType.CONTROL_MASK if self.ctrl else 0))==Gdk.ModifierType.CONTROL_MASK):
             self.blocked.add(code)
-            self.begin("paste")
+            if self.shared and self.synced and self.synced==self.current():
+                self.send(f"syncpaste {self.synced}")
+            else: self.begin("paste")
             return True
         return False
+
+    def enable_sync(self,b):
+        import fcntl
+        from pathlib import Path
+        if b.get_active():
+            path=Path(os.environ["XDG_RUNTIME_DIR"])/"revolution-clipboard.lock"
+            try:
+                lock=path.open("a")
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except OSError:
+                b.set_active(False)
+                self.notify("Clipboard sync unavailable or active in another viewer")
+                return
+            self.lock=lock
+            self.owner=self.clip.connect("owner-change",lambda *_:self.sync_text())
+            self.sync_text()
+            self.notify("Live desktop text available to the focused private app")
+        else:
+            if self.owner is not None:
+                self.clip.disconnect(self.owner)
+                self.owner=None
+            self.forget()
+            if self.lock: self.lock.close()
+            self.lock=None
+    def forget(self):
+        self.generation+=1
+        if self.synced:
+            try: self.send("unsync")
+            except (OSError,ValueError): pass
+        self.synced=0
+        self.shared=False
+    def sync_text(self):
+        self.forget()
+        target=self.current()
+        if not target or not self.sync.get_active(): return
+        generation=self.generation
+        self.synced=target
+        def receive(_cb,text,*_):
+            if self.generation!=generation or target!=self.current() or not self.sync.get_active(): return
+            try:
+                raw=text.encode("utf8") if text and len(text)<=MAX else b""
+                if not valid(raw): return
+                self.send(f"sync {target} "+base64.b64encode(raw).decode("ascii"))
+                self.shared=True
+            except Exception: self.notify("Clipboard sync unavailable")
+        self.clip.request_text(receive,None)
 
