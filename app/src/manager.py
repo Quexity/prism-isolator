@@ -1,5 +1,5 @@
 """GTK manager. No desktop capture, key injection or clipboard handling here."""
-import fcntl, threading, time
+import os, fcntl, threading, time
 import gi
 gi.require_version("Gtk","3.0")
 from gi.repository import Gtk, GLib, GdkPixbuf
@@ -53,7 +53,44 @@ class Row:
         self.open=button("Open viewer",lambda:self.action("show"))
         self.hide=button("Close viewer",lambda:self.action("hide"))
         for b in (self.power,self.open,self.hide): actions.add(b)
+        display=Gtk.Box(spacing=8)
+        self.backend=Gtk.ComboBoxText()
+        self.backend.append("wayland","Wayland")
+        self.backend.append("x11","X11 · Xvfb")
+        self.backend.set_tooltip_text("Private session only. X11 uses software rendering.")
+        self.restart=button("Restart…",self.switch)
+        display.add(self.backend)
+        display.add(self.restart)
+        self.hint=label("",True)
+        display.pack_start(self.hint,True,True,0)
+        body.add(display)
+        self.backend.connect("changed",self.choice)
         self.last=None
+    def choice(self,*_):
+        busy=ss.busy(self.key)
+        pending=self.backend.get_active_id()!=self.current
+        self.hint.set_text("Restart to apply" if busy and pending else "Unsaved" if pending else "")
+        self.restart.set_label("Restart…" if busy else "Apply")
+        self.restart.set_sensitive((busy and self.ready or not busy and pending) and not self.changing)
+    def switch(self):
+        value=self.backend.get_active_id()
+        if value not in ("wayland","x11"):return
+        try:
+            if value=="x11" and not any(os.access(p,os.X_OK) for p in ("/usr/bin/Xvfb",os.path.expanduser("~/.local/share/revolution-isolated-x11/usr/bin/Xvfb"))):
+                raise ValueError("Install Xvfb first. On Debian the installer supports --local-x11. Package options include xvfb, xorg-x11-server-Xvfb and xorg-server-xvfb.")
+            display=ss.root(self.key)/"session-display"
+            if not ss.busy(self.key):
+                ss.atomic(display,value)
+            else:
+                label="Wayland" if value=="wayland" else "X11 (software rendering)"
+                if not self.manager.confirm("Restart “"+self.name+"” with "+label+"?",
+                    "All apps in this session will close. Save your work first. Only apps marked for startup will reopen. Other sessions and the desktop login stay unchanged.","Restart session"):
+                    self.backend.set_active_id(self.current)
+                    return
+                if not ss.busy(self.key) or not (self.path/"ready").exists():return
+                ss.atomic(self.path/"restart-request",value)
+            self.manager.refresh()
+        except Exception as e:self.manager.error(e)
     def action(self,cmd):
         try:
             if cmd=="remove":
@@ -87,15 +124,20 @@ class Row:
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
         backend="X11 · software" if display.exists() and display.read_text()=="x11" else "Wayland"
-        state=(running,visible,self.ready,stopped,failed,backend)
+        self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)
+        state=(running,visible,self.ready,stopped,failed,backend,self.changing)
         if self.last!=state:
             self.last=state
-            msg=("Stopping…" if stopped else "Running" if self.ready else "Starting…" if running else
+            self.current="wayland" if backend=="Wayland" else "x11"
+            self.backend.set_active_id(self.current)
+            self.backend.set_sensitive(not self.changing)
+            self.choice()
+            msg=("Restarting…" if running and (self.path/"restart-request").exists() else "Stopping…" if stopped else "Running" if self.ready else "Starting…" if running else
                  "Start failed · check logs" if failed else "Stopped")
             self.status.set_text(msg+"   ·   "+backend+("   ·   Viewer open" if visible else "   ·   In background" if self.ready else ""))
             self.status.set_tooltip_text(str(self.path))
             self.power.set_label("Stop…" if running else "Start")
-            self.power.set_sensitive(not stopped)
+            self.power.set_sensitive(not stopped and not (running and (self.path/"restart-request").exists()))
             self.open.set_label("Show viewer" if visible else "Open viewer")
             self.open.set_sensitive(running and not stopped)
             self.thumb.set_sensitive(running and not stopped)
@@ -118,13 +160,18 @@ class Manager:
         self.rows={}
         self.names={}
         win=self.win=Gtk.Window(title="Revolution Isolated")
-        win.set_default_size(795,530)
+        win.set_default_size(865,605)
         win.connect("destroy",lambda *_:Gtk.main_quit())
         head=Gtk.Box(spacing=10)
         heading=label("")
         heading.set_markup("<big><b>Private sessions</b></big>")
         head.pack_start(heading,True,True,0)
         head.pack_end(button("New session",self.create,"suggested-action"),False,False,0)
+        self.library=button("App library",self.manage)
+        self.library.set_image(Gtk.Image.new_from_icon_name("view-grid-symbolic",Gtk.IconSize.BUTTON))
+        self.library.set_always_show_image(True)
+        self.library.set_tooltip_text("Import, edit or remove apps shared by your sessions")
+        head.pack_end(self.library,False,False,0)
         self.restore_button=button("Restore…",self.restore)
         head.pack_end(self.restore_button,False,False,0)
         content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,margin=18)
@@ -146,6 +193,11 @@ class Manager:
         self.refresh()
         win.show_all()
         GLib.timeout_add(650,self.refresh)
+    def manage(self):
+        try:
+            from collection import manage
+            manage(self.win)
+        except Exception as e:self.error(e)
     def error(self,e):
         d=Gtk.MessageDialog(transient_for=self.win,modal=True,message_type=Gtk.MessageType.ERROR,
             buttons=Gtk.ButtonsType.CLOSE,text="Could not complete this action")
@@ -236,5 +288,4 @@ def run():
             return
         manager=Manager()
         Gtk.main()
-
 

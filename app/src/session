@@ -37,7 +37,9 @@ if [[ $PRIVATE_BACKEND == xvfb ]]; then
     /private-Xvfb "$DISPLAY" -screen 0 1280x720x24 -auth "$XAUTHORITY" -nolisten tcp -noreset -extension XINERAMA &
     k=$!
 else
-Xwayland "$DISPLAY" -geometry 1280x720 -auth "$XAUTHORITY" -nolisten tcp -noreset &
+xkb=()
+if [[ ${XKB_DEFAULT_LAYOUT:-} == gb && $(Xwayland -help 2>&1 || true) == *-nokeymap* ]]; then xkb=(-nokeymap); fi
+Xwayland "$DISPLAY" "${xkb[@]}" -geometry 1280x720 -auth "$XAUTHORITY" -nolisten tcp -noreset &
 x=$!
 fi
 if [[ $PRIVATE_BACKEND == xvfb ]]; then x=$k; fi
@@ -78,6 +80,9 @@ if [[ $PRIVATE_BACKEND == kwin ]]; then
     start_display
   fi
 fi
+if [[ ${XKB_DEFAULT_LAYOUT:-} == gb ]]; then
+  setxkbmap -display "$DISPLAY" -layout gb || echo 'Private UK keymap unavailable. Check setxkbmap.'
+fi
 marco --no-composite &
 m=$!
 for ((i=0;i<140;i++)); do
@@ -91,6 +96,7 @@ install -m 600 /lab/revolution_return.py "$XDG_RUNTIME_DIR/revo-open/return.py"
 install -m 700 /lab/router "$XDG_RUNTIME_DIR/revo-open/xdg-open"
 if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR/sober-scope"; fi
 export LAB_PRIVATE=1
+if [[ $1 == start || $1 == diagnose ]]; then source /lab/silent_audio; fi
 case $1 in
   ui-test) bash /lab/ui-test;;
   test) python3 -u /lab/dummy.py;;
@@ -100,3 +106,6 @@ case $1 in
     python3 -u /lab/screen.py "$1" "$k" "$x" "$m" <&4 >&3
     ;;
 esac
+
+
+

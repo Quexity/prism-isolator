@@ -13,6 +13,8 @@ PKGS={
 "flatpak":"flatpak","libflatpak.so.0":"libflatpak0|flatpak-libs|flatpak|libflatpak0",
 "bwrap":"bubblewrap","pasta":"passt","marco":"marco","xdotool":"xdotool",
 "wayland-info":"wayland-utils","mcookie":"util-linux",
+"setxkbmap":"x11-xkb-utils|/usr/bin/setxkbmap|xorg-setxkbmap|setxkbmap",
+"libXfixes.so.3":"libxfixes3|libXfixes|libxfixes|libXfixes3",
 "xauth":"xauth|xorg-x11-xauth|xorg-xauth|xauth",
 "xdpyinfo":"x11-utils|/usr/bin/xdpyinfo|xorg-xdpyinfo|xdpyinfo",
 "xprop":"x11-utils|/usr/bin/xprop|xorg-xprop|xprop",
@@ -139,4 +141,5 @@ def provision_local():
         (root/".revolution-runtime").write_text("1.1\n")
         root.rename(LOCAL)
     print("Private runtime ready",LOCAL)
+
 

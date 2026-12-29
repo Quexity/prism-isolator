@@ -39,3 +39,4 @@ case "$PRIVATE_BACKEND" in
  *) echo "Unknown private display backend"; exit 1 ;;
 esac
 echo "Private compositor $PRIVATE_BACKEND"
+

@@ -5,3 +5,9 @@ if [[ -f "$XDG_RUNTIME_DIR/sober-scope" ]]; then game_scope=$(<"$XDG_RUNTIME_DIR
 [[ $game_scope == --system || $game_scope == --user ]]
 f=(flatpak run --no-documents-portal --no-a11y-bus --nosocket=wayland --socket=x11 --nosocket=fallback-x11 --nosocket=pulseaudio --nodevice=all --device=dri --env=GDK_BACKEND=x11 --env=SDL_VIDEODRIVER=x11 --env=SDL_VIDEO_DRIVER=x11 --env=XDG_SESSION_TYPE=x11 --unset-env=WAYLAND_DISPLAY)
 rev=("${f[@]}" --user --env=REVOLUTION_HOTKEY_X11_XTEST=1 --env=REVOLUTION_HOTKEY_EVDEV=0 --filesystem=xdg-run/revo-open:ro --env="PATH=$XDG_RUNTIME_DIR/revo-open:/app/bin:/usr/bin")
+# Only the game gets the private null sink. Keep the macro sound socket disabled.
+if [[ -f $XDG_RUNTIME_DIR/pulse/ready && -S $XDG_RUNTIME_DIR/pulse/native ]]; then
+    export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
+    f+=(--socket=pulseaudio)
+fi
+

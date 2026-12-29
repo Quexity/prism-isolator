@@ -25,6 +25,7 @@ done
 for n in /dev/dri/renderD* /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm /dev/nvidia-modeset; do
     if [[ -c $n ]]; then args+=(--dev-bind "$n" "$n"); fi
 done
+if [[ ${RI_KEYBOARD:-us} == gb ]]; then args+=(--setenv XKB_DEFAULT_LAYOUT gb); fi
 backend=$(<backend)
 case ${RI_PRIVATE_DISPLAY:-wayland} in
  wayland) ;;
@@ -105,4 +106,3 @@ if [[ $mode == check || $mode == start ]]; then
   args+=(--share-net --uid "$UID" --gid "$(id -g)")
 fi
 "${prefix[@]}" /usr/bin/bwrap "${args[@]}" /bin/bash -c 'exec 3>&1 4<&0 1>&2 0</dev/null; exec bash /lab/session "$1"' lab "$mode"
-

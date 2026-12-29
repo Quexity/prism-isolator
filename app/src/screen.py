@@ -28,6 +28,8 @@ fn=FunctionKeys(x,d,root,keys,send)
 from private_clip import Bridge,MAX
 import base64
 bridge=Bridge(fn)
+from keyboard import Keyboard
+keyboard=Keyboard(fn)
 def transfer(args):
     if len(args) not in (3,4): return
     op,expected,ident=args[:3]
@@ -35,7 +37,9 @@ def transfer(args):
     ok=False
     reply=b""
     try:
-        if op=="copy" and len(args)==3:
+        if op=="shortcut" and len(args)==3:
+            ok,reply=bridge.copy_shortcut(int(expected))
+        elif op=="copy" and len(args)==3:
             ok,reply=bridge.run(op,int(expected),b"")
         elif op=="paste" and len(args)==4 and len(args[3])<=4*((MAX+2)//3):
             ok,reply=bridge.run(op,int(expected),base64.b64decode(args[3],validate=True))
@@ -45,13 +49,12 @@ def transfer(args):
     sys.stdout.buffer.write(header.ljust(256,b"\0")+reply)
     sys.stdout.buffer.flush()
 def reset():
-    bridge.clear()
+    keyboard.clear()
     fn.physical.clear()
     for k in keys.copy(): send("key",k,False)
     for b in buttons.copy(): send("button",b,False)
     x.XFlush(d)
 def frame(selected=""):
-    bridge.serve()
     pic=ImageGrab.grab(xdisplay=":83").convert("RGB")
     if pic.size!=(W,H): raise RuntimeError("Unexpected desktop dimensions")
     a,b=c.c_ulong(),c.c_ulong()
@@ -60,6 +63,7 @@ def frame(selected=""):
     px,py=u.value,v.value
     ImageDraw.Draw(pic).polygon([(px,py),(px+3,py+16),(px+7,py+10),(px+15,py+9)],fill="white",outline="black")
     if mode in ("start","demo"):
+        if mode=="start": dashboard.snapshot(sys.stdout.buffer)
         note=tasks.message.encode("utf8") if mode=="start" else b""
         if mode=="start" and login: note=login.poll() or note
         target=fn.target()
@@ -84,6 +88,8 @@ else:
     sp.run(["xsetroot","-solid","#172437"])
     sp.run(["xset","s","off"])
     tasks=Tasks()
+    from dashboard import Dashboard
+    dashboard=Dashboard(bridge,tasks)
     from signin_requests import Requests
     try: login=Requests(tasks)
     except OSError: login=None
@@ -103,13 +109,6 @@ try:
         elif cmd=="clip" and mode in ("demo","start"):
             transfer(args)
             del args,line
-        elif cmd=="sync" and len(args)==2:
-            try:
-                if len(args[1])<=4*((MAX+2)//3): bridge.sync(int(args[0]),base64.b64decode(args[1],validate=True))
-            except Exception: bridge.clear()
-            del args,line
-        elif cmd=="syncpaste" and len(args)==1: bridge.serve(int(args[0]))
-        elif cmd=="unsync": bridge.clear()
         elif cmd=="target" and mode=="start" and len(args)==3:
             try: tasks.route_key(args[0],int(args[1]),int(args[2]),fn)
             except Exception: tasks.report("Could not route shortcut to that app")
@@ -120,12 +119,14 @@ try:
         elif cmd=="move":
             u,v=map(int,args)
             t.XTestFakeMotionEvent(d,0,max(0,min(W-1,u)),max(0,min(H-1,v)),0)
+        elif cmd=="kbd" and len(args)==4: keyboard.handle(*map(int,args))
         elif cmd in ("key","button"):
             if mode=="demo" and os.getenv("LAB_UI_CHECK")=="1":
                 print("test-event",cmd,file=sys.stderr)
             num,down=map(int,args)
             if (8<=num<=255 if cmd=="key" else 1<=num<=7): send(cmd,num,down)
-        elif cmd in ("open","focus") and mode=="start" and len(args)==1: tasks.request(cmd,args[0])
+        elif cmd in ("focus","close") and mode=="start" and len(args)==1: dashboard.action(cmd,args[0])
+        elif cmd=="open" and mode=="start" and len(args)==1: tasks.request(cmd,args[0])
         elif cmd=="settings-test" and mode=="check":
             sp.run(["bash","/lab/settings-test"],stdin=sp.DEVNULL,stdout=sys.stderr,check=True)
         x.XFlush(d)

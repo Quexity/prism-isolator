@@ -22,7 +22,7 @@ def relaunch():
     if managed:
         (directory/"ready").unlink(missing_ok=True)
         os.set_inheritable(lock.fileno(),True)
-        os.environ["RI_VIEW"]="show"
+        os.environ["RI_VIEW"]="show" if (directory/"visible").exists() else "hidden"
     os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
 try:
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -53,12 +53,31 @@ def save_display(name):
     with tempfile.NamedTemporaryFile(mode="w",dir=display_file.parent,delete=False) as f: f.write(name)
     os.replace(f.name,display_file)
 log=open(directory/(mode+"-session.log"),"w")
-proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
+def keyboard_layout():
+    if mode not in ("start","demo"): return "us"
+    try:
+        import gi
+        gi.require_version("Gdk","3.0")
+        from gi.repository import Gdk
+        display=Gdk.Display.get_default()
+        if display is not None:
+            keymap=Gdk.Keymap.get_for_display(display)
+            result=keymap.translate_keyboard_state(12,Gdk.ModifierType.SHIFT_MASK,0)
+            if result[0] and result[1]==Gdk.KEY_sterling: return "gb"
+    except (ImportError,ValueError,AttributeError,TypeError): pass
+    return "us"
+proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
     proc.stdin.flush()
 def receive():
     header=proc.stdout.read(256) if mode in ("start","demo") else b""
+    if header[:4]==b"\xff\xff\xff\xfe":
+        size=int.from_bytes(header[4:8],"big")
+        if size>256*(33+24*24*4):raise ValueError("Invalid dashboard size")
+        data=proc.stdout.read(size)
+        if len(data)!=size:raise ValueError("Truncated dashboard")
+        return ("apps",data)
     if header[:4]==b"\xff"*4:
         if len(header)!=256: raise RuntimeError("Incomplete reply")
         size=int.from_bytes(header[21:23],"big")
@@ -116,34 +135,43 @@ def gui():
     win.set_title("Revolution Isolated" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
     monitor=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
     work=monitor.get_workarea()
-    initial=(min(1280,max(780,work.width-48)),min(922,max(420,work.height-92)))
+    initial=(min(1510,max(780,work.width-62)),min(800,max(460,work.height-92)))
     win.set_default_size(*initial)
     layout=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     win.add(layout)
-    def section(name):
-        row=Gtk.Box(spacing=8,margin_start=14,margin_end=14,margin_top=6,margin_bottom=6)
-        heading=Gtk.Label(xalign=0)
-        heading.set_markup("<b>"+name+"</b>")
-        heading.set_size_request(92,-1)
-        row.pack_start(heading,False,False,0)
-        layout.pack_start(row,False,False,0)
-        layout.pack_start(Gtk.Separator(),False,False,0)
-        return row
-    bar=section("Session")
+    from sidebar import Apps,heading
+    keybar=Gtk.Box(spacing=7,margin=10)
+    layout.pack_start(keybar,False,False,0)
+    layout.pack_start(Gtk.Separator(),False,False,0)
+    body=Gtk.Box()
+    layout.pack_start(body,True,True,0)
+    side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=11,margin=15)
+    side.set_size_request(256,-1)
+    body.pack_start(side,False,False,0)
+    body.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,0)
+    title=heading(name if managed else "Private session")
+    title.set_ellipsize(3)
+    title.set_max_width_chars(24)
+    side.add(title)
+    control=Gtk.ToggleButton(label="Enable control")
+    control.set_can_focus(False)
+    style=Gtk.CssProvider()
+    style.load_from_data(b"button:checked {background-image:none;background-color:#176949;color:white;border-color:#105239;font-weight:bold; text-shadow:none;}")
+    control.get_style_context().add_provider(style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    control.set_size_request(-1,48)
+    control.set_always_show_image(True)
+    control.set_image(Gtk.Image.new_from_icon_name("input-keyboard-symbolic",Gtk.IconSize.BUTTON))
+    control.set_tooltip_text("Use your keyboard and pointer in the private display. Control turns off when you leave this viewer.")
+    side.add(control)
+    side.add(Gtk.Separator())
     status=Gtk.Label(label="Starting…",xalign=0,ellipsize=3)
-    bar.pack_start(status,True,True,0)
-    def btn(title,callback,tip):
-        b=Gtk.Button(label=title)
-        b.set_can_focus(False)
-        b.set_tooltip_text(tip)
-        b.connect("clicked",lambda *_:callback())
-        bar.pack_start(b,False,False,0)
-        return b
+    footer=Gtk.Box(spacing=8,margin_start=14,margin_end=12,margin_top=7,margin_bottom=7)
+    layout.pack_end(footer,False,False,0)
+    footer.pack_start(status,True,True,0)
     focused=tracked=""
     active=False
     stopped=False
     collapsed=False
-    saved_size=initial
     target=0
     last_frame=0.
     physical={}
@@ -153,101 +181,23 @@ def gui():
         notice[:]=[msg,time.monotonic()+3.]
     from signin_browser import Login
     login=Login(win,send,notify)
-    cancel_login=btn("Cancel sign-in",login.abort,"Cancel the pending Revolution browser return")
+    cancel_login=Gtk.Button(label="Cancel sign-in")
+    cancel_login.connect("clicked",lambda *_:login.abort())
     cancel_login.set_no_show_all(True)
-    def switch_backend(*_):
-        choice=chooser.get_active_id()
-        if not choice or choice==display: return
-        release()
-        label="X11 (Xvfb)" if choice=="x11" else "Wayland"
-        missing=choice=="x11" and not any(os.access(p,os.X_OK) for p in
-                         ("/usr/bin/Xvfb",Path.home()/".local/share/revolution-isolated-x11/usr/bin/Xvfb"))
-        dialog=Gtk.MessageDialog(transient_for=win,modal=True,
-            message_type=Gtk.MessageType.INFO if missing else Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.OK if missing else Gtk.ButtonsType.CANCEL,
-            text="Xvfb is required" if missing else "Restart the private session with "+label+"?")
-        if missing:
-            dialog.format_secondary_text("No changes made. On Debian, run the installer with --local-x11. Native package options include xvfb, xorg-x11-server-Xvfb and xorg-server-xvfb.")
-        else:
-            dialog.format_secondary_text("All private apps will close. Save your work first. Apps marked for startup will reopen. Your desktop login stays unchanged."+
-               (" Xvfb uses software rendering. Sober may be slow or unable to start." if choice=="x11" else ""))
-            dialog.add_button("Restart private session",Gtk.ResponseType.OK)
-        ok=dialog.run()==Gtk.ResponseType.OK
-        dialog.destroy()
-        if missing or not ok: return
-        save_display(choice)
-        shutdown()
-        relaunch()
-    chooser=Gtk.ComboBoxText()
-    chooser.append("wayland","Wayland")
-    chooser.append("x11","X11 (Xvfb)")
-    chooser.set_active_id(display)
-    chooser.set_tooltip_text("Private display only. Wayland uses a private compositor with Xwayland. X11 uses standalone Xvfb.")
-    bar.pack_start(chooser,False,False,0)
-    switch=btn("Restart…",switch_backend,"Switch the private display and restart all private apps")
-    chooser.connect("changed",lambda c:switch.set_sensitive(c.get_active_id()!=display))
-    switch.set_sensitive(False)
-    control=Gtk.ToggleButton(label="Control session")
-    control.set_can_focus(False)
-    control.set_tooltip_text("Forward keyboard and pointer input over the preview until focus leaves this window")
-    bar.pack_start(control,False,False,0)
-    bar.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,4)
-    def set_preview(visible):
-        nonlocal collapsed,saved_size
-        if stopped or visible!=collapsed: return
-        release()
-        collapsed=not visible
-        if visible:
-            canvas.show()
-            win.resize(*saved_size)
-        else:
-            saved_size=win.get_size()
-            clipboard.sync.set_active(False)
-            canvas.hide()
-            win.resize(saved_size[0],1)
-        update()
-    def restart():
-        if stopped:
-            relaunch()
-    def stop_now():
-        nonlocal stopped,active
-        if stopped: return
-        release()
-        if mode=="start":
-            dialog=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
-                buttons=Gtk.ButtonsType.CANCEL,text="Stop the private session?")
-            dialog.format_secondary_text("This closes all private apps. Save any work first.")
-            dialog.add_button("Stop session",Gtk.ResponseType.OK)
-            ok=dialog.run()==Gtk.ResponseType.OK
-            dialog.destroy()
-            if not ok: return
-        if managed:
-            Gtk.main_quit()
-            return
-        clipboard.sync.set_active(False)
-        stopped=True
-        active=False
-        canvas.hide()
-        win.resize(win.get_size()[0],1)
-        pic.clear()
-        shutdown()
-        if mode=="start": feedback("Start a session to open apps")
-        update()
-    start_button=btn("Start",restart,"Start a new private session")
-    show_button=btn("Show",lambda:set_preview(True),"Show the private display")
-    hide_button=btn("Hide",lambda:set_preview(False),"Collapse the preview and keep apps running")
-    stop_button=btn("Stop",stop_now,"Close all private apps")
-    stop_button.get_style_context().add_class("destructive-action")
+    footer.add(cancel_login)
+    close_viewer=Gtk.Button(label="Close viewer")
+    close_viewer.connect("clicked",lambda *_:win.close())
+    close_viewer.set_tooltip_text("Leave the session running in the background")
+    footer.add(close_viewer)
     if mode=="start":
-        from collection import install_ui
-        apps=section("Apps")
-        imports=section("Import")
-        feedback=install_ui(win,apps,imports,registry,send,lambda:release())
-    # Buttons intentionally send just one tap even with physical input locked.
-    keybar=section("Function keys")
+        feedback=Apps(side,registry,send,notify)
+    side.add(Gtk.Separator())
+    clipbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
+    side.pack_end(clipbox,False,False,0)
     def available():
         return bool(active and target and proc.poll() is None and win.get_mapped()
-                    and win.is_active() and time.monotonic()-last_frame<.8)
+                    and win.is_active() and not (win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
+                    and time.monotonic()-last_frame<.8)
     route=Gtk.ComboBoxText()
     saved_route=directory.parent/"function-target" if managed and mode=="start" else None
     route_names={}
@@ -293,7 +243,8 @@ def gui():
             b.connect("clicked",tap,number)
             group.pack_start(b,True,True,0)
     from clipboard_actions import ClipboardActions
-    clipboard=ClipboardActions(section("Clipboard"),send,lambda:target if available() and has_clip and not collapsed else 0,notify)
+    clipboard=ClipboardActions(clipbox,send,lambda:target if available() and has_clip else 0,notify,
+                               control.get_active,directory.parent/"clipboard-off" if managed else None)
     keyhint=Gtk.Label(label="Waiting for private focus",xalign=0,ellipsize=3)
     keyhint.get_style_context().add_class("dim-label")
     keybar.pack_start(keyhint,True,True,6)
@@ -308,7 +259,7 @@ def gui():
     canvas.add(area)
     canvas.add_overlay(pic)
     canvas.set_overlay_pass_through(pic,True)
-    layout.pack_start(canvas,True,True,0)
+    body.pack_start(canvas,True,True,0)
     def fit():
         w,h=area.get_allocated_width(),area.get_allocated_height()
         scale=min(w/W,h/H)
@@ -327,7 +278,7 @@ def gui():
         if b.get_active(): area.grab_focus()
         else:
             physical.clear()
-            clipboard.ctrl.clear()
+            clipboard.cancel()
             if not stopped and proc.poll() is None: send("release")
         update()
     def update():
@@ -341,21 +292,25 @@ def gui():
             remaining=max(0,int(login.current.deadline-time.monotonic()))
             status_text=f"Waiting for browser · {remaining}s"
         if time.monotonic()<notice[1]: status_text=notice[0]
-        if chooser.get_active_id()!=display: status_text="Restart to apply display change"
+        text="Control on  ·  Release" if control.get_active() else "Control off  ·  Enable"
+        if control.get_label()!=text: control.set_label(text)
+        css=control.get_style_context()
+        if css.has_class("suggested-action")==control.get_active():
+            (css.remove_class if control.get_active() else css.add_class)("suggested-action")
         clipboard.update()
-        if status.get_text()!=status_text: status.set_text(status_text)
+        if status.get_text()!=status_text:
+            status.set_text(status_text)
+            status.set_tooltip_text(status_text)
         name=feedback.names.get(focused) if mode=="start" else None
         hint=("Send once to "+(name or "the focused private app")) if enabled else "No active private window"
         if mode=="start" and route_names!=feedback.names: routes()
         if enabled and route.get_active_id()=="session": hint="Private shortcuts"
-        elif enabled and route.get_active_id()!="focus": hint="To "+route_names.get(route.get_active_id(),"unavailable app")
+        elif enabled and route.get_active_id()!="focus": hint="Focused  ·  "+(name or "Private window")
         if running and not has_clip: hint="Clipboard unavailable"
         if keyhint.get_text()!=hint: keyhint.set_text(hint)
-        for button,can in ((start_button,stopped),(show_button,running and collapsed),
-                (hide_button,running and not collapsed),(stop_button,not stopped),
-                (control,running and not collapsed),(keybar,enabled)):
+        for button,can in ((control,running),(keybar,enabled)):
             if button.get_sensitive()!=can: button.set_sensitive(can)
-        if mode=="start": feedback.state(running,tracked)
+        if mode=="start": feedback.state(running,focused)
     control.connect("toggled",changed)
     win.connect("focus-out-event",release)
     def hide_viewer(*_):
@@ -363,7 +318,7 @@ def gui():
         # An approved sign-in must survive the user switching to the browser.
         # Never leave an unanswered consent dialog active behind a hidden viewer.
         if login.dialog: login.abort()
-        clipboard.sync.set_active(False)
+
         win.hide()
         print("Viewer hidden",flush=True)
     update()
@@ -395,7 +350,7 @@ def gui():
                         physical[code]=number
                         send(f"fn {number} down {target}")
             else:
-                send("key %d %d"%(code,e.type==E.KEY_PRESS))
+                send("kbd %d %d %d %d"%(code,e.type==E.KEY_PRESS,e.keyval,int(e.state)&143))
         else:
             width,height,left,top=fit()
             inside=left<=e.x<left+width and top<=e.y<top+height
@@ -421,12 +376,23 @@ def gui():
     def refresh():
         nonlocal active,pending,target,last_frame,focused,tracked,has_clip
         if stop.exists(): Gtk.main_quit(); return False
+        restart=directory/"restart-request"
+        if managed and mode=="start" and restart.exists():
+            new=restart.read_text()
+            if new in ("wayland","x11"):
+                release()
+                login.cancel()
+                (directory/"ready").unlink(missing_ok=True)
+                shutdown()
+                save_display(new)
+                restart.unlink(missing_ok=True)
+                relaunch()
         if hide.exists():
             hide.unlink(missing_ok=True)
             hide_viewer()
         if show.exists():
             show.unlink(missing_ok=True)
-            if collapsed: set_preview(True)
+
             win.show()
             win.deiconify()
             win.present()
@@ -439,6 +405,9 @@ def gui():
             buf=q.get()
             if isinstance(buf,Exception):
                 failed.append(str(buf)); Gtk.main_quit(); return False
+            if buf[0]=="apps":
+                if mode=="start": feedback.snapshot(buf[1])
+                return True
             if buf[0]=="clip":
                 clipboard.reply(*buf[1:])
                 return True
@@ -447,7 +416,7 @@ def gui():
             if mode=="start" and note.startswith("\x01"):
                 if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
                     release()
-                    clipboard.sync.set_active(False)
+
                     login.show(note[1:])
                 else:
                     send("login "+note[1:]+" -")
@@ -469,8 +438,7 @@ def gui():
         visible=win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED
         if not pending:
             if (managed and (not active or preview.waiting)) or (visible and (not collapsed or time.monotonic()-last_frame>.20)):
-                selected=feedback.selected() if mode=="start" else ""
-                send("frame "+(selected or ""))
+                send("frame")
                 pending=True
         return True
     GLib.timeout_add(90,refresh)
@@ -486,6 +454,7 @@ def gui():
             return False
         GLib.timeout_add(100,test_position)
     Gtk.main()
+    clipboard.cancel()
     login.cancel()
     if failed:
         if display=="x11" and not active:
@@ -519,3 +488,4 @@ finally:
     if managed:
         for f in ("visible","ready"): (directory/f).unlink(missing_ok=True)
         Path(ss.endpoint(sid)).unlink(missing_ok=True)
+

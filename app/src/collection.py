@@ -3,7 +3,35 @@ import threading, shlex, re
 from gi.repository import Gtk,GLib
 from catalog import SPEC,describe
 
-def install_ui(win,bar,uploads,registry,send,locked):
+def manage(parent):
+    import sessions as ss
+    from catalog import Registry
+    win=Gtk.Dialog(title="App library",transient_for=parent,modal=True)
+    win.set_default_size(650,-1)
+    done=win.add_button("Done",Gtk.ResponseType.CLOSE)
+    body=win.get_content_area()
+    body.set_border_width(18)
+    body.set_spacing(12)
+    from sidebar import heading
+    body.add(heading("Add an app for all sessions"))
+    uploads=Gtk.Box(spacing=6)
+    body.add(uploads)
+    body.add(Gtk.Separator())
+    body.add(heading("Session preferences"))
+    body.add(Gtk.Label(label="Edit names, launch options and startup for one session. Remove unregisters an app everywhere.",xalign=0,wrap=True,max_width_chars=73))
+    selector=Gtk.ComboBoxText()
+    for k,name in ss.listing().items():selector.append(k,name)
+    selector.set_active_id(ss.DEFAULT)
+    body.add(selector)
+    bar=Gtk.Box(spacing=6)
+    body.add(bar)
+    registry=Registry(ss.STATE/"catalog",ss.options(ss.DEFAULT))
+    def select(widget):
+        key=widget.get_active_id()
+        registry.prefs=ss.options(key)
+        registry.fresh=key!=ss.DEFAULT
+        reload(choose.get_active_id())
+    selector.connect("changed",select)
     def dialog(title,ok):
         d=Gtk.Dialog(title=title,transient_for=win,modal=True)
         d.add_button("Cancel",Gtk.ResponseType.CANCEL)
@@ -30,7 +58,6 @@ def install_ui(win,bar,uploads,registry,send,locked):
         b.set_can_focus(False)
         def invoke(*a):
             try:
-                locked()
                 callback()
             except Exception as e: error(e)
         b.connect("clicked",invoke);box.pack_start(b,False,False,0)
@@ -40,8 +67,8 @@ def install_ui(win,bar,uploads,registry,send,locked):
         cell=c.get_cells()[0];cell.set_property("ellipsize",3);cell.set_property("width-chars",22)
         return c
     choose=combo()
-    choose.set_tooltip_text("Selected app for Open, Focus, Edit and Remove")
-    bar.pack_start(choose,False,False,0)
+    choose.set_tooltip_text("App to edit or remove")
+    bar.pack_start(choose,True,True,0)
     names={}
     def reload(key="sober"):
         names.clear()
@@ -51,20 +78,6 @@ def install_ui(win,bar,uploads,registry,send,locked):
             choose.append(k,row["name"]+("  •" if row["auto"] else ""))
         if not choose.set_active_id(key): choose.set_active_id("sober")
     reload()
-    last=[registry.stamp()]
-    def monitor():
-        stamp=registry.stamp()
-        if stamp!=last[0]:
-            last[0]=stamp
-            reload(choose.get_active_id() or "sober")
-        return True
-    GLib.timeout_add_seconds(2,monitor)
-    def action(cmd):
-        key=choose.get_active_id()
-        if key: send(cmd+" "+key)
-    launch=button(bar,"Open app",lambda:action("open"))
-    launch.get_style_context().add_class("suggested-action")
-    focus=button(bar,"Focus app",lambda:action("focus"))
     def edit():
         key=choose.get_active_id()
         row=registry.rows()[key]
@@ -142,14 +155,18 @@ def install_ui(win,bar,uploads,registry,send,locked):
             path=picker.get_filename()
         finally: picker.destroy()
         if not path: return
+        done.set_sensitive(False)
+        selector.set_sensitive(False)
         uploads.set_sensitive(False)
         bar.set_sensitive(False)
         report.set_text("Reviewing local files…")
         def finish(result):
+            done.set_sensitive(True)
+            selector.set_sensitive(True)
             uploads.set_sensitive(True)
             bar.set_sensitive(True)
             if isinstance(result,Exception): report.set_text("Import failed");error(result)
-            elif result: reload(result);report.set_text("Registered · use Open app")
+            elif result: reload(result);report.set_text("Registered · open from a viewer")
             else: report.set_text("Cancelled")
             return False
         def work():
@@ -160,31 +177,18 @@ def install_ui(win,bar,uploads,registry,send,locked):
             except Exception as e: outcome=e
             GLib.idle_add(finish,outcome)
         threading.Thread(target=work,daemon=True).start()
-    for k,title in (("flatpak","Upload Flatpak"),("appimage","Upload AppImage"),("deb","Upload .deb"),("py","Upload .py"),("folder","Upload folder")):
+    for k,title in (("flatpak","Flatpak"),("appimage","AppImage"),("deb",".deb"),("py",".py"),("folder","Folder")):
         button(uploads,title,lambda k=k:upload(k))
-    bar.pack_start(report,True,True,6)
+    body.add(report)
     report.get_style_context().add_class("dim-label")
-    report.set_single_line_mode(True)
-    caption=Gtk.Label(label="Shared across sessions  ·  Local files",ellipsize=3,xalign=0)
-    caption.get_style_context().add_class("dim-label")
-    uploads.pack_start(caption,True,True,6)
-    def state(ready,tracked):
-        key=choose.get_active_id()
-        launch.set_sensitive(bool(ready and key))
-        focus.set_sensitive(bool(ready and key and key==tracked))
-        remove_button.set_sensitive(bool(key and key!="sober"))
-    choose.connect("changed",lambda w:remove_button.set_sensitive(bool(w.get_active_id() and w.get_active_id()!="sober")))
-    state(False,False)
-    def feedback(value):
-        if value and value!=feedback.previous:
-            pretty=re.sub(r" window [0-9]+ mapped on :83$"," is open",value)
-            pretty=re.sub(r"^Focused private window [0-9]+$","Window focused",pretty)
-            pretty=re.sub(r" on :83$","",pretty)
-            report.set_text(pretty)
-            report.set_tooltip_text(value)
-            feedback.previous=value
-    feedback.selected=choose.get_active_id
-    feedback.names=names
-    feedback.state=state
-    feedback.previous=""
-    return feedback
+    def sensitivity(*_):
+        remove_button.set_sensitive(bool(choose.get_active_id() and choose.get_active_id()!="sober"))
+    choose.connect("changed",sensitivity)
+    sensitivity()
+    win.connect("delete-event",lambda *_:not done.get_sensitive())
+    win.show_all()
+    try:
+        while True:
+            win.run()
+            if done.get_sensitive():break
+    finally:win.destroy()
