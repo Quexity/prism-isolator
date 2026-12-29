@@ -178,7 +178,7 @@ class Bridge:
                         if failed: return False,b""
                         # GTK/WebKit may fetch text before requesting TARGETS.
                         # Dropping ownership between those requests can crash
-                        # Revolution. Allow one bounded follow-up window, still
+                        # a client. Allow one bounded follow-up window, still
                         # restricted to the same focused X client, with no new key.
                         if delivered and not supplied:
                             supplied=True
@@ -228,4 +228,3 @@ class Bridge:
         finally:
             x.XDestroyWindow(d,monitor)
             x.XFlush(d)
-

@@ -70,13 +70,19 @@ def manage(parent):
     choose.set_tooltip_text("App to edit or remove")
     bar.pack_start(choose,True,True,0)
     names={}
+    #%special
     def reload(key="sober"):
+    #%generic def reload(key=None):
+    #%end
         names.clear()
         choose.remove_all()
         for k,row in registry.rows().items():
             names[k]=row["name"]
             choose.append(k,row["name"]+("  •" if row["auto"] else ""))
+        #%special
         if not choose.set_active_id(key): choose.set_active_id("sober")
+        #%generic if not key or not choose.set_active_id(key): choose.set_active(0)
+        #%end
     reload()
     def edit():
         key=choose.get_active_id()
@@ -105,10 +111,12 @@ def manage(parent):
                 registry.edit(key,name.get_text(),target,auto.get_active(),args.get_text() if editable else "")
                 reload(key)
         finally: d.destroy()
-    button(bar,"Edit app",edit)
+    edit_button=button(bar,"Edit app",edit)
     def remove():
         key=choose.get_active_id()
+        #%special
         if key=="sober": raise ValueError("Sober is required. Turn off its autostart under Edit app if needed.")
+        #%end
         if ask("Remove from all sessions", "Unregister "+registry.rows()[key]["name"]+" from all sessions? Running windows stay open. Original files and stored data are kept.","Unregister"):
             registry.remove(key);reload()
     remove_button=button(bar,"Remove",remove)
@@ -182,7 +190,11 @@ def manage(parent):
     body.add(report)
     report.get_style_context().add_class("dim-label")
     def sensitivity(*_):
+        edit_button.set_sensitive(bool(choose.get_active_id()))
+        #%special
         remove_button.set_sensitive(bool(choose.get_active_id() and choose.get_active_id()!="sober"))
+        #%generic remove_button.set_sensitive(bool(choose.get_active_id()))
+        #%end
     choose.connect("changed",sensitivity)
     sensitivity()
     win.connect("delete-event",lambda *_:not done.get_sensitive())

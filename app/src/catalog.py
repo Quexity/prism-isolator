@@ -1,6 +1,7 @@
 """Registry owned by the viewer. The private session gets a read-only mount."""
 import os, sys, stat, subprocess as sp, hashlib, tempfile, json, shutil, re, uuid, shlex
 from pathlib import Path
+#%special
 SOBER="org.vinegarhq.Sober"
 REV="com.revolutionmacro.RevolutionMacro"
 # Only these locally verified release assets may use the optional private helper.
@@ -8,6 +9,7 @@ TRUSTED={
     "ed2785143d1b6852978c7802f862cfe947a185ac0a265982fd3dac57bd0d4807":"v0.9d-hotfix5",
     "2e9b582f0a97f6d177038cc177019999d9b7dc3fa998151cf5d5691a35da358b":"v0.9d-hotfix6",
 }
+#%end
 SPEC={"flatpak":".flatpak","deb":".deb","appimage":".AppImage","py":".py"}
 def require(ok,why):
     if not ok: raise ValueError(why)
@@ -48,12 +50,18 @@ def read_rows(root,prefs=None,fresh=False):
         prefs=Path("/ri-prefs")
         fresh=os.getenv("RI_NEW_SESSION")=="1"
     rows=json.loads((root/"apps.json").read_text())
+    #%special
     require(isinstance(rows,dict) and "sober" in rows and all(re.fullmatch("sober|[0-9a-f]{32}",k) for k in rows),"Invalid registry")
+    #%generic require(isinstance(rows,dict) and all(re.fullmatch("[0-9a-f]{32}",k) for k in rows),"Invalid registry")
+    #%end
     if prefs:
         file=prefs/"apps.json"
         settings=json.loads(file.read_text()) if file.exists() else {}
         for key,row in rows.items():
+            #%special
             if fresh: row["auto"]=key=="sober"
+            #%generic if fresh: row["auto"]=False
+            #%end
             row.update(settings.get(key,{}))
     return rows
 def copy_project(src,dst):
@@ -133,8 +141,11 @@ class Registry:
         require(not self.root.is_symlink() and stat.S_IMODE(self.root.stat().st_mode)==0o700,"Registry must be a private directory")
         with self.locked():
             if (self.root/"apps.json").exists(): return
+            #%special
             self.save(dict(sober=dict(kind="sober",name="Sober",arch="x86_64",version="stable",
                 scope="Flathub · private session profile",command=["flatpak","run",SOBER],auto=True)))
+            #%generic self.save({})
+            #%end
     def rows(self): return read_rows(self.root,self.prefs,self.fresh)
     def stamp(self):
         files=[self.root/"apps.json"]
@@ -169,7 +180,9 @@ class Registry:
     def autostart(self,key,value):
         row=self.rows()[key];row["auto"]=bool(value);self.update_settings(key,row)
     def remove(self,key):
+        #%special
         require(key!="sober","Sober is the default dependency")
+        #%end
         with self.locked():
             rows=read_rows(self.root); del rows[key]; self.save(rows)
         # Keep the stored files until the user explicitly cleans up offline.
@@ -213,10 +226,12 @@ class Registry:
                 require(not any(x.get("ref")==ref for x in self.rows().values()),"This app is already registered. Remove its entry to replace it.")
                 command=["flatpak","run","--user",ref]
                 scope="Install into a separate per-user Flatpak store · no normal desktop entry"
+                #%special
                 if ref.split("/")[1]==REV:
                     require(info["hash"] in TRUSTED,"Unsupported Revolution bundle. The private helper requires an official hotfix5 or hotfix6 bundle with a matching SHA-256.")
                     info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]
                     scope+="\nRevolution integration uses the private session network, GPU and Sober data. Only accept an official trusted build."
+                #%end
             elif kind=="deb":
                 command=["/tmp/package/"+info["entry"]]
                 if len(info["entries"])>1: scope+="\nUse Edit app to choose another executable before opening."

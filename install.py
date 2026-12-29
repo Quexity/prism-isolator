@@ -81,7 +81,7 @@ except BaseException:
         if p==base: shutil.rmtree(base)
         else: p.unlink(missing_ok=True)
     raise
-print("Installed Revolution Isolated for this user.")
+print("Installed Wayland Isolator for this user.")
 print("Desktop entry",entry)
 print("Profile directory",state/"profile")
 print("Remove with",command,"uninstall")

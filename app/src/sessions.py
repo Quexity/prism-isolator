@@ -51,7 +51,10 @@ def transaction():
         fcntl.flock(f,fcntl.LOCK_EX)
         yield
 
+#%special
 def create(name,sober=True):
+#%generic def create(name):
+#%end
     name=name.strip()
     if not 1<=len(name)<=48 or not name.isprintable():
         raise ValueError("Use a name of 1–48 visible characters.")
@@ -62,7 +65,10 @@ def create(name,sober=True):
         root(key).mkdir(mode=0o700)
         private(logs(key))
         private(root(key)/"profile")
+        #%special
         atomic(options(key)/"apps.json",json.dumps({"sober":{"auto":bool(sober)}}))
+        #%generic atomic(options(key)/"apps.json","{}")
+        #%end
         atomic(root(key)/"name",name)
         return key
 

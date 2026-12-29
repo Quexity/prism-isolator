@@ -93,8 +93,10 @@ class Apps:
             if pixels:
                 pb=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(pixels),GdkPixbuf.Colorspace.RGB,True,8,24,24,96)
                 icon=Gtk.Image.new_from_pixbuf(pb)
+            #%special
             elif k=="sober" and Gtk.IconTheme.get_default().has_icon("org.vinegarhq.Sober"):
                 icon=Gtk.Image.new_from_icon_name("org.vinegarhq.Sober",Gtk.IconSize.LARGE_TOOLBAR)
+            #%end
             else:
                 kind=self.rows.get(k,{}).get("kind")
                 icon=Gtk.Image.new_from_icon_name({"sober":"applications-games","py":"text-x-python","folder":"folder","deb":"package-x-generic"}.get(kind,"application-x-executable"),Gtk.IconSize.LARGE_TOOLBAR)
@@ -129,6 +131,3 @@ class Apps:
         if note and note!=self.previous:
             self.previous=note
             self.notify(re.sub(r" window [0-9]+ mapped on :83$"," is open",note).replace(" on :83",""))
-
-
-

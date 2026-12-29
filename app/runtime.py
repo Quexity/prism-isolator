@@ -90,8 +90,6 @@ def check(choice):
     try: import tkinter
     except ImportError: missing.append("tk")
     print("Private compositor:",selected," / host DE:",os.getenv("XDG_CURRENT_DESKTOP","unspecified"))
-    if not installed("Xvfb") and not os.access(HOME/".local/share/revolution-isolated-x11/usr/bin/Xvfb",os.X_OK):
-        print("Optional standalone X11 requires Xvfb. Debian --local-x11 or xvfb, Fedora xorg-x11-server-Xvfb, Arch xorg-server-xvfb, openSUSE xvfb.")
     if missing:
         print("Missing:",", ".join(missing))
         cmd=plan(manager(),missing)
@@ -141,5 +139,3 @@ def provision_local():
         (root/".revolution-runtime").write_text("1.1\n")
         root.rename(LOCAL)
     print("Private runtime ready",LOCAL)
-
-

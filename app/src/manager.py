@@ -64,9 +64,15 @@ class Row:
         display.add(label("Resolution",True))
         self.resolution=Gtk.ComboBoxText()
         for size in resolution.PRESETS:
+            #%special
             suffix=" · Revolution" if size=="1366x768" else ""
+            #%generic suffix=""
+            #%end
             self.resolution.append(size,resolution.title(size)+suffix)
+        #%special
         self.resolution.set_tooltip_text("Private display size. 1366 × 768 is the minimum recommended for Revolution AI Gather.")
+        #%generic self.resolution.set_tooltip_text("Actual size of this private display")
+        #%end
         display.add(self.resolution)
         display.add(self.restart)
         self.hint=label("",True)
@@ -86,8 +92,9 @@ class Row:
         size=self.resolution.get_active_id()
         try:
             setting=resolution.encode(value,size)
-            if value=="x11" and not any(os.access(p,os.X_OK) for p in ("/usr/bin/Xvfb",os.path.expanduser("~/.local/share/revolution-isolated-x11/usr/bin/Xvfb"))):
-                raise ValueError("Install Xvfb first. On Debian the installer supports --local-x11. Package options include xvfb, xorg-x11-server-Xvfb and xorg-server-xvfb.")
+            if value=="x11":
+                import xvfb
+                xvfb.require()
             display=ss.root(self.key)/"session-display"
             if not ss.busy(self.key):
                 with ss.transaction():
@@ -176,7 +183,7 @@ class Manager:
     def __init__(self):
         self.rows={}
         self.names={}
-        win=self.win=Gtk.Window(title="Revolution Isolated")
+        win=self.win=Gtk.Window(title="Wayland Isolator")
         win.set_default_size(865,605)
         win.connect("destroy",lambda *_:Gtk.main_quit())
         head=Gtk.Box(spacing=10)
@@ -262,15 +269,20 @@ class Manager:
         box.add(label("Session name"))
         field=Gtk.Entry(max_length=48,activates_default=True)
         box.add(field)
+        #%special
         auto=Gtk.CheckButton(label="Open Sober on startup")
         auto.set_active(True)
         box.add(auto)
+        #%end
         box.add(label("Shared installations · separate sign-ins, settings and presets",True))
         d.show_all()
         try:
             while d.run()==Gtk.ResponseType.OK:
                 try:
+                    #%special
                     ss.create(field.get_text(),auto.get_active())
+                    #%generic ss.create(field.get_text())
+                    #%end
                     self.refresh()
                     break
                 except Exception as e: self.error(e)
@@ -296,7 +308,7 @@ class Manager:
 
 def run():
     GLib.set_prgname("io.local.RevolutionIsolated")
-    GLib.set_application_name("Revolution Isolated")
+    GLib.set_application_name("Wayland Isolator")
     Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
     with (ss.private(ss.POOL)/"manager.lock").open("a") as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

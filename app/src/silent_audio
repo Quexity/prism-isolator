@@ -1,6 +1,6 @@
 # Sourced inside the session's private /run, /tmp, device and PID namespaces.
 private_sound() {
-    [[ -x /usr/bin/pulseaudio && ! -e /dev/snd && $LAB_PRIVATE == 1 &&
+    [[ -x /usr/bin/pactl && -x /usr/bin/pulseaudio && ! -e /dev/snd && $LAB_PRIVATE == 1 &&
        $(readlink /proc/self/ns/net) != "$OUTER_NETWORK" ]] || return 1
     local dir="$XDG_RUNTIME_DIR/pulse"
     mkdir -m700 "$dir" /tmp/ri-sound || return 1
@@ -9,6 +9,7 @@ private_sound() {
         --high-priority=no --realtime=no --exit-idle-time=-1 --log-target=stderr \
         --disallow-exit=yes --disallow-module-loading=yes \
         --load="module-null-sink sink_name=private_output channels=2 rate=48000" \
+        --load="module-null-source source_name=private_input channels=2 rate=48000" \
         --load="module-native-protocol-unix socket=$dir/native auth-cookie-enabled=0" \
         </dev/null >/dev/null 2>/tmp/ri-sound/server.log 3>&- 4<&- &
     local pid=$!
@@ -16,6 +17,8 @@ private_sound() {
         kill -0 "$pid" 2>/dev/null || return 1
         if [[ -S $dir/native ]]; then
             if command -v pactl >/dev/null; then
+                HOME=/tmp/ri-sound timeout 2 pactl -s "unix:$dir/native" set-default-source private_input >/dev/null 2>&1 || break
+                [[ $(HOME=/tmp/ri-sound timeout 2 pactl -s "unix:$dir/native" get-default-source 2>/dev/null) == private_input ]] || break
                 [[ $(HOME=/tmp/ri-sound timeout 2 pactl -s "unix:$dir/native" get-default-sink 2>/dev/null) == private_output ]] || break
             fi
             touch "$dir/ready"
@@ -55,12 +58,9 @@ private_pipewire() {
     return 1
 }
 if private_pipewire; then
-    echo 'Private PipeWire output ready'
+    echo 'Private PipeWire output ready · silent microphone ready'
 elif private_sound; then
-    echo 'Private silent output ready'
+    echo 'Private silent output ready · silent microphone ready'
 else
     echo 'Optional silent output unavailable. Starting without sound.'
 fi
-
-
-

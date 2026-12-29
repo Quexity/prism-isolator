@@ -50,7 +50,7 @@ class ClipboardActions:
         import fcntl
         from pathlib import Path
         try:
-            fd=os.open(Path(os.environ["XDG_RUNTIME_DIR"])/"revolution-clipboard.lock",
+            fd=os.open(Path(os.environ["XDG_RUNTIME_DIR"])/"wayland-isolator-clipboard.lock",
                        os.O_WRONLY|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
             f=os.fdopen(fd,"wb")
             try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)

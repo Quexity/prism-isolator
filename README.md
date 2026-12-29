@@ -1,17 +1,17 @@
-# Revolution Isolated 1.4.3
+# Wayland Isolator 1.4.4 · Revolution edition
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
 ## Install
 
-Use a terminal in the directory containing the installer. Run as your regular user.
+Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
 
-    python3 Revolution-Isolated-1.4.3.pyz --check
-    python3 Revolution-Isolated-1.4.3.pyz
+    bash Wayland-Isolator-1.4.4-Revolution.sh --check
+    bash Wayland-Isolator-1.4.4-Revolution.sh
 
-For a managed 1.4.0, 1.4.1 or 1.4.2 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.4.3.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0 through 1.4.3 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.4-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
-The app menu entry is **Revolution Isolated**. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
 ## Sessions
 
@@ -68,11 +68,13 @@ The bridge responds to shortcuts and buttons. It does not poll the desktop or ex
 
 Transfers support UTF-8 text up to 16 KiB with tabs and line breaks. Binary, oversized, stale and cross-client transfers can be refused. The X server must support X-Resource and XFixes. Paste replaces the private clipboard with a short-lived selection. Version 1.4.2 allows the same focused client up to 200 ms after the first text reply to finish its clipboard requests. This addresses a crash when pasting into Revolution’s Private Server Link field. Other apps inside the same X11 session are mutually trusted.
 
-## Silent Sober output
+## Silent Sober playback and recording
 
-Version 1.4.2 prefers a private PipeWire server with one silent stereo sink. It requires pipewire, pw-dump, timeout and WirePlumber with its policy profile. Sober gets the session's pipewire-0 socket and SDL_AUDIO_DRIVER=pipewire for this launch only. This also applies to Sober launches requested by Revolution. No global Flatpak override is required. Check the session log for “Private PipeWire output ready”.
+The Revolution edition gives Sober a private stereo output and a silent virtual microphone. Both are defaults in the session’s audio server. No host microphone, sound card or desktop audio socket is shared. The input generates silence independently of playback. This applies to launches from the viewer and from Revolution. Other imports do not get these audio sockets.
 
-If the isolated graph cannot start or pass its routing check, the launcher tries the private PulseAudio null sink, then continues without sound. It installs no audio packages. Each private server ends with its session. No desktop audio server, hardware sound card or microphone is shared. Two offline playback tests used SDL3 in the Sober Flatpak runtime for over five minutes. The upstream OpenSL ES abort in gameplay remains unverified. See [Sober audio troubleshooting](https://vinegarhq.org/Sober/Troubleshooting.html#my-audio-is-crackling--acting-weird).
+The preferred backend uses PipeWire with its SPA audiotestsrc plugin, pw-dump, timeout and WirePlumber with the policy profile. The launcher checks the private sink, source and default routes before passing pipewire-0 and SDL_AUDIO_DRIVER=pipewire to Sober. Look for “Private PipeWire output ready · silent microphone ready” in the session log.
+
+If startup validation fails, it tries a private PulseAudio server with pactl, module-null-sink and module-null-source. PulseAudio also lists the private sink monitor. The independent null source is the default. If neither server is available, the session starts without sound. No system audio packages or global Flatpak overrides are added. Servers exit with the session. This addresses missing input devices. The upstream OpenSL ES abort during gameplay remains unverified. See [Sober audio troubleshooting](https://vinegarhq.org/Sober/Troubleshooting.html#my-audio-is-crackling--acting-weird).
 
 ## Private display and startup repair
 
@@ -82,12 +84,13 @@ Use **Apply** before starting a stopped session. To change a running session, us
 
 **Wayland** is the default. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
 
-Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified. If Xvfb is missing on Debian, run the installer with `--local-x11` once. This only downloads and extracts the X server under ~/.local/share/revolution-isolated-x11. The normal installation and upgrade commands are separate. Other distros can use the native Xvfb package suggested by `--check`.
+Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified. 
+
+Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. NixOS is untested. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
 
 If Marco aborts with a missing **org.mate.peripherals-mouse** schema, use `--local-schemas` on Debian-family systems and run `--check` again. This compiles only the required XML data under ~/.local/share/revolution-isolated-schemas and obtains missing XML through configured APT repositories. No MATE desktop or settings daemon is started. The alternative is to review the distro package preview. The installer and private session validate the available GLib schemas before starting Marco.
 
 The private network uses the configured system DNS servers. A loopback stub is forwarded only on DNS ports by pasta. No public fallback resolver is added. Host DNS must be working. The launcher checks for repeated KWin framebuffer errors during a short rendering test before opening apps. It retries using installed Weston when available. Otherwise install the optional Weston runtime with `--local-weston` on Debian or use native Weston. A positive direct-rendering report alone cannot establish a usable compositor. Cursor, PipeWire, X11 directory ownership and XKB warnings alone did not prevent the successful test runs.
-
 
 ## Supported imports
 
@@ -106,7 +109,7 @@ Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bub
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
 - `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
 
-The zipapp packages launcher source and icon only. A conventional single Flatpak cannot orchestrate a private compositor, sibling Flatpak installations and host-side controls here without additional access. No blanket access to the user's real session is requested. Tested on Siduction x86_64 with NVIDIA using private KWin and a disposable Weston desktop. Other distributions, GPUs, system policies and combinations of installed runtimes need independent testing.
+The self-contained Bash installer packages Python launcher source and the icon. It includes no third-party applications. A conventional single Flatpak cannot orchestrate a private compositor, sibling Flatpak installations and host-side controls here without additional access. No blanket access to the user's real session is requested. Tested on Siduction x86_64 with NVIDIA using private KWin and a disposable Weston desktop. Other distributions, GPUs, system policies and combinations of installed runtimes need independent testing.
 
 ## Inspect, stop and uninstall
 
@@ -120,10 +123,6 @@ The zipapp packages launcher source and icon only. A conventional single Flatpak
     ~/.local/bin/revolution-isolated uninstall
 
 Start, status, hide, show and stop take a session ID from list. They use Default when omitted. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
-
-
-
-
 
 ## Window discovery in 1.4.1
 

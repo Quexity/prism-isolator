@@ -34,9 +34,7 @@ case ${RI_PRIVATE_DISPLAY:-wayland} in
  wayland) ;;
  x11)
     backend=xvfb
-    xvfb=/usr/bin/Xvfb
-    if [[ ! -x $xvfb ]]; then xvfb="$HOME/.local/share/revolution-isolated-x11/usr/bin/Xvfb"; fi
-    [[ -x $xvfb ]] || { echo "Missing Xvfb. Install the optional private X11 runtime first."; exit 1; }
+    xvfb=$(python3 -IB src/xvfb.py)
     args+=(--ro-bind "$xvfb" /private-Xvfb);;
  *) exit 2;;
 esac
@@ -82,9 +80,11 @@ if [[ $mode == start ]]; then
   args+=(--bind "$data/profile" "$HOME" --ro-bind "$library" /catalog)
 fi
 if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
+  #%special
   scope=$(python3 -B dependencies.py sober)
   [[ $scope == --user || $scope == --system ]]
   args+=(--setenv SOBER_SCOPE "$scope")
+  #%end
   if [[ -d /var/lib/flatpak ]]; then args+=(--ro-bind /var/lib/flatpak /var/lib/flatpak); fi
   if [[ -d "$HOME/.local/share/flatpak/runtime" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak/runtime" /run/ri-user-runtimes); fi
   if [[ -d "$HOME/.local/share/flatpak" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak" "$HOME/.local/share/flatpak"); fi

@@ -66,7 +66,9 @@ def frame(selected=""):
     if mode in ("start","demo"):
         if mode=="start": dashboard.snapshot(sys.stdout.buffer)
         note=tasks.message.encode("utf8") if mode=="start" else b""
+        #%special
         if mode=="start" and login: note=login.poll() or note
+        #%end
         target=fn.target()
         focused=tracked=""
         if mode=="start":
@@ -89,20 +91,24 @@ else:
     tasks=Tasks()
     from dashboard import Dashboard
     dashboard=Dashboard(bridge,tasks)
+    #%special
     from signin_requests import Requests
     try: login=Requests(tasks)
     except OSError: login=None
+    #%end
 print("Viewer channel ready",file=sys.stderr)
 try:
     for line in sys.stdin:
         for p in sys.argv[2:]: os.kill(int(p),0)
         cmd,*args=line.split()
         if cmd=="quit": break
+        #%special
         if cmd=="login":
             try:
                 if mode=="start" and login and len(args)==2: login.deliver(*args)
             finally: del args,line
             continue
+        #%end
         if cmd=="frame": frame(args[0] if args else "")
         elif cmd=="release": reset()
         elif cmd=="clip" and mode in ("demo","start"):
@@ -126,8 +132,10 @@ try:
             if (8<=num<=255 if cmd=="key" else 1<=num<=7): send(cmd,num,down)
         elif cmd in ("focus","close") and mode=="start" and len(args)==1: dashboard.action(cmd,args[0])
         elif cmd=="open" and mode=="start" and len(args)==1: tasks.request(cmd,args[0])
+        #%special
         elif cmd=="settings-test" and mode=="check":
             sp.run(["bash","/lab/settings-test"],stdin=sp.DEVNULL,stdout=sys.stderr,check=True)
+        #%end
         x.XFlush(d)
 finally:
     reset()

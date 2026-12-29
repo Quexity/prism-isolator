@@ -3,8 +3,11 @@ import ctypes as c
 import time,re,os,stat
 from PIL import Image
 from pathlib import Path
+#%special
 from catalog import read_rows, REV, TRUSTED
-from signin_requests import belongs
+#%generic from catalog import read_rows
+#%end
+from ownership import belongs
 from private_clip import U,I,P,common
 
 class Spec(c.Structure):
@@ -65,13 +68,18 @@ class Dashboard:
             if p:self.x.XFree(p)
     def catalogue(self):
         rows=read_rows(Path("/catalog"))
+        #%special
         aliases={"sober":"sober","org.vinegarhq.sober":"sober"}
+        #%generic aliases={}
+        #%end
         for key,row in rows.items():
             if row.get("kind")!="flatpak":continue
             app=row["ref"].split("/")[1]
             aliases[app.lower()]=key
+            #%special
             if app==REV:
                 aliases.update(dict.fromkeys(("revolution-macro","revolutionmacro","revolution macro"),key))
+            #%end
         return aliases
     def flatpak(self,pid,aliases):
         if not pid:return
@@ -122,6 +130,7 @@ class Dashboard:
                 pixels=img.resize((24,24),Image.Resampling.LANCZOS).tobytes()
             self.cache[w]=pixels
         return self.cache[w]
+    #%special
     def app_icon(self,key):
         if key in self.bundled:return self.bundled[key]
         result=b""
@@ -140,13 +149,16 @@ class Dashboard:
         except (OSError,ValueError,KeyError,RuntimeError):pass
         self.bundled[key]=result
         return result
+    #%end
     def snapshot(self,out):
         if time.monotonic()<self.next:return
         self.next=time.monotonic()+.6
         records=[]
         active=set()
         aliases=self.catalogue()
+        #%special
         for k in set(aliases.values()):self.app_icon(k)
+        #%end
         with self.b.locked():
             self.groups,self.owners=self.discover(aliases)
             for key,ids in self.groups.items():
@@ -191,7 +203,3 @@ class Dashboard:
             msg.data[0]=self.atom("WM_DELETE_WINDOW") if close else 2
             sent=self.x.XSendEvent(self.d,w if close else self.root,False,0 if close else (1<<19)|(1<<20),c.byref(msg))
             self.tasks.report(("Close requested" if close else "Focus requested") if sent else "Window request declined")
-
-
-
-

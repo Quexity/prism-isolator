@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build deterministic, self-contained installers from a shared source tree."""
+import base64,hashlib,io,os,re,sys,zipfile,subprocess
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+NAME="Wayland-Isolator-1.4.4"
+SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
+ "backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
+ "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
+def read(name):
+    p=ROOT/name
+    assert p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT)
+    data=p.read_text()
+    if ("BEGIN PRIVATE"+" KEY") in data: raise ValueError("Private data in source")
+    return data
+
+def render(name,text,specific):
+    # Special-only blocks remain valid executable source. Generic alternatives
+    # are commented lines to avoid shipping inactive integrations at runtime.
+    inside=False
+    out=[]
+    for line in text.splitlines():
+        stripped=line.lstrip()
+        if stripped=="#%special":
+            assert not inside
+            inside=True
+        elif stripped=="#%end":
+            assert inside
+            inside=False
+        elif stripped.startswith("#%generic "):
+            assert inside
+            if not specific: out.append(line.replace("#%generic ","",1))
+        elif specific or not inside: out.append(line)
+    assert not inside
+    text="\n".join(out)+"\n"
+    if not specific:
+        if name=="README.md": text=read("Generic.md")
+        if name=="app/Isolation.md": text=read("Generic-isolation.md")
+        if name=="app/src/xdg-open": text="#!/bin/sh\nexit 1\n"
+        if name=="app/src/sidebar.py":
+            text=text.replace("sober|","").replace('"sober":"applications-games",',"")
+        if name=="menu.desktop.in":
+            text=text.replace(" with Revolution integration","").replace("Sober;Roblox;","Sessions;").replace("Categories=Game;","Categories=Utility;")
+        if name=="install.py":
+            text=text.replace('state=project if (project/"isolate").is_file() else home/', 'state=home/')
+        for old,new in (("revolution-isolated","wayland-isolator"),("RevolutionIsolated","WaylandIsolator"),
+                        ("revolution-","wayland-isolator-"),(".revolution-runtime",".wayland-isolator-runtime")):
+            text=text.replace(old,new)
+        for i,line in enumerate(text.splitlines(),1):
+            if re.search(r"sober|revo|vinegarhq|roblox|flathub|patreon|discord|macro|bee swarm|gameplay|\bgame\b",line,re.I):
+                raise ValueError(f"Edition leak {name}:{i} {line[:96]}")
+    if name.endswith(".py") or name=="app/desktop":compile(text,name,"exec")
+    if text.startswith(("#!/bin/bash","#!/bin/sh")):subprocess.run(["bash","-n"],input=text,text=True,check=True)
+    return text.encode()
+
+def pack(mapping):
+    buf=io.BytesIO()
+    with zipfile.ZipFile(buf,"w") as z:
+        for path,data in sorted(mapping.items()):
+            z.writestr(zipfile.ZipInfo(path),data,compress_type=zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+def script(payload):
+    header="""#!/usr/bin/env bash
+# Wayland Isolator 1.4.4 • self-contained user installer
+set -euo pipefail
+umask 077
+if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
+work=$(mktemp -d)
+trap 'rm -f -- "$work/setup.pyz"; rmdir -- "$work"' EXIT
+base64 --decode >"$work/setup.pyz" <<'WI_PAYLOAD'
+"""
+    return (header+base64.encodebytes(payload).decode()+"WI_PAYLOAD\n"+
+            "actual=$(sha256sum <\"$work/setup.pyz\")\n"+
+            "[[ $actual == '"+hashlib.sha256(payload).hexdigest()+"  -' ]] || { echo 'Installer payload mismatch' >&2; exit 1; }\n"+
+            'python3 -I -B "$work/setup.pyz" "$@"\n').encode()
+
+def main():
+    dest=Path(sys.argv[1] if len(sys.argv)>1 else "dist")
+    dest.mkdir(exist_ok=True,parents=True)
+    names=read("payload.txt").splitlines()
+    src={n:read(n) for n in names}
+    assert len(names)==len(src)==53 and SPECIAL<=set(names)
+    output={}
+    for specific in (False,True):
+        payload=pack({n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL})
+        path=NAME+("-Revolution" if specific else "")+".sh"
+        output[path]=script(payload)
+        subprocess.run(["bash","-n"],input=output[path],check=True)
+    extra=["build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md"]
+    output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra})
+    output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
+    output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()
+    for n,data in output.items():
+        with (dest/n).open("xb") as file:file.write(data)
+        if n.endswith(".sh"): (dest/n).chmod(0o700)
+        print(n,len(data))
+if __name__=="__main__":main()

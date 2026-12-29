@@ -17,7 +17,7 @@ def message(text,question=False):
         from gi.repository import Gtk
         dlg=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION if question else Gtk.MessageType.INFO,
                               buttons=Gtk.ButtonsType.CANCEL if question else Gtk.ButtonsType.OK,
-                              text="Revolution Isolated")
+                              text="Wayland Isolator")
         dlg.format_secondary_text(text)
         if question: dlg.add_button("Stop session",Gtk.ResponseType.OK)
         result=dlg.run()
@@ -38,17 +38,25 @@ def check(full):
         if not os.access(helper,os.X_OK): errors.append("Missing pasta network helper at "+helper)
         if not os.access("/dev/net/tun",os.R_OK|os.W_OK): errors.append("/dev/net/tun unavailable")
         if not shutil.which("flatpak"): errors.append("Missing flatpak")
+        #%special
         else:
             from dependencies import sober_scope
             try: print("Flathub Sober",sober_scope())
             except RuntimeError as e: errors.append(str(e))
+        #%end
     if errors:
         message("Cannot start.\n"+"\n".join(errors)+"\nSee "+str(base/"README.md"))
         sys.exit(1)
 
 if cmd=="doctor":
     check(True)
+    if "RI_BACKEND" not in os.environ:
+        from optional import report
+        report()
+    #%special
     print("Required commands, GTK, XCB, GPU, network helper and Flathub Sober found.")
+    #%generic print("Required commands, GTK, XCB, GPU and network helper found.")
+    #%end
     sys.exit()
 if cmd=="uninstall":
     os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove"])
@@ -89,4 +97,3 @@ elif cmd in ("start","demo","menu-demo"):
 elif ss.busy(key):
     ss.request(key,cmd)
 else: print("Session stopped")
-

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Revolution Isolated
-GenericName=Private session manager
-Comment=Manage independent private displays and apps
+Name=Wayland Isolator
+GenericName=Private session manager with Revolution integration
+Comment=Manage independent private displays and apps with Revolution integration
 Keywords=Sober;Roblox;Isolated;Flatpak;AppImage;
 Icon=io.local.RevolutionIsolated
 Exec="@COMMAND@" open

@@ -40,12 +40,16 @@ if mode in ("status","stop"):
     sys.exit(0)
 if not managed: stop.unlink(missing_ok=True)
 if mode=="start":
+    #%special
     running=sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
+    #%end
     from catalog import Registry
     registry=Registry(Path(Path("state-path").read_text())/"catalog",
                       ss.options(sid) if managed else None, managed and sid!=ss.DEFAULT)
+    #%special
     if "org.vinegarhq.Sober" in running:
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
+    #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
 display,geometry=resolution.load(display_file)
 if managed and mode=="demo":
@@ -113,10 +117,12 @@ def check():
         time.sleep(.1)
     if len(hashes)<5: raise RuntimeError("No live frames")
     print("PASS",len(hashes),"distinct GPU frames over viewer pipe including a 1 second pause",flush=True)
+    #%special
     send("settings-test")
     send("frame")
     receive()
     print("PASS private settings launch. See "+log.name,flush=True)
+    #%end
 
 def gui():
     import gi
@@ -124,9 +130,9 @@ def gui():
     gi.require_version("Gdk","3.0")
     from gi.repository import Gtk,Gdk,GdkPixbuf,GLib
     GLib.set_prgname("io.local.RevolutionIsolated")
-    GLib.set_application_name("Revolution Isolated")
+    GLib.set_application_name("Wayland Isolator")
     Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
-    win=Gtk.Window(title="Revolution Isolated  ·  "+mode)
+    win=Gtk.Window(title="Wayland Isolator  ·  "+mode)
     show=directory/"show-request"
     hide=directory/"hide-request"
     if managed:
@@ -136,7 +142,7 @@ def gui():
             if win.get_visible(): marker.touch()
             else: marker.unlink(missing_ok=True)
         win.connect("notify::visible",visibility)
-    win.set_title("Revolution Isolated" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
+    win.set_title("Wayland Isolator" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
     monitor=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
     work=monitor.get_workarea()
     initial=(min(1510,max(780,work.width-62)),min(800,max(460,work.height-92)))
@@ -183,12 +189,14 @@ def gui():
     notice=["",0.]
     def notify(msg):
         notice[:]=[msg,time.monotonic()+3.]
+    #%special
     from signin_browser import Login
     login=Login(win,send,notify)
     cancel_login=Gtk.Button(label="Cancel sign-in")
     cancel_login.connect("clicked",lambda *_:login.abort())
     cancel_login.set_no_show_all(True)
     footer.add(cancel_login)
+    #%end
     close_viewer=Gtk.Button(label="Close viewer")
     close_viewer.connect("clicked",lambda *_:win.close())
     close_viewer.set_tooltip_text("Leave the session running in the background")
@@ -291,10 +299,12 @@ def gui():
         status_text="Stopped" if stopped else "Starting…" if not running else (
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
+        #%special
         cancel_login.set_visible(login.current is not None)
         if login.current:
             remaining=max(0,int(login.current.deadline-time.monotonic()))
             status_text=f"Waiting for browser · {remaining}s"
+        #%end
         if time.monotonic()<notice[1]: status_text=notice[0]
         text="Control on  ·  Release" if control.get_active() else "Control off  ·  Enable"
         if control.get_label()!=text: control.set_label(text)
@@ -319,9 +329,11 @@ def gui():
     win.connect("focus-out-event",release)
     def hide_viewer(*_):
         release()
+        #%special
         # An approved sign-in must survive the user switching to the browser.
         # Never leave an unanswered consent dialog active behind a hidden viewer.
         if login.dialog: login.abort()
+        #%end
 
         win.hide()
         print("Viewer hidden",flush=True)
@@ -392,7 +404,9 @@ def gui():
                 restart.unlink(missing_ok=True)
             else:
                 release()
+                #%special
                 login.cancel()
+                #%end
                 (directory/"ready").unlink(missing_ok=True)
                 shutdown()
                 save_display(*new)
@@ -424,6 +438,7 @@ def gui():
                 return True
             target,focused,tracked,has_clip,note,buf=buf
             last_frame=time.monotonic()
+            #%special
             if mode=="start" and note.startswith("\x01"):
                 if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
                     release()
@@ -433,6 +448,8 @@ def gui():
                     send("login "+note[1:]+" -")
                     notify("Enable Control session and click Sign In again")
             elif mode=="start": feedback(note)
+            #%generic if mode=="start": feedback(note)
+            #%end
             render=not collapsed and win.get_mapped()
             if managed and not active: (directory/"ready").touch()
             if render or (managed and preview.waiting):
@@ -466,7 +483,9 @@ def gui():
         GLib.timeout_add(100,test_position)
     Gtk.main()
     clipboard.cancel()
+    #%special
     login.cancel()
+    #%end
     if failed:
         if display=="x11" and not active:
             save_display("wayland",geometry)

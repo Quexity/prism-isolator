@@ -20,7 +20,9 @@ def flatpak():
     ref=call(fp.flatpak_ref_format_ref_cached,[P],S,obj).decode()
     check(re.fullmatch(r"app/[A-Za-z_][\w-]*(?:\.[\w-]+){2,}/x86_64/[A-Za-z0-9_][\w.-]*",ref,re.ASCII),"An x86_64 application bundle is required")
     _,app,arch,branch=ref.split("/")
+    #%special
     check(app!="org.vinegarhq.Sober","Sober is managed through Flathub")
+    #%end
     commit=call(fp.flatpak_ref_get_commit,[P],S,obj).decode()
     check(re.fullmatch("[a-f0-9]{64}",commit),"No valid bundle commit")
     meta=call(fp.flatpak_bundle_ref_get_metadata,[P],P,obj)
@@ -34,8 +36,10 @@ def flatpak():
     check(info["name"]==app and re.fullmatch(r"[A-Za-z0-9._/-]+",info["command"]),"Invalid app ID or command")
     runtime=info["runtime"]
     check(re.fullmatch(r"[\w.-]+/x86_64/[\w.-]+",runtime),"Incompatible runtime")
+    #%special
     if app=="com.revolutionmacro.RevolutionMacro":
         check(branch=="master" and info["command"]=="revolution-macro","Unsupported Revolution build")
+    #%end
     return dict(name=app.rsplit(".",1)[-1],version=branch+" · "+commit[:12],ref=ref,commit=commit,
                 runtime=runtime,entry=info["command"],arch=arch)
 def deb():

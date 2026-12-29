@@ -79,7 +79,7 @@ class FunctionKeys:
             finally: self.send("key",code,False)
 
     def shortcut(self,number,expected):
-        """A passive private root grab protects the game from core key events.
+        """A passive private root grab protects the focused window from core key events.
         A pre-existing root binding takes precedence. XI2 raw listeners remain active.
         """
         if not 1<=number<=12 or not expected: return False
@@ -122,4 +122,3 @@ class FunctionKeys:
         finally:
             x.XUngrabServer(d)
             x.XFlush(d)
-

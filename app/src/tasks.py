@@ -1,13 +1,18 @@
 """The private process reads IDs only. It never accepts a shell command from the viewer."""
 import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
+#%special
 from catalog import read_rows, digest, tree_hash, require, clean, box, REV
+#%generic from catalog import read_rows, digest, tree_hash, require, clean, box
+#%end
 ROOT=Path("/catalog")
 def private_command(key,row):
     item=ROOT/key
     raw=item/"payload"
     kind=row["kind"]
+    #%special
     if key=="sober": return ["bash","/lab/launch","game"],os.environ.copy()
+    #%end
     if kind=="folder": require(tree_hash(item/"project")==row["hash"],"Folder changed since import")
     else: require(digest(raw)==row["hash"],"File changed since import")
     if kind=="flatpak":
@@ -15,10 +20,12 @@ def private_command(key,row):
         env=dict(os.environ,FLATPAK_USER_DIR=str(item/"store"))
         out=sp.run(["flatpak","info","--user","--show-commit",ref],env=env,text=True,capture_output=True,timeout=10)
         require(out.returncode==0 and out.stdout.strip()==row["commit"],"Private Flatpak store or runtime unavailable")
+        #%special
         if ref.split("/")[1]==REV:
             from catalog import TRUSTED
             require(row["hash"] in TRUSTED,"Revolution bundle integrity check failed")
             return ["bash","/lab/launch","macro"],env
+        #%end
         return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
                 "--socket=x11","--share=ipc","--unshare=network","--nosocket=wayland","--nodevice=all",
                 "--env=GDK_BACKEND=x11","--env=QT_QPA_PLATFORM=xcb","--env=XDG_SESSION_TYPE=x11","--unset-env=WAYLAND_DISPLAY",ref],env
@@ -97,8 +104,10 @@ class Tasks:
     def open(self,key,row):
         if self.running.get(key) and self.running[key].poll() is None:
             self.focus(key);return
+        #%special
         if key=="sober": self.classes[key]="[Ss]ober"
         elif row.get("ref","").startswith("app/"+REV+"/"): self.classes[key]="[Rr]evolution"
+        #%end
         before=windows()
         self.report("Starting "+row["name"]+" on :83")
         cmd,env=private_command(key,row)
@@ -131,6 +140,7 @@ class Tasks:
                           timeout=2,text=True,capture_output=True)
             matching=windows() & {int(v) for v in result.stdout.split() if v.isdecimal()}
             allowed &= matching
+            #%special
             # Revolution opens a modal dialog alongside its main window.
             # Only consider visible windows on its original X11 connection.
             from private_clip import Bridge
@@ -139,6 +149,7 @@ class Tasks:
                 clients={bridge.client(w) for w in allowed}
                 if len(clients)==1 and None not in clients:
                     allowed={w for w in matching if bridge.client(w) in clients}
+            #%end
             if len(allowed)>1 and previous not in allowed:
                 modalities={}
                 for w in allowed:
@@ -167,4 +178,3 @@ class Tasks:
         finally:
             if previous!=target and fn.target()==target and previous in windows():
                 if not activate(previous): self.report("Restore private focus manually")
-

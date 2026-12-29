@@ -3,13 +3,7 @@ import os,re,socket,struct,time,secrets
 from pathlib import Path
 from catalog import REV,TRUSTED,read_rows
 
-def belongs(pid,app):
-    for _ in range(48):
-        if pid<=1: return False
-        if pid==app.pid: return app.poll() is None
-        status=Path("/proc",str(pid),"status").read_text()
-        pid=int(re.search(r"^PPid:\s*([0-9]+)$",status,re.M)[1])
-    return False
+from ownership import belongs
 
 class Requests:
     def __init__(self,tasks):
@@ -62,4 +56,3 @@ class Requests:
             else: self.tasks.report("Revolution declined the sign-in response")
         except OSError: self.tasks.report("Sign-in request expired")
         finally: self.close()
-
