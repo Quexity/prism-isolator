@@ -1,4 +1,4 @@
-# Revolution Isolated 1.4.0
+# Revolution Isolated 1.4.1
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.4.0.pyz --check
-    python3 Revolution-Isolated-1.4.0.pyz
+    python3 Revolution-Isolated-1.4.1.pyz --check
+    python3 Revolution-Isolated-1.4.1.pyz
 
-For a managed 1.3.2 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.4.0.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.4.1.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Revolution Isolated**. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -118,3 +118,7 @@ Start, status, hide, show and stop take a session ID from list. They use Default
 
 
 
+
+## Window discovery in 1.4.1
+
+The sidebar reads top-level windows on the private display, including Sober launched by Revolution. Registered Flatpak classes and tracked processes share one row per app. Other windows use a short class label and an icon fallback. Class labels are hints, never proof of identity. Focus a particular window before closing a multi-window app. Only windows supporting normal close requests can be closed from the sidebar. Background processes without windows are omitted.

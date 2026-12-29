@@ -69,11 +69,9 @@ def frame(selected=""):
         target=fn.target()
         focused=tracked=""
         if mode=="start":
-            for key,ids in tasks.ids.copy().items():
-                child=tasks.running.get(key)
-                if child and child.poll() is None:
-                    if key==selected: tracked=key
-                    if target in ids: focused=key
+            for key,ids in dashboard.groups.items():
+                if key==selected:tracked=key
+                if target in ids:focused=key
         data=target.to_bytes(4,"big")+focused.encode("ascii").ljust(32,b"\0")+tracked.encode("ascii").ljust(32,b"\0")
         sys.stdout.buffer.write(data+bytes([int(bridge.enabled)])+note[:187].ljust(187,b"\0"))
     sys.stdout.buffer.write(pic.tobytes())
@@ -132,3 +130,4 @@ try:
         x.XFlush(d)
 finally:
     reset()
+

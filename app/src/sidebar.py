@@ -19,7 +19,7 @@ def decode(data):
     out={}
     while data:
         key=data[:32].rstrip(b"\0").decode("ascii")
-        if len(data)<33 or not re.fullmatch(r"sober|[0-9a-f]{32}",key):raise ValueError("Invalid app status")
+        if len(data)<33 or not re.fullmatch(r"sober|[0-9a-f]{32}|w:[0-9a-f]{8}:[a-zA-Z0-9_.-]{0,21}",key):raise ValueError("Invalid app status")
         flags=data[32]
         size=24*24*4 if flags&4 else 0
         if flags>7 or len(data)<33+size or key in out or len(out)>=256:raise ValueError("Invalid app record")
@@ -87,7 +87,7 @@ class Apps:
             empty.get_style_context().add_class("dim-label")
             self.list.add(empty)
         for k,(flags,pixels) in self.records.items():
-            name=self.names.get(k,"Unregistered app")
+            name=self.names.get(k,(k[11:] or "Private window") if k.startswith("w:") else "Unregistered app")
             row=Gtk.Box(spacing=5)
             self.list.add(row)
             if pixels:
@@ -129,5 +129,6 @@ class Apps:
         if note and note!=self.previous:
             self.previous=note
             self.notify(re.sub(r" window [0-9]+ mapped on :83$"," is open",note).replace(" on :83",""))
+
 
 

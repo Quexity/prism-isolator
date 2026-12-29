@@ -1,6 +1,6 @@
 """Only the private X server supplies window owners and bounded raw icons."""
 import ctypes as c
-import time
+import time,re,os,stat
 from PIL import Image
 from pathlib import Path
 from catalog import read_rows, REV, TRUSTED
@@ -20,6 +20,8 @@ class Dashboard:
         self.x,self.d,self.root=bridge.x,bridge.d,bridge.fn.root
         self.tasks=tasks
         self.last=None
+        self.groups={}
+        self.owners={}
         self.next=0
         self.cache={}
         self.atoms={}
@@ -49,19 +51,60 @@ class Dashboard:
                 if pid>1:return pid
         finally:
             if values:res.XResClientIdsDestroy(count,values)
-    def owned(self):
-        seen={}
+    def classes(self,w):
+        # Bound the WM_CLASS property. Never forward titles or command lines.
+        k,n,extra=U(),U(),U()
+        fmt=I()
+        p=P()
+        result=self.x.XGetWindowProperty(self.d,w,self.atom("WM_CLASS"),0,128,0,31,
+            c.byref(k),c.byref(fmt),c.byref(n),c.byref(extra),c.byref(p))
+        try:
+            if result or not p or fmt.value!=8 or extra.value:return []
+            return [t.decode("ascii","ignore") for t in c.string_at(p,n.value).split(b"\0")[:2] if t]
+        finally:
+            if p:self.x.XFree(p)
+    def catalogue(self):
+        rows=read_rows(Path("/catalog"))
+        aliases={"sober":"sober","org.vinegarhq.sober":"sober"}
+        for key,row in rows.items():
+            if row.get("kind")!="flatpak":continue
+            app=row["ref"].split("/")[1]
+            aliases[app.lower()]=key
+            if app==REV:
+                aliases.update(dict.fromkeys(("revolution-macro","revolutionmacro","revolution macro"),key))
+        return aliases
+    def flatpak(self,pid,aliases):
+        if not pid:return
+        try:
+            fd=os.open(f"/proc/{pid}/root/.flatpak-info",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            with os.fdopen(fd,"rb") as f:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):return
+                # Only the leading application name, never the command or environment.
+                m=re.match(rb"\[Application\]\nname=([A-Za-z0-9._-]{1,255})\n",os.read(fd,276))
+                if m:return aliases.get(m[1].decode("ascii").lower())
+        except OSError:return
+    def discover(self,aliases):
+        groups={}
+        owners={}
         processes=self.tasks.running.copy()
         for w in self.prop(self.root,"_NET_CLIENT_LIST"):
             pid=self.pid(w)
-            if not pid:continue
-            for key,p in processes.items():
-                try:
-                    if p.poll() is None and belongs(pid,p):
-                        seen.setdefault(key,[]).append(w)
-                        break
-                except (OSError,ValueError,AttributeError): continue
-        return seen
+            classes=self.classes(w)
+            # The relay helper can launch a different app in its own process tree.
+            key=self.flatpak(pid,aliases) or next((aliases[t.lower()] for t in reversed(classes) if t.lower() in aliases),None)
+            if pid and not key:
+                for app,p in processes.items():
+                    try:
+                        if p.poll() is None and belongs(pid,p):
+                            key=app
+                            break
+                    except (OSError,ValueError,AttributeError):continue
+            if not key:
+                label=re.sub("[^a-zA-Z0-9_.-]","",classes[-1] if classes else "")[:21]
+                key=f"w:{w:08x}:"+label
+            groups.setdefault(key,[]).append(w)
+            owners[w]=(pid,self.b.client(w) if self.b.enabled else None)
+        return groups,owners
     def icon(self,w):
         if w not in self.cache:
             raw=self.prop(w,"_NET_WM_ICON",100000)
@@ -102,14 +145,12 @@ class Dashboard:
         self.next=time.monotonic()+.6
         records=[]
         active=set()
-        for k in self.tasks.running.copy():self.app_icon(k)
+        aliases=self.catalogue()
+        for k in set(aliases.values()):self.app_icon(k)
         with self.b.locked():
-            groups=self.owned()
-            for key,p in list(self.tasks.running.copy().items()):
-                if p.poll() is not None:continue
-                ids=groups.get(key,[])
+            self.groups,self.owners=self.discover(aliases)
+            for key,ids in self.groups.items():
                 active.update(ids)
-                if ids:self.tasks.ids[key]=set(ids)
                 icon=self.icon(ids[0]) if ids else b""
                 icon=icon or self.bundled.get(key,b"")
                 can_close=any(self.atom("WM_DELETE_WINDOW") in self.prop(w,"WM_PROTOCOLS") for w in ids)
@@ -122,8 +163,12 @@ class Dashboard:
             out.write((b"\xff\xff\xff\xfe"+len(payload).to_bytes(4,"big")).ljust(256,b"\0")+payload)
     def action(self,op,key):
         self.next=0
+        aliases=self.catalogue()
         with self.b.locked():
-            ids=self.owned().get(key,[])
+            groups,owners=self.discover(aliases)
+            ids=groups.get(key,[])
+            if set(ids)!=set(self.groups.get(key,())) or any(owners[w]!=self.owners.get(w) for w in ids):
+                ids=[]
             if not ids:
                 self.tasks.report("No verified private window for this app")
                 return
@@ -146,5 +191,7 @@ class Dashboard:
             msg.data[0]=self.atom("WM_DELETE_WINDOW") if close else 2
             sent=self.x.XSendEvent(self.d,w if close else self.root,False,0 if close else (1<<19)|(1<<20),c.byref(msg))
             self.tasks.report(("Close requested" if close else "Focus requested") if sent else "Window request declined")
+
+
 
 
