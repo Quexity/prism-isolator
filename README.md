@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.4 · Revolution edition
+# Wayland Isolator 1.4.6 · Revolution edition
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
 
-    bash Wayland-Isolator-1.4.4-Revolution.sh --check
-    bash Wayland-Isolator-1.4.4-Revolution.sh
+    bash Wayland-Isolator-1.4.6-Revolution.sh --check
+    bash Wayland-Isolator-1.4.6-Revolution.sh
 
-For a managed 1.4.0 through 1.4.3 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.4-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0 through 1.4.5 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.6-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -21,6 +21,10 @@ The app menu entry is **Wayland Isolator**. The Revolution edition retains the e
 - **Remove** confirms removal of a stopped session and archives it on disk. **Restore** brings it back with its settings. Default is protected. No shared installation is deleted.
 - Each viewer has its own controls and F-key target. Only one active viewer can exchange text with the desktop at a time. Browser sign-in is tied to the requesting Revolution process. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
 - Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
+
+## Sober relaunch
+
+Private Roblox protocol links use the same X11 authorization and audio selection as the initial Sober launch. The helper checks for an immediate launch error for up to 1.25 seconds and then returns if the process is still running. A successful dispatch does not guarantee a login, game connection or successful automatic rejoin. The launcher does not kill or restart Sober on its own.
 
 ## Relay identity
 

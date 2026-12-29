@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.4
+# Wayland Isolator 1.4.6
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,10 +6,10 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Wayland-Isolator-1.4.4.sh --check
-    bash Wayland-Isolator-1.4.4.sh
+    bash Wayland-Isolator-1.4.6.sh --check
+    bash Wayland-Isolator-1.4.6.sh
 
-The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.4.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
+The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.6.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
 
 Open **Wayland Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
 
