@@ -2,7 +2,7 @@
 """Local, fixed-frame viewer. Only input events over this window can go inward."""
 import fcntl, os, sys, subprocess as sp, time, signal, threading, queue, hashlib
 from pathlib import Path
-W,H=1280,720
+import resolution
 mode=sys.argv[1]
 os.umask(0o077)
 managed="RI_SESSION_ID" in os.environ
@@ -47,8 +47,12 @@ if mode=="start":
     if "org.vinegarhq.Sober" in running:
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
-display="x11" if display_file.is_file() and display_file.read_text().strip()=="x11" else "wayland"
-def save_display(name):
+display,geometry=resolution.load(display_file)
+if managed and mode=="demo":
+    geometry=resolution.load(ss.root(sid)/"session-display")[1]
+W,H=resolution.PRESETS[geometry]
+def save_display(backend,size):
+    name=resolution.encode(backend,size)
     import tempfile
     with tempfile.NamedTemporaryFile(mode="w",dir=display_file.parent,delete=False) as f: f.write(name)
     os.replace(f.name,display_file)
@@ -66,7 +70,7 @@ def keyboard_layout():
             if result[0] and result[1]==Gdk.KEY_sterling: return "gb"
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
-proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
     proc.stdin.flush()
@@ -262,8 +266,8 @@ def gui():
     body.pack_start(canvas,True,True,0)
     def fit():
         w,h=area.get_allocated_width(),area.get_allocated_height()
-        scale=min(w/W,h/H)
-        width,height=max(1,int(W*scale)),max(1,int(H*scale))
+        width=max(1,min(w,h*W//H))
+        height=max(1,min(h,w*H//W))
         return width,height,(w-width)//2,(h-height)//2
     def release(*_):
         nonlocal target
@@ -352,7 +356,11 @@ def gui():
             else:
                 send("kbd %d %d %d %d"%(code,e.type==E.KEY_PRESS,e.keyval,int(e.state)&143))
         else:
-            width,height,left,top=fit()
+            # Map to the pixels already on screen, including during a resize.
+            shown=pic.get_pixbuf()
+            if shown is None: return False
+            width,height=shown.get_width(),shown.get_height()
+            left,top=pic.translate_coordinates(area,0,0) or fit()[2:]
             inside=left<=e.x<left+width and top<=e.y<top+height
             if not inside and e.type!=E.BUTTON_RELEASE: return True
             if inside: send("move %d %d"%((e.x-left)*W/width,(e.y-top)*H/height))
@@ -378,13 +386,16 @@ def gui():
         if stop.exists(): Gtk.main_quit(); return False
         restart=directory/"restart-request"
         if managed and mode=="start" and restart.exists():
-            new=restart.read_text()
-            if new in ("wayland","x11"):
+            try:
+                new=resolution.decode(restart.read_bytes().decode("ascii"))
+            except ValueError:
+                restart.unlink(missing_ok=True)
+            else:
                 release()
                 login.cancel()
                 (directory/"ready").unlink(missing_ok=True)
                 shutdown()
-                save_display(new)
+                save_display(*new)
                 restart.unlink(missing_ok=True)
                 relaunch()
         if hide.exists():
@@ -458,7 +469,7 @@ def gui():
     login.cancel()
     if failed:
         if display=="x11" and not active:
-            save_display("wayland")
+            save_display("wayland",geometry)
             print("Xvfb failed to start. Next launch restored to Wayland.",file=sys.stderr)
         sys.exit(failed[0])
 
@@ -488,4 +499,3 @@ finally:
     if managed:
         for f in ("visible","ready"): (directory/f).unlink(missing_ok=True)
         Path(ss.endpoint(sid)).unlink(missing_ok=True)
-

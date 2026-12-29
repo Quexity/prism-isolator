@@ -15,5 +15,6 @@ The launcher uses a separate worker, anonymous viewer pipes, runtime socket and 
 
 Revolution account sign-in requires an active viewer, explicit confirmation and a verified application process tree. The host OpenURI portal opens only the fixed dashboard login with an exact /callback path and a fresh, one-use query state on IPv4 loopback. The result travels over the original viewer pipe and authenticated local peer to the same Revolution listener. No general browser forwarding, cookies, host bus or browser profile is shared. The browser and provider can retain their own history.
 
-Optional silent audio uses a per-session PulseAudio null sink, no hardware or host socket, no network listener, and disabled runtime module loading. The private server and its temporary files live only inside the session. Sober may access this output and its virtual monitor. No other session shares it.
+Optional silent audio runs a private PipeWire graph with a dummy driver, stereo null sink and policy-only WirePlumber. Startup verifies the default output and absence of audio sources. The fallback is a private PulseAudio null sink with module loading disabled. Only the session-local Unix socket is passed to Sober. There is no hardware device, host audio socket or network audio listener. The graph and temporary files end with the session.
+
 

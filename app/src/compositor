@@ -8,7 +8,7 @@ case "$PRIVATE_BACKEND" in
     for opt in --no-lockscreen --no-global-shortcuts --no-kactivities; do
       if [[ $caps == *"$opt"* ]]; then extra+=("$opt"); fi
     done
-    kwin_wayland --virtual --width 1280 --height 720 "${extra[@]}" --socket private-wl 2> >(
+    kwin_wayland --virtual --width "$width" --height "$height" "${extra[@]}" --socket private-wl 2> >(
       count=0
       while IFS= read -r msg; do
         if [[ $msg == *GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT* || $msg == *GL_INVALID_OPERATION*"incompatible"* ]]; then
@@ -34,9 +34,8 @@ case "$PRIVATE_BACKEND" in
     caps=$("${weston_cmd[@]}" --help 2>&1)
     extra=()
     if [[ $caps == *--fake-seat* ]]; then extra+=(--fake-seat); fi
-    "${weston_cmd[@]}" --no-config --backend=headless-backend.so --use-gl --shell=kiosk-shell.so --idle-time=0 --width=1280 --height=720 --socket=private-wl "${extra[@]}" &
+    "${weston_cmd[@]}" --no-config --backend=headless-backend.so --use-gl --shell=kiosk-shell.so --idle-time=0 --width="$width" --height="$height" --socket=private-wl "${extra[@]}" &
     k=$! ;;
  *) echo "Unknown private display backend"; exit 1 ;;
 esac
 echo "Private compositor $PRIVATE_BACKEND"
-

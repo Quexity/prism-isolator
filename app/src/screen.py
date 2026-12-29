@@ -14,7 +14,8 @@ x.XOpenDisplay.restype=c.c_void_p
 d=c.c_void_p(x.XOpenDisplay(b":83"))
 if not d: sys.exit("No private X connection")
 root=x.XDefaultRootWindow(d)
-W,H=1280,720
+from resolution import PRESETS
+W,H=PRESETS[os.environ["RI_GEOMETRY"]]
 keys=set()
 buttons=set()
 def send(kind,num,down):
@@ -130,4 +131,3 @@ try:
         x.XFlush(d)
 finally:
     reset()
-

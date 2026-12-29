@@ -1,4 +1,4 @@
-# Revolution Isolated 1.4.1
+# Revolution Isolated 1.4.3
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.4.1.pyz --check
-    python3 Revolution-Isolated-1.4.1.pyz
+    python3 Revolution-Isolated-1.4.3.pyz --check
+    python3 Revolution-Isolated-1.4.3.pyz
 
-For a managed 1.4.0 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.4.1.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0, 1.4.1 or 1.4.2 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.4.3.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Revolution Isolated**. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -66,13 +66,19 @@ Choose **Focused app** to send normal X11 function-key input to the active guest
 
 The bridge responds to shortcuts and buttons. It does not poll the desktop or export background changes. For menu-based private copies use **Copy out** afterward. **Paste in** sends the current desktop text once. Clear the checkbox to keep keyboard shortcuts private and use just these manual actions. The choice persists per session. Clipboard contents are never saved or logged by the bridge. The desktop clipboard manager can retain exported text. Turn sync off before copying credentials or sensitive data.
 
-Transfers support UTF-8 text up to 16 KiB with tabs and line breaks. Binary, oversized, stale and cross-client transfers can be refused. The X server must support X-Resource and XFixes. Paste replaces the private clipboard with a short-lived selection. Other apps inside the same X11 session are mutually trusted.
+Transfers support UTF-8 text up to 16 KiB with tabs and line breaks. Binary, oversized, stale and cross-client transfers can be refused. The X server must support X-Resource and XFixes. Paste replaces the private clipboard with a short-lived selection. Version 1.4.2 allows the same focused client up to 200 ms after the first text reply to finish its clipboard requests. This addresses a crash when pasting into Revolution’s Private Server Link field. Other apps inside the same X11 session are mutually trusted.
 
 ## Silent Sober output
 
-When the pulseaudio executable and null-sink and native Unix modules are available, each private session starts an unprivileged server with one silent output. Sober receives only the private socket. The output monitor is virtual. No desktop sound server, hardware sound card or microphone is shared. The server ends with the session. If unavailable, the session continues without sound. No audio packages are installed by the launcher. Test playback used silence through the Sober Flatpak runtime. This does not establish a fix for the upstream OpenSL ES abort.
+Version 1.4.2 prefers a private PipeWire server with one silent stereo sink. It requires pipewire, pw-dump, timeout and WirePlumber with its policy profile. Sober gets the session's pipewire-0 socket and SDL_AUDIO_DRIVER=pipewire for this launch only. This also applies to Sober launches requested by Revolution. No global Flatpak override is required. Check the session log for “Private PipeWire output ready”.
+
+If the isolated graph cannot start or pass its routing check, the launcher tries the private PulseAudio null sink, then continues without sound. It installs no audio packages. Each private server ends with its session. No desktop audio server, hardware sound card or microphone is shared. Two offline playback tests used SDL3 in the Sober Flatpak runtime for over five minutes. The upstream OpenSL ES abort in gameplay remains unverified. See [Sober audio troubleshooting](https://vinegarhq.org/Sober/Troubleshooting.html#my-audio-is-crackling--acting-weird).
 
 ## Private display and startup repair
+
+Choose **Resolution** on the session row in the manager. **1280 × 720** is the default for both new and existing sessions. **1366 × 768 · Revolution** matches the stated minimum for AI Gather. **1920 × 1080** provides more space and needs more processing per frame. These settings change the actual private desktop. Resizing the viewer only scales the image. The size of a game window inside the desktop may differ. Live AI Gather compatibility has not been tested.
+
+Use **Apply** before starting a stopped session. To change a running session, use **Restart…** and confirm the display type and resolution. Save work first. Cancel keeps the running apps and previous settings. Every profile keeps its own choice. The manager previews stay at 192 × 108.
 
 **Wayland** is the default. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
 

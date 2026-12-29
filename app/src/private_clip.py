@@ -148,6 +148,7 @@ class Bridge:
                     src=owner()
                     if not same(src): return False,b""
                     x.XConvertSelection(d,self.clip,self.utf,self.slot,win,0)
+            supplied=False
             deadline=time.monotonic()+1.1
             ev=Event()
             while time.monotonic()<deadline:
@@ -175,7 +176,13 @@ class Bridge:
                         finally:
                             x.XSetErrorHandler(P(previous))
                         if failed: return False,b""
-                        if delivered: return True,b""
+                        # GTK/WebKit may fetch text before requesting TARGETS.
+                        # Dropping ownership between those requests can crash
+                        # Revolution. Allow one bounded follow-up window, still
+                        # restricted to the same focused X client, with no new key.
+                        if delivered and not supplied:
+                            supplied=True
+                            deadline=min(deadline,time.monotonic()+.20)
                 if op=="copy" and ev.type==31:
                     n=ev.notify
                     if n.selection!=self.clip or n.target!=self.utf or n.requestor!=win: continue
@@ -183,7 +190,7 @@ class Bridge:
                         if self.fn._target()!=target or owner()!=src or n.property!=self.slot: return False,b""
                         data=self.read_property(win)
                         return bool(data),data
-            return False,b""
+            return supplied,b""
         finally:
             # Destroying the temporary owner releases only our own selection.
             x.XDestroyWindow(d,win)
@@ -221,3 +228,4 @@ class Bridge:
         finally:
             x.XDestroyWindow(d,monitor)
             x.XFlush(d)
+

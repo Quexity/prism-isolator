@@ -6,7 +6,7 @@ def run(src):
     sys.path.insert(0,str(src/"app"))
     import runtime as rt
     from dependencies import sober_scope,SOBER,output
-    parser=argparse.ArgumentParser(description="Revolution Isolated 1.4.1 • Linux desktop installer")
+    parser=argparse.ArgumentParser(description="Revolution Isolated 1.4.3 • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default="auto")
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")

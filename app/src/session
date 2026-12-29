@@ -17,6 +17,7 @@ fi
 mkdir -p /tmp/bus-services
 cp /usr/share/dbus-1/services/org.freedesktop.Flatpak.service /tmp/bus-services/
 dbus-daemon --config-file=/lab/bus.conf --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
+readonly width=${RI_GEOMETRY%x*} height=${RI_GEOMETRY#*x}
 start_display() {
 if [[ $PRIVATE_BACKEND != xvfb ]]; then
 source /lab/compositor
@@ -34,12 +35,12 @@ touch "$XAUTHORITY"
 xauth add "$DISPLAY" . "$(mcookie)"
 if [[ $PRIVATE_BACKEND == xvfb ]]; then
     echo 'Private server Xvfb (standalone X11, software rendering)'
-    /private-Xvfb "$DISPLAY" -screen 0 1280x720x24 -auth "$XAUTHORITY" -nolisten tcp -noreset -extension XINERAMA &
+    /private-Xvfb "$DISPLAY" -screen 0 "${RI_GEOMETRY}x24" -auth "$XAUTHORITY" -nolisten tcp -noreset -extension XINERAMA &
     k=$!
 else
 xkb=()
 if [[ ${XKB_DEFAULT_LAYOUT:-} == gb && $(Xwayland -help 2>&1 || true) == *-nokeymap* ]]; then xkb=(-nokeymap); fi
-Xwayland "$DISPLAY" "${xkb[@]}" -geometry 1280x720 -auth "$XAUTHORITY" -nolisten tcp -noreset &
+Xwayland "$DISPLAY" "${xkb[@]}" -geometry "$RI_GEOMETRY" -auth "$XAUTHORITY" -nolisten tcp -noreset &
 x=$!
 fi
 if [[ $PRIVATE_BACKEND == xvfb ]]; then x=$k; fi
@@ -52,6 +53,9 @@ unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
 xdpyinfo >/tmp/extensions
+actual=$(awk '/dimensions:/ {print $2; exit}' /tmp/extensions)
+[[ $actual == "$RI_GEOMETRY" ]] || { echo "Expected private resolution $RI_GEOMETRY, got $actual"; exit 73; }
+echo "Private display resolution $actual"
 for ext in XTEST MIT-SHM Composite; do grep -w "$ext" /tmp/extensions; done
 glxinfo -B >/tmp/gpu
 grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu
@@ -106,6 +110,3 @@ case $1 in
     python3 -u /lab/screen.py "$1" "$k" "$x" "$m" <&4 >&3
     ;;
 esac
-
-
-

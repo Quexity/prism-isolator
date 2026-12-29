@@ -4,6 +4,7 @@ import gi
 gi.require_version("Gtk","3.0")
 from gi.repository import Gtk, GLib, GdkPixbuf
 import sessions as ss
+import resolution
 
 def label(text,dim=False):
     w=Gtk.Label(label=text,xalign=0,ellipsize=3)
@@ -60,35 +61,47 @@ class Row:
         self.backend.set_tooltip_text("Private session only. X11 uses software rendering.")
         self.restart=button("Restart…",self.switch)
         display.add(self.backend)
+        display.add(label("Resolution",True))
+        self.resolution=Gtk.ComboBoxText()
+        for size in resolution.PRESETS:
+            suffix=" · Revolution" if size=="1366x768" else ""
+            self.resolution.append(size,resolution.title(size)+suffix)
+        self.resolution.set_tooltip_text("Private display size. 1366 × 768 is the minimum recommended for Revolution AI Gather.")
+        display.add(self.resolution)
         display.add(self.restart)
         self.hint=label("",True)
         display.pack_start(self.hint,True,True,0)
         body.add(display)
         self.backend.connect("changed",self.choice)
+        self.resolution.connect("changed",self.choice)
         self.last=None
     def choice(self,*_):
         busy=ss.busy(self.key)
-        pending=self.backend.get_active_id()!=self.current
+        pending=(self.backend.get_active_id(),self.resolution.get_active_id())!=self.current
         self.hint.set_text("Restart to apply" if busy and pending else "Unsaved" if pending else "")
         self.restart.set_label("Restart…" if busy else "Apply")
         self.restart.set_sensitive((busy and self.ready or not busy and pending) and not self.changing)
     def switch(self):
         value=self.backend.get_active_id()
-        if value not in ("wayland","x11"):return
+        size=self.resolution.get_active_id()
         try:
+            setting=resolution.encode(value,size)
             if value=="x11" and not any(os.access(p,os.X_OK) for p in ("/usr/bin/Xvfb",os.path.expanduser("~/.local/share/revolution-isolated-x11/usr/bin/Xvfb"))):
                 raise ValueError("Install Xvfb first. On Debian the installer supports --local-x11. Package options include xvfb, xorg-x11-server-Xvfb and xorg-server-xvfb.")
             display=ss.root(self.key)/"session-display"
             if not ss.busy(self.key):
-                ss.atomic(display,value)
+                with ss.transaction():
+                    if ss.busy(self.key): return
+                    ss.atomic(display,setting)
             else:
                 label="Wayland" if value=="wayland" else "X11 (software rendering)"
-                if not self.manager.confirm("Restart “"+self.name+"” with "+label+"?",
+                if not self.manager.confirm("Restart “"+self.name+"” with "+label+" at "+resolution.title(size)+"?",
                     "All apps in this session will close. Save your work first. Only apps marked for startup will reopen. Other sessions and the desktop login stay unchanged.","Restart session"):
-                    self.backend.set_active_id(self.current)
+                    self.backend.set_active_id(self.current[0])
+                    self.resolution.set_active_id(self.current[1])
                     return
                 if not ss.busy(self.key) or not (self.path/"ready").exists():return
-                ss.atomic(self.path/"restart-request",value)
+                ss.atomic(self.path/"restart-request",setting)
             self.manager.refresh()
         except Exception as e:self.manager.error(e)
     def action(self,cmd):
@@ -123,18 +136,22 @@ class Row:
         stopped=running and (self.path/"stop-request").exists()
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
-        backend="X11 · software" if display.exists() and display.read_text()=="x11" else "Wayland"
+        selected=resolution.load(display)
+        backend="X11 · software" if selected[0]=="x11" else "Wayland"
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)
-        state=(running,visible,self.ready,stopped,failed,backend,self.changing)
+        state=(running,visible,self.ready,stopped,failed,selected,self.changing)
         if self.last!=state:
             self.last=state
-            self.current="wayland" if backend=="Wayland" else "x11"
-            self.backend.set_active_id(self.current)
+            if getattr(self,"current",None)!=selected:
+                self.current=selected
+                self.backend.set_active_id(selected[0])
+                self.resolution.set_active_id(selected[1])
+            self.resolution.set_sensitive(not self.changing)
             self.backend.set_sensitive(not self.changing)
             self.choice()
             msg=("Restarting…" if running and (self.path/"restart-request").exists() else "Stopping…" if stopped else "Running" if self.ready else "Starting…" if running else
                  "Start failed · check logs" if failed else "Stopped")
-            self.status.set_text(msg+"   ·   "+backend+("   ·   Viewer open" if visible else "   ·   In background" if self.ready else ""))
+            self.status.set_text(msg+"   ·   "+backend+"   ·   "+resolution.title(selected[1])+("   ·   Viewer open" if visible else "   ·   In background" if self.ready else ""))
             self.status.set_tooltip_text(str(self.path))
             self.power.set_label("Stop…" if running else "Start")
             self.power.set_sensitive(not stopped and not (running and (self.path/"restart-request").exists()))
@@ -288,4 +305,3 @@ def run():
             return
         manager=Manager()
         Gtk.main()
-

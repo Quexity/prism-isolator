@@ -26,6 +26,9 @@ for n in /dev/dri/renderD* /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm /dev
     if [[ -c $n ]]; then args+=(--dev-bind "$n" "$n"); fi
 done
 if [[ ${RI_KEYBOARD:-us} == gb ]]; then args+=(--setenv XKB_DEFAULT_LAYOUT gb); fi
+# Pass only a preset through the clean namespace environment.
+geometry=$(python3 -IB src/resolution.py ${RI_GEOMETRY+"$RI_GEOMETRY"})
+args+=(--setenv RI_GEOMETRY "$geometry")
 backend=$(<backend)
 case ${RI_PRIVATE_DISPLAY:-wayland} in
  wayland) ;;
