@@ -4,8 +4,26 @@ import fcntl, os, sys, subprocess as sp, time, signal, threading, queue, hashlib
 from pathlib import Path
 W,H=1280,720
 mode=sys.argv[1]
-lock=open("logs/viewer.lock","a+")
-stop=Path("logs/stop-request")
+os.umask(0o077)
+managed="RI_SESSION_ID" in os.environ
+directory=Path("logs")
+if managed:
+    import sessions as ss
+    sid=ss.validate(os.environ["RI_SESSION_ID"])
+    name=ss.listing()[sid]
+    directory=ss.logs(sid)
+    lock=os.fdopen(int(os.environ["RI_RESERVED"]),"a+")
+    os.set_inheritable(lock.fileno(),False)
+    if not os.path.samestat(os.fstat(lock.fileno()),(directory/"viewer.lock").stat()):
+        sys.exit("Incorrect session lock")
+else: lock=open("logs/viewer.lock","a+")
+stop=directory/"stop-request"
+def relaunch():
+    if managed:
+        (directory/"ready").unlink(missing_ok=True)
+        os.set_inheritable(lock.fileno(),True)
+        os.environ["RI_VIEW"]="show"
+    os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
 try:
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 except BlockingIOError:
@@ -20,20 +38,21 @@ except BlockingIOError:
 if mode in ("status","stop"):
     print("Private viewer stopped")
     sys.exit(0)
-stop.unlink(missing_ok=True)
+if not managed: stop.unlink(missing_ok=True)
 if mode=="start":
     running=sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
     from catalog import Registry
-    registry=Registry(Path(Path("state-path").read_text())/"catalog")
+    registry=Registry(Path(Path("state-path").read_text())/"catalog",
+                      ss.options(sid) if managed else None, managed and sid!=ss.DEFAULT)
     if "org.vinegarhq.Sober" in running:
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
-display_file=(registry.root.parent/"session-display" if mode=="start" else Path("logs/demo-display"))
+display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
 display="x11" if display_file.is_file() and display_file.read_text().strip()=="x11" else "wayland"
 def save_display(name):
     import tempfile
     with tempfile.NamedTemporaryFile(mode="w",dir=display_file.parent,delete=False) as f: f.write(name)
     os.replace(f.name,display_file)
-log=open("logs/"+mode+"-session.log","w")
+log=open(directory/(mode+"-session.log"),"w")
 proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
@@ -85,10 +104,16 @@ def gui():
     GLib.set_application_name("Revolution Isolated")
     Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
     win=Gtk.Window(title="Revolution Isolated  ·  "+mode)
-    show=Path("show-request")
-    show.unlink(missing_ok=True)
-    hide=Path("hide-request")
-    win.set_title("Revolution Isolated" + ("  ·  Demo" if mode=="demo" else ""))
+    show=directory/"show-request"
+    hide=directory/"hide-request"
+    if managed:
+        preview=ss.Preview(sid,GLib)
+        def visibility(*_):
+            marker=directory/"visible"
+            if win.get_visible(): marker.touch()
+            else: marker.unlink(missing_ok=True)
+        win.connect("notify::visible",visibility)
+    win.set_title("Revolution Isolated" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
     monitor=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
     work=monitor.get_workarea()
     initial=(min(1280,max(780,work.width-48)),min(922,max(420,work.height-92)))
@@ -126,6 +151,8 @@ def gui():
     notice=["",0.]
     def notify(msg):
         notice[:]=[msg,time.monotonic()+3.]
+    from signin_browser import Login
+    login=Login(win,send,notify)
     def switch_backend(*_):
         choice=chooser.get_active_id()
         if not choice or choice==display: return
@@ -148,7 +175,7 @@ def gui():
         if missing or not ok: return
         save_display(choice)
         shutdown()
-        os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
+        relaunch()
     chooser=Gtk.ComboBoxText()
     chooser.append("wayland","Wayland")
     chooser.append("x11","X11 (Xvfb)")
@@ -179,7 +206,7 @@ def gui():
         update()
     def restart():
         if stopped:
-            os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
+            relaunch()
     def stop_now():
         nonlocal stopped,active
         if stopped: return
@@ -192,6 +219,9 @@ def gui():
             ok=dialog.run()==Gtk.ResponseType.OK
             dialog.destroy()
             if not ok: return
+        if managed:
+            Gtk.main_quit()
+            return
         clipboard.sync.set_active(False)
         stopped=True
         active=False
@@ -217,7 +247,7 @@ def gui():
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and time.monotonic()-last_frame<.8)
     route=Gtk.ComboBoxText()
-    saved_route=registry.root.parent/"function-target" if mode=="start" else None
+    saved_route=directory.parent/"function-target" if managed and mode=="start" else None
     route_names={}
     def routes():
         if mode!="start" and route.get_active_id(): return
@@ -236,10 +266,7 @@ def gui():
     routes()
     def save_route(w):
         value=w.get_active_id()
-        if saved_route and value:
-            import tempfile
-            with tempfile.NamedTemporaryFile(mode="w",dir=saved_route.parent,delete=False) as f: f.write(value)
-            os.replace(f.name,saved_route)
+        if saved_route and value: ss.atomic(saved_route,value)
     route.connect("changed",save_route)
     cell=route.get_cells()[0]
     cell.set_property("ellipsize",3)
@@ -327,11 +354,17 @@ def gui():
     win.connect("focus-out-event",release)
     def hide_viewer(*_):
         release()
+        login.cancel()
         clipboard.sync.set_active(False)
         win.hide()
         print("Viewer hidden",flush=True)
     update()
 
+    if managed:
+        def close_view(*_):
+            hide_viewer()
+            return True
+        win.connect("delete-event",close_view)
     win.connect("destroy",lambda *_: Gtk.main_quit())
     area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK |
                     Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK)
@@ -385,6 +418,7 @@ def gui():
             hide_viewer()
         if show.exists():
             show.unlink(missing_ok=True)
+            if collapsed: set_preview(True)
             win.show()
             win.deiconify()
             win.present()
@@ -402,9 +436,21 @@ def gui():
                 return True
             target,focused,tracked,has_clip,note,buf=buf
             last_frame=time.monotonic()
-            if mode=="start": feedback(note)
-            if not collapsed:
+            if mode=="start" and note.startswith("\x01"):
+                if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
+                    release()
+                    clipboard.sync.set_active(False)
+                    login.show(note[1:])
+                else:
+                    send("login "+note[1:]+" -")
+                    notify("Enable Control session and click Sign In again")
+            elif mode=="start": feedback(note)
+            render=not collapsed and win.get_mapped()
+            if managed and not active: (directory/"ready").touch()
+            if render or (managed and preview.waiting):
                 pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
+                if managed and preview.waiting: preview.deliver(pix,GdkPixbuf)
+            if render:
                 width,height,_,_=fit()
                 if (width,height)!=(W,H):
                     pix=pix.scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
@@ -412,14 +458,17 @@ def gui():
             pending=False
             active=True
         update()
-        if not pending and win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED:
-            if not collapsed or time.monotonic()-last_frame>.20:
+        visible=win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED
+        if not pending:
+            if (managed and (not active or preview.waiting)) or (visible and (not collapsed or time.monotonic()-last_frame>.20)):
                 selected=feedback.selected() if mode=="start" else ""
                 send("frame "+(selected or ""))
                 pending=True
         return True
     GLib.timeout_add(90,refresh)
-    win.show_all()
+    if managed and os.getenv("RI_VIEW")=="hidden":
+        layout.show_all()
+    else: win.show_all()
     if mode=="demo" and os.getenv("LAB_UI_CHECK")=="1":
         def test_position():
             if not control.is_sensitive(): return True
@@ -429,6 +478,7 @@ def gui():
             return False
         GLib.timeout_add(100,test_position)
     Gtk.main()
+    login.cancel()
     if failed:
         if display=="x11" and not active:
             save_display("wayland")
@@ -458,3 +508,6 @@ finally:
     shutdown()
     stop.unlink(missing_ok=True)
     log.close()
+    if managed:
+        for f in ("visible","ready"): (directory/f).unlink(missing_ok=True)
+        Path(ss.endpoint(sid)).unlink(missing_ok=True)

@@ -61,6 +61,7 @@ def frame(selected=""):
     ImageDraw.Draw(pic).polygon([(px,py),(px+3,py+16),(px+7,py+10),(px+15,py+9)],fill="white",outline="black")
     if mode in ("start","demo"):
         note=tasks.message.encode("utf8") if mode=="start" else b""
+        if mode=="start" and login: note=login.poll() or note
         target=fn.target()
         focused=tracked=""
         if mode=="start":
@@ -83,12 +84,20 @@ else:
     sp.run(["xsetroot","-solid","#172437"])
     sp.run(["xset","s","off"])
     tasks=Tasks()
+    from signin_requests import Requests
+    try: login=Requests(tasks)
+    except OSError: login=None
 print("Viewer channel ready",file=sys.stderr)
 try:
     for line in sys.stdin:
         for p in sys.argv[2:]: os.kill(int(p),0)
         cmd,*args=line.split()
         if cmd=="quit": break
+        if cmd=="login":
+            try:
+                if mode=="start" and login and len(args)==2: login.deliver(*args)
+            finally: del args,line
+            continue
         if cmd=="frame": frame(args[0] if args else "")
         elif cmd=="release": reset()
         elif cmd=="clip" and mode in ("demo","start"):

@@ -56,11 +56,26 @@ if [[ $mode == demo && ${LAB_UI_CHECK:-} == 1 ]]; then args+=(--setenv LAB_UI_CH
 if [[ $mode == start ]]; then
   data=$(<state-path)
   [[ $data == /* && -d $data ]]
+  library=$data/catalog
+  session=${RI_SESSION_ID:-default}
+  if [[ $session != default ]]; then
+    [[ $session =~ ^[0-9a-f]{32}$ ]]
+    data="$data/sessions-v1/$session"
+    [[ -d $data && ! -L $data && -f $data/name ]]
+    args+=(--setenv RI_NEW_SESSION 1)
+  fi
+  if [[ -n ${RI_SESSION_ID:-} ]]; then
+    [[ -d $data/preferences-v1 && ! -L $data/preferences-v1 ]]
+    args+=(--ro-bind "$data/preferences-v1" /ri-prefs)
+  fi
+  mkdir -p "$data/native-data"
+  [[ ! -L $data/native-data && $(stat -c %a "$data/native-data") == 700 ]]
+  args+=(--bind "$data/native-data" /ri-data)
   mkdir -p "$data/profile"
   [[ ! -L "$data/profile" && $(stat -c %a "$data/profile") == 700 ]]
-  mkdir -p "$data/catalog"
-  [[ ! -L "$data/catalog" && $(stat -c %a "$data/catalog") == 700 ]]
-  args+=(--bind "$data/profile" "$HOME" --ro-bind "$data/catalog" /catalog)
+  mkdir -p "$library"
+  [[ ! -L "$library" && $(stat -c %a "$library") == 700 ]]
+  args+=(--bind "$data/profile" "$HOME" --ro-bind "$library" /catalog)
 fi
 if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
   scope=$(python3 -B dependencies.py sober)

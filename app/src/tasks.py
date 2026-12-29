@@ -23,8 +23,11 @@ def private_command(key,row):
                 "--socket=x11","--share=ipc","--unshare=network","--nosocket=wayland","--nodevice=all",
                 "--env=GDK_BACKEND=x11","--env=QT_QPA_PLATFORM=xcb","--env=XDG_SESSION_TYPE=x11","--unset-env=WAYLAND_DISPLAY",ref],env
     require(kind in ("appimage","deb","py","folder"),"Unknown type")
+    home=Path("/ri-data")/key
+    home.mkdir(mode=0o700,exist_ok=True)
+    require(not home.is_symlink() and home.is_dir(),"Invalid private app data")
     sock="/tmp/.X11-unix/X83"
-    cmd=box()+["--ro-bind",sock,sock,"--ro-bind",os.environ["XAUTHORITY"],"/private-auth",
+    cmd=box()+["--bind",str(home),"/home/private","--ro-bind",sock,sock,"--ro-bind",os.environ["XAUTHORITY"],"/private-auth",
         "--setenv","XAUTHORITY","/private-auth","--setenv","DISPLAY",":83","--setenv","GDK_BACKEND","x11",
         "--setenv","QT_QPA_PLATFORM","xcb","--setenv","XDG_SESSION_TYPE","x11",
         "--setenv","DBUS_SESSION_BUS_ADDRESS","unix:path=/run/no-bus",

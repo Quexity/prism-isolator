@@ -52,47 +52,41 @@ if cmd=="doctor":
     sys.exit()
 if cmd=="uninstall":
     os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove"])
-if cmd not in ("start","open","demo","menu-demo","status","stop","menu-stop","show","menu-show","hide"):
-    sys.exit("Usage: revolution-isolated [start|show|hide|status|stop|demo|doctor|uninstall]")
+if cmd not in ("start","open","manager","demo","menu-demo","status","stop","show","hide","worker","list"):
+    sys.exit("Usage: revolution-isolated [manager|list|start|show|hide|status|stop|demo|doctor|uninstall] [session ID]")
+sys.path.insert(0,str(base/"src"))
+import sessions as ss
 handle=open("desktop.lock","a")
-try:
-    fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    owned=False
-except BlockingIOError: owned=True
-if owned:
-    if cmd=="status": print("Desktop viewer running")
-    elif cmd in ("stop","menu-stop"):
-        if cmd=="stop" or message("Stop the private session and close its apps? Unsaved progress may be lost.",True):
-            sp.run(["./isolate","stop"],check=True)
-    else:
-        Path("hide-request" if cmd=="hide" else "show-request").touch()
-        print("Viewer request sent")
+fcntl.flock(handle,fcntl.LOCK_SH)
+if cmd in ("open","manager"):
+    from manager import run
+    run()
     sys.exit()
-if sp.check_output(["./isolate","status"],text=True).strip()=="Private viewer running":
-    message("The original launcher is running. Restore it from the taskbar and finish that session before using the desktop app. It was left untouched.")
-    sys.exit(0 if cmd=="status" else 1)
-if cmd in ("stop","menu-stop","status","show","menu-show","hide"):
-    message("Desktop viewer stopped. Open Revolution Isolated to start it.")
+key=ss.validate(sys.argv[2] if len(sys.argv)>2 else ss.DEFAULT)
+sessions=ss.listing()
+if cmd in ("list","status"):
+    for k,name in sessions.items():
+        if cmd=="list" or k==key:
+            print(k,name,("running" if ss.busy(k) else "stopped"),sep="  ")
     sys.exit()
-mode="demo" if cmd in ("demo","menu-demo") else "start"
-check(mode=="start")
-for name in ("show-request","hide-request"): Path(name).unlink(missing_ok=True)
-with open("logs/desktop.log","w") as log:
-    result=sp.run(["./isolate",mode],stdout=log,stderr=sp.STDOUT)
-if result.returncode:
-    if "Close your normal" in Path("logs/desktop.log").read_text(errors="replace"):
-        message("Close regular Sober before starting. It was left untouched.")
-    else:
-        session=Path("logs")/(mode+"-session.log")
-        detail=session.read_text(errors="replace")[-16000:] if session.exists() else ""
-        hint="The session ended unexpectedly."
-        if "KWin framebuffer incompatible" in detail and "Retrying Wayland" not in detail:
-            hint="Private KWin could not render. Install Weston or run the installer with --local-weston, then retry."
-        elif "Missing Marco settings" in detail:
-            hint="Missing Marco settings. Run the installer --check or --local-schemas."
-        elif "No configured DNS" in detail or "Private DNS missing" in detail:
-            hint="No DNS resolver available to the private session. Check the host network."
-        elif "Xvfb failed to start" in Path("logs/desktop.log").read_text(errors="replace"):
-            hint="Xvfb failed to start. The next launch will use Wayland."
-        message(hint+" See "+str(Path("logs").resolve())+"/desktop.log and "+mode+"-session.log")
-sys.exit(result.returncode)
+if key not in sessions: sys.exit("Unknown session")
+if cmd=="worker":
+    mode=sys.argv[3]
+    if mode not in ("start","demo"): sys.exit(2)
+    reservation=int(os.environ.pop("RI_RESERVED"))
+    os.set_inheritable(reservation,False)
+    env=dict(os.environ,RI_SESSION_ID=key,RI_RESERVED=str(reservation),RI_VIEW=sys.argv[4])
+    failed=ss.logs(key)/"failed"
+    try:
+        check(mode=="start")
+        code=sp.call(["./isolate",mode],env=env,pass_fds=(reservation,))
+        if code: sys.exit(code)
+    except BaseException:
+        failed.touch()
+        raise
+elif cmd in ("start","demo","menu-demo"):
+    ss.start(key,True,"start" if cmd=="start" else "demo")
+elif ss.busy(key):
+    ss.request(key,cmd)
+else: print("Session stopped")
+

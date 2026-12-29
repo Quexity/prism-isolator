@@ -40,9 +40,21 @@ def describe(row):
             row["scope"]+"\nLaunch  "+shlex.join(row["command"]+row.get("args",[]))+
             ("\nRuntime  "+row["runtime"] if "runtime" in row else "")+
             ("\nSHA-256  "+row["hash"] if "hash" in row else ""))
-def read_rows(root):
+import fcntl
+from contextlib import contextmanager
+
+def read_rows(root,prefs=None,fresh=False):
+    if root==Path("/catalog"):
+        prefs=Path("/ri-prefs")
+        fresh=os.getenv("RI_NEW_SESSION")=="1"
     rows=json.loads((root/"apps.json").read_text())
     require(isinstance(rows,dict) and "sober" in rows and all(re.fullmatch("sober|[0-9a-f]{32}",k) for k in rows),"Invalid registry")
+    if prefs:
+        file=prefs/"apps.json"
+        settings=json.loads(file.read_text()) if file.exists() else {}
+        for key,row in rows.items():
+            if fresh: row["auto"]=key=="sober"
+            row.update(settings.get(key,{}))
     return rows
 def copy_project(src,dst):
     # All source opens are relative to pinned directory descriptors.
@@ -109,23 +121,57 @@ def arguments(s):
     return args
 
 class Registry:
-    def __init__(self,root):
+    @contextmanager
+    def locked(self):
+        with (self.root/".registry.lock").open("a") as f:
+            fcntl.flock(f,fcntl.LOCK_EX)
+            yield
+    def __init__(self,root,prefs=None,fresh=False):
+        self.prefs,self.fresh=prefs,fresh
         self.root=Path(root)
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         require(not self.root.is_symlink() and stat.S_IMODE(self.root.stat().st_mode)==0o700,"Registry must be a private directory")
-        if not (self.root/"apps.json").exists():
+        with self.locked():
+            if (self.root/"apps.json").exists(): return
             self.save(dict(sober=dict(kind="sober",name="Sober",arch="x86_64",version="stable",
                 scope="Flathub · private session profile",command=["flatpak","run",SOBER],auto=True)))
-    def rows(self): return read_rows(self.root)
+    def rows(self): return read_rows(self.root,self.prefs,self.fresh)
+    def stamp(self):
+        files=[self.root/"apps.json"]
+        if self.prefs: files.append(self.prefs/"apps.json")
+        return tuple(f.stat().st_ino if f.exists() else None for f in files)
+    def update_settings(self,key,row):
+        with self.locked():
+            rows=read_rows(self.root)
+            require(key in rows,"This app is no longer registered")
+            if self.prefs is None:
+                rows[key]=row
+                self.save(rows)
+                return
+            file=self.prefs/"apps.json"
+            settings=json.loads(file.read_text()) if file.exists() else {}
+            settings[key]={k:row[k] for k in ("entry","args","command","name","auto","version") if k in row}
+            with tempfile.NamedTemporaryFile("w",dir=self.prefs,delete=False) as f:
+                json.dump(settings,f)
+            os.replace(f.name,file)
+    def register(self,key,src,info):
+        with self.locked():
+            rows=read_rows(self.root)
+            require(not any(x["name"]==info["name"] or (info.get("ref") and x.get("ref")==info["ref"]) for x in rows.values()),"App already registered · check all sessions")
+            src.rename(self.root/key)
+            rows[key]=info
+            self.save(rows)
+            return key
     def save(self,rows):
         with tempfile.NamedTemporaryFile("w",dir=self.root,delete=False) as f:
             json.dump(rows,f,ensure_ascii=True)
         os.replace(f.name,self.root/"apps.json")
     def autostart(self,key,value):
-        rows=self.rows();rows[key]["auto"]=bool(value);self.save(rows)
+        row=self.rows()[key];row["auto"]=bool(value);self.update_settings(key,row)
     def remove(self,key):
         require(key!="sober","Sober is the default dependency")
-        rows=self.rows(); del rows[key]; self.save(rows)
+        with self.locked():
+            rows=read_rows(self.root); del rows[key]; self.save(rows)
         # Keep the stored files until the user explicitly cleans up offline.
     def unique(self,s):
         base=clean(s).strip()[:54]
@@ -161,7 +207,7 @@ class Registry:
             info.update(kind=kind,name=self.unique(info.get("name",src.stem)),auto=False,hash=digest(payload))
             info["version"]=clean(info["version"])
             require(info["name"],"Missing application name")
-            scope="Offline private X11 session · temporary home"
+            scope="Offline private X11 session · persistent private home"
             if kind=="flatpak":
                 ref=info["ref"]
                 require(not any(x.get("ref")==ref for x in self.rows().values()),"This app is already registered. Remove its entry to replace it.")
@@ -195,11 +241,7 @@ class Registry:
                     runtimes=store/"runtime"
                     if runtimes.is_dir() and not runtimes.is_symlink(): runtimes.rmdir()
                     runtimes.symlink_to("/run/ri-user-runtimes")
-            rows=self.rows()
-            sub.rename(self.root/key)
-            rows[key]=info
-            self.save(rows)
-            return key
+            return self.register(key,sub,info)
     def folder(self,source,select,confirm):
         src=Path(source)
         key=uuid.uuid4().hex
@@ -214,10 +256,9 @@ class Registry:
             info["version"]=clean(info["version"])
             info.update(kind="folder",name=self.unique(src.name),entry=entry,entries=entries,
                         hash=tree_hash(tree),command=["python3","-I","-B","/project/"+entry],
-                        scope="Offline private X11 · project root /project · temporary home",auto=False)
+                        scope="Offline private X11 · project root /project · persistent private home",auto=False)
             if not confirm(info): return None
-            rows=self.rows();top.rename(self.root/key); rows[key]=info; self.save(rows)
-            return key
+            return self.register(key,top,info)
     def edit(self,key,name,entry,auto,argline):
         rows=self.rows()
         row=rows[key]
@@ -237,4 +278,4 @@ class Registry:
         elif entry!=row.get("entry"): raise ValueError("This format has a fixed launch target")
         if row["kind"] in ("py","deb","appimage","folder"): row["args"]=arguments(argline)
         elif argline: raise ValueError("Flatpak arguments are locked")
-        row.update(name=name,auto=bool(auto));self.save(rows)
+        row.update(name=name,auto=bool(auto));self.update_settings(key,row)

@@ -21,7 +21,7 @@ def busy(p):
     return False
 if sys.argv[1:]==["remove"]:
     if not manifest.is_file() or base.is_symlink(): sys.exit("No managed installation found.")
-    if busy(base/"desktop.lock"): sys.exit("Close the desktop viewer first.")
+    if busy(base/"desktop.lock"): sys.exit("Close the manager and stop all private sessions first.")
     saved=json.loads(manifest.read_text())
     if command.is_symlink() and command.readlink()==base/"desktop": command.unlink()
     for p in (icon,entry):

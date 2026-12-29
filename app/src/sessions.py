@@ -1,0 +1,168 @@
+"""Local session identities. Never derive a path, executable or command from a user label."""
+from pathlib import Path
+import fcntl, hashlib, json, os, re, socket, stat, subprocess as sp, tempfile, uuid
+from contextlib import contextmanager
+
+BASE=Path(__file__).resolve().parent.parent
+STATE=Path((BASE/"state-path").read_text())
+POOL=STATE/"sessions-v1"
+DEFAULT="default"
+ENTRY=BASE/"desktop"
+SIZE=(192,108)
+
+def private(path):
+    path.mkdir(exist_ok=True,mode=0o700)
+    s=path.lstat()
+    if not stat.S_ISDIR(s.st_mode) or s.st_uid!=os.getuid() or stat.S_IMODE(s.st_mode)!=0o700:
+        raise ValueError("Expected private directory at "+str(path))
+    return path
+
+def validate(key):
+    if key!=DEFAULT and not re.fullmatch("[a-f0-9]{32}",key): raise ValueError("Unknown session ID")
+    return key
+
+def root(key):
+    return STATE if validate(key)==DEFAULT else POOL/key
+
+def logs(key):
+    return root(key)/"logs"
+
+def options(key):
+    return private(root(key)/"preferences-v1")
+
+def atomic(p,content):
+    with tempfile.NamedTemporaryFile("w",dir=p.parent,delete=False) as f:
+        f.write(content)
+    os.replace(f.name,p)
+
+def listing():
+    private(POOL)
+    result={DEFAULT:"Default"}
+    for d in sorted(POOL.iterdir()):
+        if not re.fullmatch("[a-f0-9]{32}",d.name): continue
+        private(d)
+        if (d/"name").is_file():
+            result[d.name]=(d/"name").read_text()
+    return dict(sorted(result.items(),key=lambda i:(i[0]!=DEFAULT,i[1].casefold())))
+
+@contextmanager
+def transaction():
+    with (private(POOL)/"changes.lock").open("a") as f:
+        fcntl.flock(f,fcntl.LOCK_EX)
+        yield
+
+def create(name,sober=True):
+    name=name.strip()
+    if not 1<=len(name)<=48 or not name.isprintable():
+        raise ValueError("Use a name of 1–48 visible characters.")
+    with transaction():
+        if name.casefold() in {n.casefold() for n in listing().values()}:
+            raise ValueError("Choose a different session name.")
+        key=uuid.uuid4().hex
+        root(key).mkdir(mode=0o700)
+        private(logs(key))
+        private(root(key)/"profile")
+        atomic(options(key)/"apps.json",json.dumps({"sober":{"auto":bool(sober)}}))
+        atomic(root(key)/"name",name)
+        return key
+
+def busy(key):
+    p=logs(key)/"viewer.lock"
+    if not p.exists(): return False
+    with p.open("rb") as f:
+        try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: return True
+    return False
+
+def archive(key):
+    with transaction():
+        if key==DEFAULT or key not in listing(): raise ValueError("Default and unknown sessions cannot be removed.")
+        if busy(key): raise ValueError("Stop this session before removing it.")
+        (root(key)/"name").rename(root(key)/"archived-name")
+
+def archives():
+    private(POOL)
+    return {d.name:(d/"archived-name").read_text() for d in POOL.iterdir()
+            if re.fullmatch("[0-9a-f]{32}",d.name) and not d.is_symlink() and (d/"archived-name").is_file()}
+
+def restore(key):
+    with transaction():
+        if validate(key) not in archives(): raise ValueError("Unknown archived session")
+        names={n.casefold() for n in listing().values()}
+        name=archives()[key]
+        if name.casefold() in names:
+            index=1
+            while (name[:38]+" ("+str(index)+")").casefold() in names: index+=1
+            name=name[:38]+" ("+str(index)+")"
+        atomic(root(key)/"name",name)
+        (root(key)/"archived-name").unlink()
+
+def endpoint(key):
+    runtime=private(Path(os.environ["XDG_RUNTIME_DIR"]))
+    digest=hashlib.sha256(os.fsencode(root(key).resolve())).hexdigest()[:24]
+    return str(runtime/("ri-"+digest+".sock"))
+
+def thumbnail(key):
+    # A fresh connection asks only for one raw image. No network or files.
+    n=SIZE[0]*SIZE[1]*3
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(3)
+        s.connect(endpoint(key))
+        data=bytearray()
+        while len(data)<n:
+            chunk=s.recv(n-len(data))
+            if not chunk: return
+            data.extend(chunk)
+        return bytes(data)
+
+class Preview:
+    def __init__(self,key,GLib):
+        self.addr=endpoint(key)
+        self.listener=socket.socket(socket.AF_UNIX)
+        self.listener.setblocking(False)
+        p=Path(self.addr)
+        if p.is_socket(): p.unlink()
+        self.listener.bind(self.addr)
+        self.listener.listen(2)
+        self.waiting=[]
+        GLib.io_add_watch(self.listener.fileno(),GLib.PRIORITY_DEFAULT,GLib.IO_IN,self.request)
+    def request(self,*_):
+        try:
+            sock,_=self.listener.accept()
+            sock.setblocking(False)
+            if len(self.waiting)<2: self.waiting.append(sock)
+            else: sock.close()
+        except OSError: pass
+        return True
+    def deliver(self,pix,GdkPixbuf):
+        data=pix.scale_simple(*SIZE,GdkPixbuf.InterpType.BILINEAR).get_pixels()
+        while self.waiting:
+            with self.waiting.pop() as client:
+                try: client.sendall(data)
+                except OSError: pass
+
+def request(key,cmd):
+    if cmd not in ("show","hide","stop"): raise ValueError("Bad command")
+    if not busy(key): raise ValueError("Session is stopped")
+    if cmd in ("show","hide"):
+        (logs(key)/("show-request" if cmd=="hide" else "hide-request")).unlink(missing_ok=True)
+    (logs(key)/(cmd+"-request")).touch()
+
+def start(key,visible=False,mode="start"):
+    with transaction():
+        if key not in listing(): raise ValueError("Unknown session")
+        if busy(key):
+            if visible: request(key,"show")
+            return
+        directory=logs(key)
+        lock=(directory/"viewer.lock").open("a+")
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        for filename in ("stop-request","hide-request","show-request","visible","ready","failed"):
+            (directory/filename).unlink(missing_ok=True)
+        with (directory/"desktop.log").open("w") as log:
+            # The worker gets its own process group and no inherited manager pipes.
+            p=sp.Popen([str(ENTRY),"worker",key,mode,"show" if visible else "hidden"],
+                stdin=sp.DEVNULL,stdout=log,stderr=sp.STDOUT,start_new_session=True,pass_fds=(lock.fileno(),),env=dict(os.environ,RI_RESERVED=str(lock.fileno())))
+        lock.close()
+        return p
+

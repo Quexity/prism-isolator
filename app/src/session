@@ -87,6 +87,7 @@ for ((i=0;i<140;i++)); do
 done
 xprop -root _NET_SUPPORTED | grep -q '_NET_ACTIVE_WINDOW' || { echo "Private WM not ready"; exit 1; }
 mkdir -p "$XDG_RUNTIME_DIR/revo-open"
+install -m 600 /lab/revolution_return.py "$XDG_RUNTIME_DIR/revo-open/return.py"
 install -m 700 /lab/router "$XDG_RUNTIME_DIR/revo-open/xdg-open"
 if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR/sober-scope"; fi
 export LAB_PRIVATE=1

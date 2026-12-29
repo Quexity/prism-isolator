@@ -12,7 +12,7 @@ def replace(src,cmd,env):
         raise SystemExit("No matching managed installation. Run without --upgrade for a new installation.")
     with (base/"desktop.lock").open("a") as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: raise SystemExit("Finish the packaged session before upgrading.")
+        except BlockingIOError: raise SystemExit("Close the manager and stop all sessions before upgrading.")
         files=json.loads((base/"installed.json").read_text())
         for k,v in files.items():
             p={entry.name:entry,icon.name:icon}.get(k,base/k)

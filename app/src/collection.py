@@ -49,8 +49,16 @@ def install_ui(win,bar,uploads,registry,send,locked):
         for k,row in registry.rows().items():
             names[k]=row["name"]
             choose.append(k,row["name"]+("  •" if row["auto"] else ""))
-        choose.set_active_id(key)
+        if not choose.set_active_id(key): choose.set_active_id("sober")
     reload()
+    last=[registry.stamp()]
+    def monitor():
+        stamp=registry.stamp()
+        if stamp!=last[0]:
+            last[0]=stamp
+            reload(choose.get_active_id() or "sober")
+        return True
+    GLib.timeout_add_seconds(2,monitor)
     def action(cmd):
         key=choose.get_active_id()
         if key: send(cmd+" "+key)
@@ -75,7 +83,7 @@ def install_ui(win,bar,uploads,registry,send,locked):
         if editable:
             text(b,"Arguments · quote spaces, no shell expansion")
             args=Gtk.Entry(text=shlex.join(row.get("args",[])));b.add(args)
-        auto=Gtk.CheckButton(label="Open automatically at next session start")
+        auto=Gtk.CheckButton(label="Open automatically in this session")
         auto.set_active(row["auto"]);b.add(auto)
         d.show_all()
         try:
@@ -88,7 +96,7 @@ def install_ui(win,bar,uploads,registry,send,locked):
     def remove():
         key=choose.get_active_id()
         if key=="sober": raise ValueError("Sober is required. Turn off its autostart under Edit app if needed.")
-        if ask("Remove app", "Unregister "+registry.rows()[key]["name"]+"? Running windows stay open. Original files and stored data are kept.","Unregister"):
+        if ask("Remove from all sessions", "Unregister "+registry.rows()[key]["name"]+" from all sessions? Running windows stay open. Original files and stored data are kept.","Unregister"):
             registry.remove(key);reload()
     remove_button=button(bar,"Remove",remove)
 
@@ -106,7 +114,7 @@ def install_ui(win,bar,uploads,registry,send,locked):
         finally: d.destroy()
     def confirm(info):
         flat=info["kind"]=="flatpak"
-        return ask("Review local import",describe(info)+"\n\nOnly use software you trust. Apps on the private display can see or control each other. Nothing launches during registration.\n"+
+        return ask("Review import for all sessions",describe(info)+"\n\nOnly use software you trust. Apps on the private display can see or control each other. Nothing launches during registration.\n"+
                    ("Install a local copy in this launcher's separate Flatpak store?" if flat else "Copy into the local app collection?"),
                    "Install privately" if flat else "Register")
     def main_call(f,*args):
@@ -157,7 +165,7 @@ def install_ui(win,bar,uploads,registry,send,locked):
     bar.pack_start(report,True,True,6)
     report.get_style_context().add_class("dim-label")
     report.set_single_line_mode(True)
-    caption=Gtk.Label(label="Local files  ·  Review before opening",ellipsize=3,xalign=0)
+    caption=Gtk.Label(label="Shared across sessions  ·  Local files",ellipsize=3,xalign=0)
     caption.get_style_context().add_class("dim-label")
     uploads.pack_start(caption,True,True,6)
     def state(ready,tracked):

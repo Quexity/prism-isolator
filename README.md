@@ -1,4 +1,4 @@
-# Revolution Isolated 1.2.3
+# Revolution Isolated 1.3.0
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. Upload buttons open local file pickers. They do not transmit any files.
 
@@ -6,12 +6,21 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.2.3.pyz --check
-    python3 Revolution-Isolated-1.2.3.pyz
+    python3 Revolution-Isolated-1.3.0.pyz --check
+    python3 Revolution-Isolated-1.3.0.pyz
 
-For a managed 1.2.2 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.2.3.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.2.3 or 1.2.4 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.3.0.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
-The app menu entry is **Revolution Isolated**. Open it to start or restore the viewer. The menu also offers Start, Show, Stop and a spinning gears test. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+The app menu entry is **Revolution Isolated**. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+
+## Sessions
+
+- **New session** creates a separate private home with clean sign-ins and per-app data. Sober is the only initial startup app and can be unchecked. Other installed apps are available from every session without new downloads. Use **Edit app** in each viewer to change its own startup apps, names, entry scripts and arguments.
+- **Start** runs one session in the background. The first preview appears once it is ready. The manager requests a thumbnail every 20 seconds while open. Click the thumbnail or **Open viewer** for the live display. Close the viewer or manager without stopping apps. No thumbnail history is saved.
+- **Stop** closes only that session and its private apps. Session workers still depend on the host graphical login. Logging out, powering off or terminating a worker ends its session.
+- **Remove** confirms removal of a stopped session and archives it on disk. **Restore** brings it back with its settings. Default is protected. No shared installation is deleted.
+- Each viewer has its own controls and F-key target. Only one can own live clipboard sync at a time. Browser sign-in is tied to the requesting Revolution process. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
+- Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
 
 ## Choose and open apps
 
@@ -19,9 +28,17 @@ The app menu entry is **Revolution Isolated**. Open it to start or restore the v
 2. Check the preview, launch target, scope, architecture, version or branch, and SHA-256. The digest identifies the copy. Compare it to the publisher's release. File structure alone cannot authenticate a publisher. Cancel discards staging files. Confirming registers a private copy. No selected program is run at import.
 3. Select a name in the shared dropdown. **Open app** launches it in the private display. **Focus app** raises a tracked window. Focus tracking uses newly mapped X11 windows and may miss splash screens, daemonizing programs, slow launches or multiple windows. You can also interact with a visible window via **Control session**.
 4. Use **Edit app** to rename, change a folder entry or a supported Debian executable, set arguments for native formats, and choose autostart. A dot marks autostart. Quote arguments with spaces. There is no shell expansion. Changes apply on the next launch. Close the guest normally before relaunching. Sober starts first if enabled. Imported apps start only after Open or explicit autostart opt-in.
-5. **Remove** unregisters the selected import. It leaves running processes, original files, snapshots and profiles untouched. Sober is required but you can turn its autostart off. To update a snapshot, close its app, remove its registration and import the new copy.
+5. **Remove** unregisters the selected import across all sessions. It leaves running processes, original files, snapshots and profiles untouched. Sober is required but you can turn its autostart off. To update a snapshot, close its app, remove its registration and import the new copy.
 
-**Control session** forwards keyboard and pointer input over the preview while the viewer has focus. It starts off. Focus loss or Hide releases held inputs. **Hide** folds away the preview, leaving your apps and the toolbar running. **Show** brings it back. The separate CLI hide command hides the entire window. Reopen the application menu entry or use CLI show to restore it. **Stop** ends the private session and leaves a stopped controller. **Start** opens a new session. Close the window to exit entirely. The preview scales to fit while the private display stays at 1280 × 720.
+**Control session** forwards keyboard and pointer input over the preview while the viewer has focus. It starts off. Focus loss or Hide releases held inputs. **Hide** folds away the preview, leaving your apps and the toolbar running. **Show** brings it back. The separate CLI hide command hides the entire window. Reopen the viewer from the manager or use CLI show. **Stop** ends that session. The preview scales to fit while the private display stays at 1280 × 720.
+
+## Revolution account sign-in
+
+Open the imported official Revolution app, turn on **Control session**, and click its account gear and **Sign In**. Approve **Open browser** only if you initiated this request. The normal browser opens the Revolution dashboard using your desktop OpenURI portal. Return to the private viewer to check the account status. Re-enable Control session as needed. Begin again if you decline, close the viewer or take longer than two minutes. Do not share callback URLs. No additional browser or server installation is needed.
+
+The viewer accepts a request only from the private trusted app process tree. The browser gets a fresh loopback callback with an unpredictable path. One valid response goes to the original Revolution listener. The desktop browser, portal and provider may retain navigation history. The launcher does not persist the callback, forward browser cookies or open arbitrary addresses. This does not handle Roblox login, account credentials, or diagnostic reports.
+
+Verified with an offline hotfix5 client and mock browser. Actual Discord and Patreon authentication is untested. The production dashboard must preserve the one-use path and return the expected sessionId field. A provider that restricts that path, a missing desktop portal or a browser that blocks local redirects will prevent sign-in. There is no less restrictive fallback.
 
 ## Function keys
 
@@ -61,7 +78,7 @@ The private network uses the configured system DNS servers. A loopback stub is f
 - **AppImage** requires an x86_64 type 2 ELF image with SquashFS and AppRun, plus unsquashfs from squashfs-tools. Opening extracts in memory and runs AppRun. There is no FUSE mount or execution of the outer runtime. Packages needing FUSE, GPU devices, writable installation paths or desktop services may fail.
 - **Debian** requires dpkg-deb. Only amd64 or all packages containing regular files and directories with a supported executable under usr/bin are accepted. No links, special files or maintainer scripts are used. Data is unpacked in a disposable directory on launch. No system installation, dependency resolution or root access. Programs with hardcoded install paths may fail.
 - **Python** uses system Python 3 in isolated mode. Standalone scripts and selected entries must parse and compile and be at most 4 MiB. For multiple files use **Upload folder**. It preserves relative paths, assets and empty directories, sets the working directory to /project and adds the entry directory and project root to the import path. Use absolute package imports or a small entry script. There is no pip, venv activation or dependency installation. Missing modules and common missing shared libraries appear in the status line.
-- Folder limits are 512 MiB, 20,000 entries, depth 48. Links including hardlinks, special files and traversal are refused. Single packages are limited to 2 GiB, Debian data to under 1 GiB. Large packages may exhaust RAM. Native apps have a read-only payload, temporary home and temporary storage, without network, session bus or host input devices. Changes in these temporary areas disappear on exit. See Isolation.md for trust boundaries.
+- Folder limits are 512 MiB, 20,000 entries, depth 48. Links including hardlinks, special files and traversal are refused. Single packages are limited to 2 GiB, Debian data to under 1 GiB. Large packages may exhaust RAM. Native apps have a read-only payload, a persistent per-session home for that app and temporary storage, without network, session bus or host input devices. Project files stay read-only. Write settings under the app home so they persist. See Isolation.md for trust boundaries.
 
 ## Dependencies and desktops
 
@@ -76,6 +93,7 @@ The zipapp packages launcher source and icon only. A conventional single Flatpak
 ## Inspect, stop and uninstall
 
     ~/.local/bin/revolution-isolated doctor
+    ~/.local/bin/revolution-isolated list
     ~/.local/bin/revolution-isolated status
     ~/.local/bin/revolution-isolated start
     ~/.local/bin/revolution-isolated hide
@@ -83,5 +101,6 @@ The zipapp packages launcher source and icon only. A conventional single Flatpak
     ~/.local/bin/revolution-isolated stop
     ~/.local/bin/revolution-isolated uninstall
 
-The CLI stop command does not prompt. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+Start, status, hide, show and stop take a session ID from list. They use Default when omitted. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+
 
