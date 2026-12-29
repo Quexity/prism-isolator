@@ -88,7 +88,15 @@ fi
 if [[ $mode == check || $mode == start ]]; then
   # Share ONLY pasta's inner network. The session verifies its namespace before use.
   resolver=$(mktemp -d)
-  trap 'rm -f "$resolver/resolv" "$resolver/plan"; rmdir "$resolver"' EXIT
+  trap 'rm -f "$resolver/resolv" "$resolver/plan" "$resolver/passwd"; rmdir "$resolver"' EXIT
+  # Retain Default's existing identity. Give each additional private login
+  # a stable local Unix name, without changing its numeric UID or machine ID.
+  if [[ $mode == start && $session != default ]]; then
+    alias_name=$(python3 -IB src/session_user.py "$session" "$resolver/passwd")
+    [[ $alias_name =~ ^ri-[0-9a-f]{10}$ ]]
+    args+=(--ro-bind "$resolver/passwd" /etc/passwd
+           --setenv USER "$alias_name" --setenv LOGNAME "$alias_name")
+  fi
   python3 -IB src/dns_plan.py "$resolver/resolv" >"$resolver/plan"
   mapfile -t dns <"$resolver/plan"
   [[ ${#dns[@]} -ge 3 ]]
@@ -97,3 +105,4 @@ if [[ $mode == check || $mode == start ]]; then
   args+=(--share-net --uid "$UID" --gid "$(id -g)")
 fi
 "${prefix[@]}" /usr/bin/bwrap "${args[@]}" /bin/bash -c 'exec 3>&1 4<&0 1>&2 0</dev/null; exec bash /lab/session "$1"' lab "$mode"
+

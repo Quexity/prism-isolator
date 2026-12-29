@@ -1,4 +1,4 @@
-# Revolution Isolated 1.3.0
+# Revolution Isolated 1.3.2
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. Upload buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user.
 
-    python3 Revolution-Isolated-1.3.0.pyz --check
-    python3 Revolution-Isolated-1.3.0.pyz
+    python3 Revolution-Isolated-1.3.2.pyz --check
+    python3 Revolution-Isolated-1.3.2.pyz
 
-For a managed 1.2.3 or 1.2.4 installation, close the previous viewer when convenient and run `python3 Revolution-Isolated-1.3.0.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.3.1 installation, stop all private sessions and close the manager when convenient and run `python3 Revolution-Isolated-1.3.2.pyz --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Revolution Isolated**. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -21,6 +21,14 @@ The app menu entry is **Revolution Isolated**. Open it to manage your sessions. 
 - **Remove** confirms removal of a stopped session and archives it on disk. **Restore** brings it back with its settings. Default is protected. No shared installation is deleted.
 - Each viewer has its own controls and F-key target. Only one can own live clipboard sync at a time. Browser sign-in is tied to the requesting Revolution process. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
 - Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
+
+## Relay identity
+
+Default keeps the original Linux login label. Every additional session gets a stable private Unix login name derived from its internal session key. This keeps separate instances distinguishable in Revolution’s **Settings → Networking → Identity**. The short name can repeat within one label. Hover the label to see the full identity. Archiving, restoring or restarting preserves the label.
+
+This applies on the next start of each additional session, including previously created ones. Other apps there also see the new login name. The UID, home path, files, machine ID, hostname, device identifiers and host accounts stay unchanged. Settings keyed by login name or relay trust may need to be selected or approved again. Default and a non-isolated copy on the desktop still share their original label. Use different private sessions for separate relay participants.
+
+The launcher provides no network bridge between sessions. A private loopback address belongs to that session alone. A local relay at 127.0.0.1 in another session is unreachable. Use a permitted reachable relay. Cloud still requires sign-in, membership approval and sufficient capacity. Offline tests cannot verify how a hosted relay matches authenticated devices. See [Revolution's relay guide](https://revolutionmacro.com/docs/multi-account/connect-accounts-relay/).
 
 ## Choose and open apps
 
@@ -34,11 +42,11 @@ The app menu entry is **Revolution Isolated**. Open it to manage your sessions. 
 
 ## Revolution account sign-in
 
-Open the imported official Revolution app, turn on **Control session**, and click its account gear and **Sign In**. Approve **Open browser** only if you initiated this request. The normal browser opens the Revolution dashboard using your desktop OpenURI portal. Return to the private viewer to check the account status. Re-enable Control session as needed. Begin again if you decline, close the viewer or take longer than two minutes. Do not share callback URLs. No additional browser or server installation is needed.
+Open the imported official Revolution app, turn on **Control session**, and click its account gear and **Sign In**. Approve **Open browser** only if you initiated this request. The normal browser opens the Revolution dashboard using your desktop OpenURI portal. Return to the private viewer to check the account status. Re-enable Control session as needed. After approval, you can hide the viewer while signing in. Reopen it to check progress or choose **Cancel sign-in**. Begin again if you decline, stop the session or take longer than two minutes. Do not share callback URLs. No additional browser or server installation is needed.
 
-The viewer accepts a request only from the private trusted app process tree. The browser gets a fresh loopback callback with an unpredictable path. One valid response goes to the original Revolution listener. The desktop browser, portal and provider may retain navigation history. The launcher does not persist the callback, forward browser cookies or open arbitrary addresses. This does not handle Roblox login, account credentials, or diagnostic reports.
+The viewer accepts a request only from the private trusted app process tree. The browser gets a fresh loopback callback with the required exact /callback path and an unpredictable one-use query parameter. One valid response goes to the original Revolution listener. The desktop browser, portal and provider may retain navigation history. The launcher does not persist the callback, forward browser cookies or open arbitrary addresses. This does not handle Roblox login, account credentials, or diagnostic reports.
 
-Verified with an offline hotfix5 client and mock browser. Actual Discord and Patreon authentication is untested. The production dashboard must preserve the one-use path and return the expected sessionId field. A provider that restricts that path, a missing desktop portal or a browser that blocks local redirects will prevent sign-in. There is no less restrictive fallback.
+Verified with an offline hotfix5 client and mock browser. Actual Discord and Patreon authentication is untested. Version 1.3.0 used a path suffix the dashboard rejects. This release preserves the dashboard path and validates the one-use state before forwarding only the sessionId to the private app. A missing desktop portal, a blocked local redirect or changed provider parameters can prevent sign-in. Check the private session logs for the fixed sign-in status messages. Never share the browser URL or paste it into the viewer. There is no less restrictive fallback.
 
 ## Function keys
 
@@ -102,5 +110,6 @@ The zipapp packages launcher source and icon only. A conventional single Flatpak
     ~/.local/bin/revolution-isolated uninstall
 
 Start, status, hide, show and stop take a session ID from list. They use Default when omitted. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+
 
 

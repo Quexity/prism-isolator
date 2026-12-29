@@ -1,6 +1,7 @@
 """Inside the verified Revolution Flatpak. No host filesystem or host browser access."""
 import http.client, os, re, socket, sys
 from pathlib import Path
+from urllib.parse import quote
 
 def owned(port):
     # The app PID namespace and this listener must still match at delivery.
@@ -29,13 +30,13 @@ def run(address):
         channel.settimeout(155)
         channel.connect(os.environ["XDG_RUNTIME_DIR"]+"/revo-open/signin")
         value=channel.recv(513)
-        if not re.fullmatch(rb"[A-Za-z0-9._~-]{8,512}",value): return False
+        if not re.fullmatch(rb"[A-Za-z0-9._~+/=-]{8,512}",value): return False
         if owned(port)!=owner: return False
         conn=http.client.HTTPConnection("127.0.0.1",port,timeout=3)
         try:
             conn.connect()
             if owned(port)!=owner: return False
-            conn.request("GET","/callback?sessionId="+value.decode("ascii"))
+            conn.request("GET","/callback?sessionId="+quote(value,safe=""))
             ok=conn.getresponse().status==200
             channel.send(b"1" if ok else b"0")
             return ok

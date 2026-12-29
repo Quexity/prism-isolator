@@ -50,7 +50,11 @@ class Requests:
         if not self.pending or self.pending[0]!=key: return
         _,client,app,end=self.pending
         try:
-            if app.poll() is not None or time.monotonic()>=end or not re.fullmatch("[A-Za-z0-9._~-]{8,512}",value): return
+            if value=="-": return
+            if app.poll() is not None or time.monotonic()>=end:
+                self.tasks.report("Sign-in request expired")
+                return
+            if not re.fullmatch("[A-Za-z0-9._~+/=-]{8,512}",value): return
             client.settimeout(4)
             client.send(value.encode("ascii"))
             if client.recv(2)==b"1":

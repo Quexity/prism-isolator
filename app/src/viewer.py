@@ -153,6 +153,8 @@ def gui():
         notice[:]=[msg,time.monotonic()+3.]
     from signin_browser import Login
     login=Login(win,send,notify)
+    cancel_login=btn("Cancel sign-in",login.abort,"Cancel the pending Revolution browser return")
+    cancel_login.set_no_show_all(True)
     def switch_backend(*_):
         choice=chooser.get_active_id()
         if not choice or choice==display: return
@@ -334,6 +336,10 @@ def gui():
         status_text="Stopped" if stopped else "Starting…" if not running else (
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
+        cancel_login.set_visible(login.current is not None)
+        if login.current:
+            remaining=max(0,int(login.current.deadline-time.monotonic()))
+            status_text=f"Waiting for browser · {remaining}s"
         if time.monotonic()<notice[1]: status_text=notice[0]
         if chooser.get_active_id()!=display: status_text="Restart to apply display change"
         clipboard.update()
@@ -354,7 +360,9 @@ def gui():
     win.connect("focus-out-event",release)
     def hide_viewer(*_):
         release()
-        login.cancel()
+        # An approved sign-in must survive the user switching to the browser.
+        # Never leave an unanswered consent dialog active behind a hidden viewer.
+        if login.dialog: login.abort()
         clipboard.sync.set_active(False)
         win.hide()
         print("Viewer hidden",flush=True)
