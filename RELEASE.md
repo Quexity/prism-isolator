@@ -1,26 +1,31 @@
-# Wayland Isolator 1.4.8 · Private candidate
+# Wayland Isolator 1.4.9 · Private candidate
 
-## Right-click camera movement
+## Revolution edition
 
-Both editions now send relative movement while you hold the right mouse button with Control enabled. Previously, each movement sent the pointer back to an absolute screen position. A camera that grabbed and centred its cursor repeatedly counted that offset as additional movement. This could turn a horizontal drag into a sudden downward tilt.
+**Start from the Sober menu** with Revolution already open. Select **Session hotkeys** or your Revolution entry in the viewer, tick **Close Sober before next F1**, then click **F1** once. Stay in the viewer. Use this only if F1 starts your macro and you want the current Sober window to close.
 
-Press inside the picture to start a drag. Ordinary clicks retain their absolute positions. The viewer scales movement to the displayed picture and resets its anchor on resize. Releasing the button, losing focus or capture, hiding the viewer or disabling Control ends the drag. The viewer never locks or warps the desktop cursor. At a physical screen edge, release and reposition before continuing.
+The checkbox is off by default and clears after use. The viewer checks the two private Flatpak identities and window owners, requests a normal close and waits up to ten seconds for Sober to exit. It sends F1 to the same Revolution window. Ambiguous targets, missing ownership, a timeout or loss of viewer focus cancel the pending key. A close already sent cannot be recalled. There is no forced process termination. Revolution still selects the link and initiates the launch.
+
+The original F1 attached to an existing menu window and repeatedly failed screen recognition during the observed 20 seconds. No closure or new launch was observed before Stop. A subsequent retry after the reported 30-second timeout was not tested. This opt-in workaround covers the initial Start action. It does not change Revolution's automatic reconnect logic.
+
+## Both editions
+
+- **App library → Remove from library** hides a registration across sessions, including startup. It keeps the installation, files, presets, registration ID and session settings. Running windows stay open.
+- **Restore…** reactivates a saved registration with its prior settings. To keep existing preferences, use Restore instead of importing a new copy. A replacement Flatpak with the same reference must be removed from the list first.
+- The manager and viewer use local desktop metadata, theme icons, installed Flatpak exports and validated local PNGs. Missing assets get a fallback icon. No remote artwork is fetched.
+
+The standard edition starts empty. The Revolution edition still requires the installed Sober Flatpak even if its entry is hidden. Revolution remains an optional manual import.
 
 ## Verification and limits
 
-A disposable camera application grabbed the private pointer, recentered it after motion and recorded both X11 movement and XInput2 raw deltas. A horizontal drag in a resized viewer on 1.4.7 reached the test camera’s 89° downward limit on both Weston with Xwayland and standalone Xvfb. The corrected viewer produced the expected 109 horizontal pixels at 1280×720 and 117 at 1366×768, with zero vertical movement. Tests also covered 1920×1080, rapid direction changes, clicks, focus loss, Control and interrupted drags.
+- Disposable desktop entries, offline profiles and the viewer toolbar with official hotfix5 on standalone X11 and Weston Wayland. Sober exited normally, Revolution received Start and a replacement Sober process appeared. The replacement reported the expected offline network error. The initial window was an offline error dialog.
+- With hotfix6 on offline Weston, Sober closed and Start reached Revolution. Missing walks prevented startup. No confirmed game join, signed-in candidate test, automatic reconnect or multi-instance crash fix.
+- Both editions passed removal, manager restart, restoration and persistence checks. Tested installed Sober and imported Revolution icons, synthetic desktop metadata, malformed icon fallback and independent settings. Tested diagnostics for separate sessions with the default entry removed.
+- Source baseline is v1.4.8 commit ec23e8b33bc8e587c43361bd2a8f52c0580f04a3. No GPU, driver or audio changes.
 
-The standard installer passed 30 measured drags across three resolutions and two viewer sizes. A stationary right-click opened a test context popup at the expected position. Drags continued 46 pixels past the viewer’s edge and released once. Switching focus while holding Alt released the private button. The second session received no button or camera events.
+## If you choose to update
 
-The Revolution installer ran under a native GTK Wayland viewer. Synthetic input passed through a nested Weston seat into private KWin and Weston with Xwayland, and standalone Xvfb. The scaled horizontal drag measured 98 pixels across and zero down. Stationary clicks and equal opposite strokes each recorded zero net movement. A separate GTK test exercised broken grabs, missing button state, hiding and disabling Control mid-drag.
+Verify the SHA-256 manifest. Run the matching installer with `--check` first. Stop all sessions and close the manager before applying `--upgrade`. Keep a backup of the profile and catalogue. Older releases do not understand removed registrations and may show them again.
 
-Manager diagnostics passed with running and stopped sessions. Offline Revolution hotfix5 and hotfix6 profiles could export, import and cancel a preset without restarting. The installers support upgrades from 1.4.7. Audio and automatic rejoin are unchanged.
-
-No live game, account or physical desktop was used. Sober camera behaviour, physical mouse sensitivity and the actual KDE task switcher still need user confirmation. The tests establish how the viewer handles a recentering camera. They cannot confirm the cause of every in-game symptom.
-
-## Updating
-
-Verify the checksums and choose the installer matching the installed edition. Close the manager and stop private sessions before applying an upgrade. Use `--check` for a read-only dependency check.
-
-- Revolution edition — `bash Wayland-Isolator-1.4.8-Revolution.sh --upgrade`
-- Standard edition — `bash Wayland-Isolator-1.4.8.sh --upgrade`
+- Revolution edition · `bash Wayland-Isolator-1.4.9-Revolution.sh --upgrade`
+- Standard edition · `bash Wayland-Isolator-1.4.9.sh --upgrade`

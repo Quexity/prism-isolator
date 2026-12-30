@@ -29,6 +29,9 @@ class Dashboard:
         self.cache={}
         self.atoms={}
         self.bundled={}
+        #%special
+        self.pending=None
+        #%end
     def atom(self,name):
         if name not in self.atoms:self.atoms[name]=self.x.XInternAtom(self.d,name.encode(),False)
         return self.atoms[name]
@@ -150,9 +153,99 @@ class Dashboard:
         self.bundled[key]=result
         return result
     #%end
+    #%special
+    def verified(self,key,groups,owners,app):
+        ids=groups.get(key,[])
+        if len(ids)!=1 or ids!=self.groups.get(key):return
+        w=ids[0]
+        pid,client=owners[w]
+        if not pid or not client or owners[w]!=self.owners.get(w):return
+        if self.flatpak(pid,{app.lower():key})!=key:return
+        return w,pid,client
+
+    def instances(self):
+        # flatpak ps is scoped by this session's mount, PID and runtime namespaces.
+        import subprocess as sp
+        result=sp.run(["flatpak","ps","--columns=application:full"],capture_output=True,text=True,timeout=1)
+        if result.returncode:raise RuntimeError("Cannot check private instances")
+        return result.stdout.split()
+
+    def fresh_start(self,key,expected):
+        from catalog import SOBER
+        rows=read_rows(Path("/catalog"))
+        row=rows.get(key,{})
+        process=self.tasks.running.get(key)
+        if (self.pending or "sober" not in rows or row.get("hash") not in TRUSTED
+                or row.get("ref")!="app/"+REV+"/x86_64/master" or not process or process.poll() is not None):
+            self.tasks.report("Open one trusted Revolution window and one Sober window first")
+            return
+        apps=self.instances()
+        if apps.count(SOBER)!=1 or apps.count(REV)!=1:
+            self.tasks.report("Need exactly one private instance of Sober and Revolution")
+            return
+        aliases=self.catalogue()
+        with self.b.locked():
+            groups,owners=self.discover(aliases)
+            src=self.verified("sober",groups,owners,SOBER)
+            dst=self.verified(key,groups,owners,REV)
+            if (not src or not dst or not belongs(dst[1],process)
+                    or self.b.fn.held or self.b.fn._target()!=expected or not expected):
+                self.tasks.report("Cannot verify both private windows. No action taken.")
+                return
+            if not self.request_window("close","sober",groups,owners):return
+            self.pending=(time.monotonic()+10,key,src,dst,process)
+            self.next=0
+            self.tasks.report("Waiting for Sober to close before F1…")
+
+    def cancel(self):
+        if self.pending:
+            self.pending=None
+            self.tasks.report("F1 cancelled")
+
+    def advance(self):
+        if not self.pending:return
+        deadline,key,src,dst,process=self.pending
+        if (time.monotonic()>=deadline or self.tasks.running.get(key) is not process
+                or process.poll() is not None or not {key,"sober"}.issubset(read_rows(Path("/catalog")))):
+            self.pending=None
+            self.tasks.report("F1 cancelled · timeout or app changed")
+            return
+        # A destroyed window alone is insufficient. Wait for the process and
+        # Flatpak registration to disappear from this private PID namespace.
+        if Path("/proc",str(src[1])).exists():return
+        from catalog import SOBER
+        apps=self.instances()
+        if apps.count(REV)!=1:
+            self.cancel()
+            return
+        if SOBER in apps:return
+        aliases=self.catalogue()
+        fn=self.b.fn
+        if time.monotonic()>=deadline:
+            self.cancel()
+            return
+        with self.b.locked():
+            groups,owners=self.discover(aliases)
+            if ("sober" in groups or self.verified(key,groups,owners,REV)!=dst
+                    or not belongs(dst[1],process) or fn.held):
+                self.cancel()
+                return
+            if fn._target()!=dst[0]:
+                self.request_window("focus",key,groups,owners)
+                return
+        self.pending=None
+        if fn.handle(1,"tap",dst[0]):
+            self.tasks.report("Sober closed · F1 sent to Revolution")
+        else:self.tasks.report("Sober closed · focus changed, F1 cancelled")
+    #%end
     def snapshot(self,out):
         if time.monotonic()<self.next:return
         self.next=time.monotonic()+.6
+        #%special
+        if self.pending:
+            try:self.advance()
+            except Exception:self.cancel()
+        #%end
         records=[]
         active=set()
         aliases=self.catalogue()
@@ -178,28 +271,32 @@ class Dashboard:
         aliases=self.catalogue()
         with self.b.locked():
             groups,owners=self.discover(aliases)
-            ids=groups.get(key,[])
-            if set(ids)!=set(self.groups.get(key,())) or any(owners[w]!=self.owners.get(w) for w in ids):
-                ids=[]
-            if not ids:
-                self.tasks.report("No verified private window for this app")
+            self.request_window(op,key,groups,owners)
+
+    def request_window(self,op,key,groups,owners):
+        ids=groups.get(key,[])
+        if set(ids)!=set(self.groups.get(key,())) or any(owners[w]!=self.owners.get(w) for w in ids):
+            ids=[]
+        if not ids:
+            self.tasks.report("No verified private window for this app")
+            return
+        active=self.b.fn._target()
+        w=active if active in ids else ids[-1]
+        close=op=="close"
+        if close:
+            if len(ids)>1 and active not in ids:
+                self.tasks.report("Focus the window to close first")
                 return
-            active=self.b.fn._target()
-            w=active if active in ids else ids[-1]
-            close=op=="close"
-            if close:
-                if len(ids)>1 and active not in ids:
-                    self.tasks.report("Focus the window to close first")
-                    return
-                if self.atom("WM_DELETE_WINDOW") not in self.prop(w,"WM_PROTOCOLS"):
-                    self.tasks.report("Close this window from inside the app")
-                    return
-            msg=Message()
-            msg.type=33
-            msg.display=self.d.value
-            msg.window=w
-            msg.message_type=self.atom("WM_PROTOCOLS" if close else "_NET_ACTIVE_WINDOW")
-            msg.format=32
-            msg.data[0]=self.atom("WM_DELETE_WINDOW") if close else 2
-            sent=self.x.XSendEvent(self.d,w if close else self.root,False,0 if close else (1<<19)|(1<<20),c.byref(msg))
-            self.tasks.report(("Close requested" if close else "Focus requested") if sent else "Window request declined")
+            if self.atom("WM_DELETE_WINDOW") not in self.prop(w,"WM_PROTOCOLS"):
+                self.tasks.report("Close this window from inside the app")
+                return
+        msg=Message()
+        msg.type=33
+        msg.display=self.d.value
+        msg.window=w
+        msg.message_type=self.atom("WM_PROTOCOLS" if close else "_NET_ACTIVE_WINDOW")
+        msg.format=32
+        msg.data[0]=self.atom("WM_DELETE_WINDOW") if close else 2
+        sent=self.x.XSendEvent(self.d,w if close else self.root,False,0 if close else (1<<19)|(1<<20),c.byref(msg))
+        self.tasks.report(("Close requested" if close else "Focus requested") if sent else "Window request declined")
+        return sent

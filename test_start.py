@@ -1,0 +1,88 @@
+"""No desktop or account needed. Exercise registration and the close-before-F1 guards."""
+import sys,tempfile,time
+from pathlib import Path
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import Mock,patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parent/"app/src"))
+import catalog as c
+import dashboard as ui
+
+with tempfile.TemporaryDirectory() as t:
+    root=Path(t)/"catalog"
+    prefs=Path(t)/"prefs"
+    prefs.mkdir(mode=0o700)
+    r=c.Registry(root)
+    local=c.Registry(root,prefs,True)
+    local.autostart("sober",False)
+    r.remove("sober")
+    assert not c.Registry(root).rows()
+    key="a"*32
+    temp=Path(t)/"sample"
+    temp.mkdir()
+    (temp/"payload").write_bytes(b"test")
+    r.register(key,temp,dict(kind="py",name="Test",auto=False))
+    r.autostart(key,True)
+    r.remove(key)
+    assert not r.rows() and set(r.archived())=={key,"sober"}
+    r.restore("sober")
+    assert not local.rows()["sober"]["auto"] and r.rows()["sober"]["auto"]
+    r.restore(key)
+    assert r.rows()[key]["auto"] and (root/key/"payload").read_bytes()==b"test"
+
+key="b"*32
+rows={key:dict(hash=next(iter(c.TRUSTED)),ref="app/"+c.REV+"/x86_64/master"),"sober":{}}
+proc=Mock()
+proc.poll.return_value=None
+tasks=SimpleNamespace(report=Mock(),running={key:proc})
+fn=SimpleNamespace(root=1,held=set(),_target=Mock(return_value=13),handle=Mock(return_value=True))
+bridge=SimpleNamespace(x=None,d=None,fn=fn,locked=nullcontext)
+d=ui.Dashboard(bridge,tasks)
+d.groups={key:[13],"sober":[14]}
+d.owners={13:(99999998,1),14:(99999999,2)}
+d.catalogue=lambda:{}
+d.discover=lambda aliases:(d.groups,d.owners)
+d.flatpak=lambda pid,a:a.get((c.REV if pid==99999998 else c.SOBER).lower())
+d.request_window=Mock(return_value=True)
+d.instances=Mock(return_value=[c.SOBER,c.REV])
+with patch.object(ui,"read_rows",return_value=rows),patch.object(ui,"belongs",return_value=True):
+    d.fresh_start(key,15)
+    d.request_window.assert_not_called()
+    d.groups["sober"].append(16)
+    d.fresh_start(key,13)
+    d.groups["sober"].pop()
+    d.request_window.assert_not_called()
+    d.instances.return_value.append(c.SOBER)
+    d.fresh_start(key,13)
+    d.instances.return_value.pop()
+    d.request_window.assert_not_called()
+    with patch.object(d,"flatpak",return_value=None):
+        d.fresh_start(key,13)
+    d.request_window.assert_not_called()
+    d.fresh_start(key,13)
+    d.request_window.assert_called_once_with("close","sober",d.groups,d.owners)
+    d.advance()
+    fn.handle.assert_not_called()
+    with patch.object(time,"monotonic",return_value=d.pending[0]+1):d.advance()
+    assert not d.pending
+    d.fresh_start(key,13)
+    d.cancel()
+    d.advance()
+    fn.handle.assert_not_called()
+    d.fresh_start(key,13)
+    del d.groups["sober"]
+    d.instances.return_value=[c.REV]
+    d.owners[13]=(99999998,3)
+    d.advance()
+    assert not d.pending
+    fn.handle.assert_not_called()
+    d.groups["sober"]=[14]
+    d.instances.return_value=[c.SOBER,c.REV]
+    d.fresh_start(key,13)
+    del d.groups["sober"]
+    d.instances.return_value=[c.REV]
+    d.advance()
+    d.advance()
+    fn.handle.assert_called_once_with(1,"tap",13)
+print("PASS library persistence, identity checks, stale focus, ambiguity, timeout, cancellation, replacement and single delivery")

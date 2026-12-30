@@ -2,6 +2,7 @@
 import threading, shlex, re
 from gi.repository import Gtk,GLib
 from catalog import SPEC,describe
+from app_icons import picker,append_icon
 
 def manage(parent):
     import sessions as ss
@@ -66,24 +67,18 @@ def manage(parent):
         c=Gtk.ComboBoxText()
         cell=c.get_cells()[0];cell.set_property("ellipsize",3);cell.set_property("width-chars",22)
         return c
-    choose=combo()
+    choose=picker(20)
     choose.set_tooltip_text("App to edit or remove")
     bar.pack_start(choose,True,True,0)
     names={}
-    #%special
-    def reload(key="sober"):
-    #%generic def reload(key=None):
-    #%end
+    def reload(key=None):
         names.clear()
-        choose.remove_all()
+        choose.get_model().clear()
         for k,row in registry.rows().items():
             names[k]=row["name"]
-            choose.append(k,row["name"]+("  •" if row["auto"] else ""))
-        #%special
-        if not choose.set_active_id(key): choose.set_active_id("sober")
-        #%generic if not key or not choose.set_active_id(key): choose.set_active(0)
-        #%end
-    reload()
+            append_icon(choose,registry,k,row,"  •" if row["auto"] else "")
+        if not key or not choose.set_active_id(key): choose.set_active(0)
+        restore_button.set_sensitive(bool(registry.archived()))
     def edit():
         key=choose.get_active_id()
         row=registry.rows()[key]
@@ -114,12 +109,25 @@ def manage(parent):
     edit_button=button(bar,"Edit app",edit)
     def remove():
         key=choose.get_active_id()
-        #%special
-        if key=="sober": raise ValueError("Sober is required. Turn off its autostart under Edit app if needed.")
-        #%end
-        if ask("Remove from all sessions", "Unregister "+registry.rows()[key]["name"]+" from all sessions? Running windows stay open. Original files and stored data are kept.","Unregister"):
+        if ask("Remove from library", "Remove "+registry.rows()[key]["name"]+" from all sessions’ app lists and startup? Running windows stay open. Files, installations and settings are kept. You can restore the entry later.","Remove"):
             registry.remove(key);reload()
-    remove_button=button(bar,"Remove",remove)
+    remove_button=button(bar,"Remove from library",remove)
+    def restore():
+        removed=registry.archived()
+        if not removed:return
+        d,b=dialog("Restore app","Restore")
+        text(b,"Restore this app to all sessions with its saved settings, including startup preferences. Nothing opens now.")
+        items=picker(32)
+        for key,row in removed.items():
+            append_icon(items,registry,key,row," · "+row["version"])
+        items.set_active(0)
+        b.add(items)
+        d.show_all()
+        try:
+            if d.run()==Gtk.ResponseType.OK:reload(registry.restore(items.get_active_id()))
+        finally:d.destroy()
+    restore_button=button(bar,"Restore…",restore)
+    reload()
 
     report=Gtk.Label(label="•  Opens at startup",ellipsize=3,xalign=0,max_width_chars=48)
     def script(entries):
@@ -191,10 +199,7 @@ def manage(parent):
     report.get_style_context().add_class("dim-label")
     def sensitivity(*_):
         edit_button.set_sensitive(bool(choose.get_active_id()))
-        #%special
-        remove_button.set_sensitive(bool(choose.get_active_id() and choose.get_active_id()!="sober"))
-        #%generic remove_button.set_sensitive(bool(choose.get_active_id()))
-        #%end
+        remove_button.set_sensitive(bool(choose.get_active_id()))
     choose.connect("changed",sensitivity)
     sensitivity()
     win.connect("delete-event",lambda *_:not done.get_sensitive())

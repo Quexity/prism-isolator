@@ -239,8 +239,31 @@ def gui():
     cell.set_property("width-chars",19)
     route.set_tooltip_text("Select an app to briefly focus its private window, send a key and return to the previous private window. Global listeners can also observe X11 events.")
     keybar.pack_start(route,False,False,0)
+    #%special
+    from catalog import REV,TRUSTED
+    fresh=Gtk.CheckButton(label="Close Sober before next F1")
+    fresh.set_no_show_all(True)
+    fresh.set_can_focus(False)
+    fresh.set_tooltip_text("Use at the menu. Ask this session’s Sober to quit, wait for exit, then send F1 to Revolution once. Keep the viewer active.")
+    side.add(fresh)
+    def restart_key():
+        if mode!="start" or "sober" not in feedback.rows or "sober" not in feedback.records:return
+        for key,row in feedback.rows.items():
+            if (key in feedback.records and route.get_active_id() in ("session",key)
+                    and row.get("hash") in TRUSTED and row.get("ref")=="app/"+REV+"/x86_64/master"):
+                return key
+    route.connect("changed",lambda *_:fresh.set_active(False))
+    #%end
     def tap(b,number):
         if available():
+            #%special
+            if number==1 and fresh.get_active():
+                fresh.set_active(False)
+                key=restart_key()
+                if key:send(f"fresh {key} {target}")
+                else:notify("F1 cancelled · app changed")
+                return
+            #%end
             if route.get_active_id()=="session": send(f"hotkey {number} {target}")
             elif route.get_active_id()=="focus": send(f"fn {number} tap {target}")
             elif route.get_active_id() in route_names: send(f"target {route.get_active_id()} {number} {target}")
@@ -298,6 +321,9 @@ def gui():
         nonlocal target,drag
         drag=None
         target=0
+        #%special
+        fresh.set_active(False)
+        #%end
         clipboard.cancel()
         keybar.set_sensitive(False)
         physical.clear()
@@ -320,6 +346,10 @@ def gui():
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
         #%special
+        can_restart=bool(restart_key())
+        fresh.set_visible(can_restart)
+        fresh.set_sensitive(enabled)
+        if not enabled or not can_restart:fresh.set_active(False)
         cancel_login.set_visible(login.current is not None)
         if login.current:
             remaining=max(0,int(login.current.deadline-time.monotonic()))

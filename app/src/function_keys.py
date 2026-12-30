@@ -77,6 +77,7 @@ class FunctionKeys:
             # Keep a tap down long enough for a polling client to see it.
             try: time.sleep(.065)
             finally: self.send("key",code,False)
+            return True
 
     def shortcut(self,number,expected):
         """A passive private root grab protects the focused window from core key events.

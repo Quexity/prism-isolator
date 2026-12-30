@@ -104,6 +104,17 @@ try:
         cmd,*args=line.split()
         if cmd=="quit": break
         #%special
+        if mode=="start" and dashboard.pending and (
+            (cmd=="target" and args[1:2]==["1"]) or (cmd in ("fn","hotkey") and args[:1]==["1"])):
+            continue
+        if mode=="start" and cmd not in ("frame","clip","move","fresh"):
+            dashboard.cancel()
+        if cmd=="fresh" and mode=="start" and len(args)==2:
+            try:dashboard.fresh_start(args[0],int(args[1]))
+            except Exception:
+                dashboard.cancel()
+                tasks.report("Private app verification failed. F1 cancelled.")
+            continue
         if cmd=="preset":
             try:
                 if mode=="start" and len(args)==2:presets.deliver(*args)

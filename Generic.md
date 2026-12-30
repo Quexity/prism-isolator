@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.8
+# Wayland Isolator 1.4.9
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,12 +6,16 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Wayland-Isolator-1.4.8.sh --check
-    bash Wayland-Isolator-1.4.8.sh
+    bash Wayland-Isolator-1.4.9.sh --check
+    bash Wayland-Isolator-1.4.9.sh
 
-The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.8.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
+The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.9.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
 
 Open **Wayland Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
+
+**Remove from library** hides the entry from startup and launch lists across all sessions. **Restore…** brings it back with its ID and session settings. Running windows, stored files and installations stay intact. Importing a replacement creates a separate registration. Remove a replacement Flatpak entry before restoring a previous version of the same application.
+
+The library and viewer use local desktop metadata, theme icons, Flatpak exports and bounded PNG icons in private bundles. Window icons take priority on running apps. Missing icons use a local fallback.
 
 ## Copy diagnostics
 

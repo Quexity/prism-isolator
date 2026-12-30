@@ -45,7 +45,7 @@ def describe(row):
 import fcntl
 from contextlib import contextmanager
 
-def read_rows(root,prefs=None,fresh=False):
+def read_rows(root,prefs=None,fresh=False,include_removed=False):
     if root==Path("/catalog"):
         prefs=Path("/ri-prefs")
         fresh=os.getenv("RI_NEW_SESSION")=="1"
@@ -54,6 +54,7 @@ def read_rows(root,prefs=None,fresh=False):
     require(isinstance(rows,dict) and "sober" in rows and all(re.fullmatch("sober|[0-9a-f]{32}",k) for k in rows),"Invalid registry")
     #%generic require(isinstance(rows,dict) and all(re.fullmatch("[0-9a-f]{32}",k) for k in rows),"Invalid registry")
     #%end
+    if not include_removed:rows={k:r for k,r in rows.items() if not r.get("removed")}
     if prefs:
         file=prefs/"apps.json"
         settings=json.loads(file.read_text()) if file.exists() else {}
@@ -147,14 +148,16 @@ class Registry:
             #%generic self.save({})
             #%end
     def rows(self): return read_rows(self.root,self.prefs,self.fresh)
+    def archived(self):
+        return {k:r for k,r in read_rows(self.root,self.prefs,self.fresh,True).items() if r.get("removed")}
     def stamp(self):
         files=[self.root/"apps.json"]
         if self.prefs: files.append(self.prefs/"apps.json")
         return tuple(f.stat().st_ino if f.exists() else None for f in files)
     def update_settings(self,key,row):
         with self.locked():
-            rows=read_rows(self.root)
-            require(key in rows,"This app is no longer registered")
+            rows=read_rows(self.root,include_removed=True)
+            require(key in rows and not rows[key].get("removed"),"This app is no longer registered")
             if self.prefs is None:
                 rows[key]=row
                 self.save(rows)
@@ -167,8 +170,9 @@ class Registry:
             os.replace(f.name,file)
     def register(self,key,src,info):
         with self.locked():
-            rows=read_rows(self.root)
-            require(not any(x["name"]==info["name"] or (info.get("ref") and x.get("ref")==info["ref"]) for x in rows.values()),"App already registered · check all sessions")
+            rows=read_rows(self.root,include_removed=True)
+            active=[r for r in rows.values() if not r.get("removed")]
+            require(not any(x["name"]==info["name"] or (info.get("ref") and x.get("ref")==info["ref"]) for x in active),"App already registered · check all sessions")
             src.rename(self.root/key)
             rows[key]=info
             self.save(rows)
@@ -180,12 +184,24 @@ class Registry:
     def autostart(self,key,value):
         row=self.rows()[key];row["auto"]=bool(value);self.update_settings(key,row)
     def remove(self,key):
-        #%special
-        require(key!="sober","Sober is the default dependency")
-        #%end
         with self.locked():
-            rows=read_rows(self.root); del rows[key]; self.save(rows)
-        # Keep the stored files until the user explicitly cleans up offline.
+            rows=read_rows(self.root,include_removed=True)
+            require(key in rows and not rows[key].get("removed"),"App no longer registered")
+            rows[key]["removed"]=True
+            self.save(rows)
+    def restore(self,key):
+        with self.locked():
+            rows=read_rows(self.root,include_removed=True)
+            row=rows.get(key,{})
+            require(row.get("removed"),"This entry is no longer removed")
+            if row.get("ref"):
+                require(not any(not r.get("removed") and r.get("ref")==row["ref"] for r in rows.values()),
+                        "A version of this app is already registered. Remove that entry before restoring this one.")
+            if any(not r.get("removed") and r["name"]==row["name"] for r in rows.values()):
+                row["name"]=self.unique(row["name"])
+            del row["removed"]
+            self.save(rows)
+            return key
     def unique(self,s):
         base=clean(s).strip()[:54]
         require(base,"Missing display name")
@@ -217,6 +233,7 @@ class Registry:
             script=Path(__file__).resolve().with_name("inspect_file.py")
             args=box()+["--ro-bind",str(payload),"/payload","--ro-bind",str(script),"/inspect_file.py"]
             info=json.loads(isolated(args+["python3","-I","-B","/inspect_file.py",kind]))
+            if kind in ("py","appimage"):info["desktop_id"]=clean(src.stem)
             info.update(kind=kind,name=self.unique(info.get("name",src.stem)),auto=False,hash=digest(payload))
             info["version"]=clean(info["version"])
             require(info["name"],"Missing application name")
@@ -269,7 +286,7 @@ class Registry:
             require(entry in entries,"Select an entry from this project")
             info=inspect_script(tree/entry)
             info["version"]=clean(info["version"])
-            info.update(kind="folder",name=self.unique(src.name),entry=entry,entries=entries,
+            info.update(kind="folder",desktop_id=clean(src.name),name=self.unique(src.name),entry=entry,entries=entries,
                         hash=tree_hash(tree),command=["python3","-I","-B","/project/"+entry],
                         scope="Offline private X11 · project root /project · persistent private home",auto=False)
             if not confirm(info): return None

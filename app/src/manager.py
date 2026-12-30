@@ -296,8 +296,10 @@ class Manager:
         box.add(field)
         #%special
         auto=Gtk.CheckButton(label="Open Sober on startup")
-        auto.set_active(True)
-        box.add(auto)
+        from catalog import Registry
+        if "sober" in Registry(ss.STATE/"catalog").rows():
+            auto.set_active(True)
+            box.add(auto)
         #%end
         box.add(label("Shared installations · separate sign-ins, settings and presets",True))
         d.show_all()

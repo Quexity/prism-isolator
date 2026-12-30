@@ -1,5 +1,6 @@
 """Native GTK session controls. Only fixed-size RGBA icon data crosses the display pipe."""
 import re
+from app_icons import picker,append_icon,app_icon
 from gi.repository import Gtk,GdkPixbuf,GLib
 
 def icon_button(icon,tip,fn):
@@ -49,11 +50,8 @@ class Apps:
         scroll.add(self.list)
         box.pack_start(scroll,True,True,0)
         tools=Gtk.Box(spacing=6)
-        self.pick=Gtk.ComboBoxText()
+        self.pick=picker(12)
         self.pick.set_tooltip_text("Choose a registered app")
-        cell=self.pick.get_cells()[0]
-        cell.set_property("ellipsize",3)
-        cell.set_property("width-chars",12)
         tools.pack_start(self.pick,True,True,0)
         self.launch=Gtk.Button(label="Open")
         self.launch.set_can_focus(False)
@@ -73,9 +71,9 @@ class Apps:
         self.launch.set_sensitive(bool(self.running and self.pick.get_active_id()))
     def rebuild(self):
         old=self.pick.get_active_id()
-        self.pick.remove_all()
+        self.pick.get_model().clear()
         for k,title in self.names.items():
-            if k not in self.records:self.pick.append(k,title)
+            if k not in self.records:append_icon(self.pick,self.registry,k,self.rows[k])
         if not old or not self.pick.set_active_id(old):self.pick.set_active(0)
         self.enabled()
         for child in self.list.get_children():child.destroy()
@@ -93,13 +91,7 @@ class Apps:
             if pixels:
                 pb=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(pixels),GdkPixbuf.Colorspace.RGB,True,8,24,24,96)
                 icon=Gtk.Image.new_from_pixbuf(pb)
-            #%special
-            elif k=="sober" and Gtk.IconTheme.get_default().has_icon("org.vinegarhq.Sober"):
-                icon=Gtk.Image.new_from_icon_name("org.vinegarhq.Sober",Gtk.IconSize.LARGE_TOOLBAR)
-            #%end
-            else:
-                kind=self.rows.get(k,{}).get("kind")
-                icon=Gtk.Image.new_from_icon_name({"sober":"applications-games","py":"text-x-python","folder":"folder","deb":"package-x-generic"}.get(kind,"application-x-executable"),Gtk.IconSize.LARGE_TOOLBAR)
+            else:icon=Gtk.Image.new_from_pixbuf(app_icon(self.registry,k,self.rows.get(k,{})))
             icon.set_size_request(26,26)
             row.add(icon)
             title=Gtk.Label(label=name,xalign=0,ellipsize=3)

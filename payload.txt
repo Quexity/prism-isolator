@@ -54,3 +54,4 @@ app/upgrade.py
 icon.svg
 install.py
 menu.desktop.in
+app/src/app_icons.py

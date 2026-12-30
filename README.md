@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.8 · Revolution edition
+# Wayland Isolator 1.4.9 · Revolution edition
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,10 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
 
-    bash Wayland-Isolator-1.4.8-Revolution.sh --check
-    bash Wayland-Isolator-1.4.8-Revolution.sh
+    bash Wayland-Isolator-1.4.9-Revolution.sh --check
+    bash Wayland-Isolator-1.4.9-Revolution.sh
 
-For a managed 1.4.0 through 1.4.7 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.8-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0 through 1.4.8 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.9-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
@@ -56,7 +56,9 @@ The launcher provides no network bridge between sessions. A private loopback add
 2. Check the preview, launch target, scope, architecture, version or branch, and SHA-256. The digest identifies the copy. Compare it to the publisher's release. File structure alone cannot authenticate a publisher. Cancel discards staging files. Confirming registers a private copy. No selected program is run at import.
 3. Open the viewer. Under **Open app**, select an app and click **Open**. The left panel lists running apps. **Focus** raises a private window. **×** asks a verified window to close normally, allowing prompts or refusal. For multiple windows, focus the one to close first. Window actions need the private X server to associate a window with the app process. Splash screens, daemonized apps, other client processes and windows without a close handler may need manual interaction inside the display. Window icons have a generic fallback.
 4. In **App library**, choose the session and app. Use **Edit app** to rename, change a folder entry or a supported Debian executable, set arguments for native formats, and choose autostart. A dot marks autostart. Quote arguments with spaces. There is no shell expansion. Changes apply on the next launch. Close the guest normally before relaunching. Sober starts first if enabled. Imported apps start only after Open or explicit autostart opt-in.
-5. **Remove** unregisters the selected import across all sessions. It leaves running processes, original files, snapshots and profiles untouched. Sober is required but you can turn its autostart off. To update a snapshot, close its app, remove its registration and import the new copy.
+5. **Remove from library** hides the entry from launch lists and startup across all sessions. **Restore…** brings back the saved entry and each session’s settings. Running windows, private app installations, files and data stay in place. The Revolution edition still requires Sober as a dependency even if hidden. For a new version, remove the registration and import the new bundle. To return to the old version, remove the replacement before restoring the old entry. A new import has a new registration ID.
+
+The library and viewer look for local desktop metadata, theme icons, installed Flatpak exports and bounded PNGs in private bundles. Window icons take priority for running apps. Missing or unsupported artwork falls back to a type icon.
 
 Select **Control off · Enable** to forward the keyboard and pointer into the private display. The green button shows **Control on · Release**. Click again to release control. Leaving or closing the viewer releases held inputs and pauses the clipboard. The top bar keeps F1–F12 and the destination picker. Closing the viewer keeps the apps running. Return to the manager to reopen, change display, restart or stop the session.
 
@@ -76,9 +78,13 @@ Verified with an offline hotfix5 client and mock browser. Actual Discord and Pat
 
 For Revolution, open the imported app, then choose **To Revolution Macro** (or the name you assigned it) in the Function keys dropdown. This preference is saved in the session. Leave the private game focused. The viewer briefly activates the tracked private app, sends a genuine XTEST press and release and returns to the previous private window if the destination still holds focus. The toolbar and physical F1–F12 with control enabled use the same target. An unavailable or ambiguous window is refused. Other private X11 global listeners can observe shortcuts. This does not register shortcuts outside the viewer.
 
+**At the Sober menu**, when both clients are open, select **To Revolution** or **Session hotkeys**, tick **Close Sober before next F1** in the sidebar and press F1 once. The check clears after one use. Keep the viewer active. Only use this if F1 is your Start key and you want Sober to quit. Ordinary F1 continues to use the selected route.
+
+The viewer verifies a single private instance and window for each app, requests a normal close, and waits up to ten seconds for Sober to exit before sending F1 directly to Revolution. Leaving the viewer cancels a pending key. A close already sent cannot be undone. Ambiguous windows, a refused close or a missing registration can prevent the key. Revolution decides whether to relaunch and join using its settings. This does not change automatic reconnects or grant access to desktop processes.
+
 **Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar, or enable control for physical keys. Each tap produces a single press and release on the private X server. A temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
 
-Revolution uses its private X11 XTEST hotkey option with evdev off. On the tested official hotfix5 build the defaults are F1 Start, F2 Pause and F3 Stop. Only Stop was exercised in a separate offline session. Check your own configured bindings. F1–F12 require active private focus. Modified chords other than Num Lock and Caps Lock are suppressed in Session hotkeys. Desktop shortcuts and Fn-lock may prevent physical key delivery.
+Revolution uses its private X11 XTEST hotkey option with evdev off. On the tested official hotfix5 build the defaults are F1 Start, F2 Pause and F3 Stop. Start and Stop have been exercised with the private viewer. Check your own configured bindings. F1–F12 require active private focus. Modified chords other than Num Lock and Caps Lock are suppressed in Session hotkeys. Desktop shortcuts and Fn-lock may prevent physical key delivery.
 
 Choose **Focused app** to send normal X11 function-key input to the active guest. A global listener may still observe those events. No host shortcut registration is used.
 
