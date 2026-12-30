@@ -41,9 +41,9 @@ Each session records local filtered output from the apps it launches, including 
 
 The filter removes recognizable credentials, private links, addresses, paths and long identifiers. Some useful details may be omitted. Arbitrary text, names and values printed by apps may still be sensitive or misleading. Review the report before sending. Apps that suppress output or write exclusively to their own files may provide no details. Forced shutdown can prevent final exit messages. The collector never searches profiles or system journals.
 
-## Stable session
+## Experimental sessions
 
-Stable opens **Default**. Before updating, stop every active session and close the manager of the edition you are replacing. Choose **Update** to retain your existing launcher paths, settings, profiles, app library and private identity. Extra profiles and archives stay on disk, hidden from stable. Creating and restoring sessions is disabled. One stable worker can run at a time across the two editions in a desktop login. If another is active, stop it from that edition’s manager first. The CLI accepts only the default ID in stable. App library restoration remains available.
+This build enables all saved sessions, New session and Restore. Use the ID from list to address a specific session. Close every manager and stop all sessions of this edition before changing builds. An upgrade replaces that edition’s launcher in place. Back up your data before testing. Do not run stable and experimental against the same profiles concurrently.
 
 - **Start** runs one session in the background. The first preview appears once it is ready. The manager requests a thumbnail every 20 seconds while open. Click the thumbnail or **Open viewer** for the live display. Close the viewer or manager without stopping apps. No thumbnail history is saved.
 - **Stop** closes only that session and its private apps. Session workers still depend on the host graphical login. Logging out, powering off or terminating a worker ends its session.
@@ -91,4 +91,4 @@ Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bub
 
 ## Commands and removal
 
-Use `~/.local/bin/wayland-isolator` with manager, list, status, start, show, hide or stop. Use default for the session ID. To remove launcher files close the manager and stop the sessions, then use `~/.local/bin/wayland-isolator uninstall`. Private profiles, library, logs and optional runtimes remain. Data is under ~/.local/state/wayland-isolator and the launcher under ~/.local/share/wayland-isolator.
+Use `~/.local/bin/wayland-isolator` with manager, list, status, start, show, hide or stop. Use the session ID from list. To remove launcher files close the manager and stop the sessions, then use `~/.local/bin/wayland-isolator uninstall`. Private profiles, library, logs and optional runtimes remain. Data is under ~/.local/state/wayland-isolator and the launcher under ~/.local/share/wayland-isolator.

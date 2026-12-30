@@ -4,10 +4,20 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 ## Install
 
-Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. Install fresh and Update automatically offer missing stable Sober. You must approve it separately, even with `--yes`. If needed, a second prompt asks to add the official Flathub user remote. Cancelling either prompt leaves Flatpak unchanged.
+Use a terminal in the directory containing the installer. Run as your regular user. Sober from Flathub is enabled by default and optional. Install fresh and Update automatically offer missing stable Sober. You must approve it separately, even with `--yes`. If needed, a second prompt asks to add the official Flathub user remote. Cancelling either prompt leaves Flatpak unchanged.
 
     bash Prism-Isolator-2.0.1-experimental-Revolution.sh --check
     bash Prism-Isolator-2.0.1-experimental-Revolution.sh
+
+## Optional clients
+
+Sober defaults to enabled. Use **App library → Enable Sober for all sessions** to change it. Disabling preserves its installation, saved data, start preferences and running windows. Restart the private sessions to apply changes to integrations. To re-enable, install the official Flathub stable package first. If you previously removed its library entry, also use Restore. Revolution protocol links never switch to another client.
+
+For an installation without Sober, pass `--fresh --without-sober` or type `skip` at the missing-client offer. The graphical offer includes **Continue without Sober**. Updates respect an existing opt-out. Use `--check --without-sober` to check prerequisites before a new opt-out installation.
+
+**Cordial experimental** is an optional manual import. Get Cordial-v0.37.8-x86_64.flatpak from https://github.com/luohoa97/cordial/releases/tag/v0.37.8 and install its GNOME Platform 50 runtime first. Select App library → Flatpak, verify SHA-256 fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee and review the private network and GPU scope before approving. Existing offline registrations stay offline. To opt in, remove the offline entry and import this bundle explicitly. No sign-in data is migrated. Only this verified release can use this launch path. Ordinary imports remain offline. The private network provides general outbound connectivity to this client, with DNS and TLS handled by the normal runtime. The client remains responsible for its download and signature checks.
+
+**Browser sign-in is unavailable through Prism for Cordial.** The upstream browser Play ticket cannot be bound to a validated origin or request state. Do not paste tickets into input fields or diagnostics. No browser protocol handler is installed. Only the existing Revolution callback integration is provided.
 
 ## Installer choices
 
@@ -45,9 +55,9 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 The Revolution edition also captures private audio server output, and available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
-## Stable session
+## Experimental sessions
 
-Stable opens **Default**. Before updating, stop every active session and close the manager of the edition you are replacing. Choose **Update** to retain your existing launcher paths, settings, profiles, app library and private identity. Extra profiles and archives stay on disk, hidden from stable. Creating and restoring sessions is disabled. One stable worker can run at a time across the two editions in a desktop login. If another is active, stop it from that edition’s manager first. The CLI accepts only the default ID in stable. App library restoration remains available.
+This build enables all saved sessions, New session and Restore. Use the ID from list to address a specific session. Close every manager and stop all sessions of this edition before changing builds. An upgrade replaces that edition’s launcher in place. Back up your data before testing. Do not run stable and experimental against the same profiles concurrently.
 
 - **Start** runs one session in the background. The first preview appears once it is ready. The manager requests a thumbnail every 20 seconds while open. Click the thumbnail or **Open viewer** for the live display. Close the viewer or manager without stopping apps. No thumbnail history is saved.
 - **Stop** closes only that session and its private apps. Session workers still depend on the host graphical login. Logging out, powering off or terminating a worker ends its session.
@@ -174,7 +184,7 @@ The self-contained Bash installer packages Python launcher source and the icon. 
     ~/.local/bin/revolution-isolated stop
     ~/.local/bin/revolution-isolated uninstall
 
-Use default or omit the ID in stable. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+Use the ID from list or omit it for Default. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
 
 ## Window discovery in 1.4.1
 

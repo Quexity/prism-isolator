@@ -38,7 +38,8 @@ with tempfile.TemporaryDirectory() as path:
     shutil.copyfile(base/"src/sessions.py",root/"src/sessions.py")
     sys.path.insert(0,str(root/"src"))
     import sessions as ss
-    assert not ss.MULTI_SESSION
+    assert ss.MULTI_SESSION
+    ss.MULTI_SESSION=False  # exercise the inherited stable guards in the temporary module
     with patch.dict(os.environ,{"XDG_RUNTIME_DIR":path}),ss.slot() as gate:
         with patch.dict(os.environ,{"PRISM_RESERVED":str(gate[0])}):assert ss.inherited_slot()==gate
         rejects(lambda:ss.slot().__enter__(),ValueError,"Another stable")
