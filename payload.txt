@@ -14,6 +14,7 @@ app/src/clipboard_actions.py
 app/src/collection.py
 app/src/compositor
 app/src/dashboard.py
+app/src/diagnostics.py
 app/src/dns_plan.py
 app/src/dummy.py
 app/src/execute.py
@@ -25,6 +26,8 @@ app/src/manager.py
 app/src/monitor.py
 app/src/options
 app/src/ownership.py
+app/src/preset_portal.py
+app/src/presets.py
 app/src/private-pipewire.conf
 app/src/private_clip.py
 app/src/resolution.py

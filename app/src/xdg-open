@@ -13,9 +13,23 @@ source /lab/options
 # lifetime of the client or report a later game close as a launch failure.
 exec python3 -IB - "${f[@]}" "$game_scope" --branch=stable --arch=x86_64 --command=sober "$game" -- "$1" <<'PY'
 import os,subprocess as sp,sys
+cmd=sys.argv[1:]
+out=sp.DEVNULL
 try:
-    p=sp.Popen(sys.argv[1:],stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL,
+    # A private FIFO is present only while the session recorder is available.
+    import stat
+    fifo=os.environ["XDG_RUNTIME_DIR"]+"/wi-dispatch-output"
+    if stat.S_ISFIFO(os.lstat(fifo).st_mode):
+        out=os.open(fifo,os.O_WRONLY|os.O_NONBLOCK|os.O_NOFOLLOW)
+        os.set_blocking(out,True)
+        cmd=["/bin/bash","-c", 'IFS= read -r -d "" link || exit 1; echo "Launch Sober via private protocol"; "$@" "$link" </dev/null; code=$?; echo "Process exit $code · Sober via private protocol"; exit "$code"', "dispatch",*cmd[:-1]]
+except OSError:pass
+try:
+    p=sp.Popen(cmd,stdin=sp.PIPE if out!=sp.DEVNULL else sp.DEVNULL,stdout=out,stderr=out,
                start_new_session=True,close_fds=True)
+    if p.stdin:
+        p.stdin.write(os.fsencode(sys.argv[-1])+b"\0")
+        p.stdin.close()
     try:
         status=p.wait(timeout=1.25)
     except sp.TimeoutExpired:

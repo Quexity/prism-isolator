@@ -166,7 +166,8 @@ def start(key,visible=False,mode="start"):
         for filename in ("restart-request","demo","stop-request","hide-request","show-request","visible","ready","failed"):
             (directory/filename).unlink(missing_ok=True)
         if mode=="demo":(directory/"demo").touch()
-        with (directory/"desktop.log").open("w") as log:
+        from diagnostics import desktop
+        with desktop(directory) as log:
             # The worker gets its own process group and no inherited manager pipes.
             p=sp.Popen([str(ENTRY),"worker",key,mode,"show" if visible else "hidden"],
                 stdin=sp.DEVNULL,stdout=log,stderr=sp.STDOUT,start_new_session=True,pass_fds=(lock.fileno(),),env=dict(os.environ,RI_RESERVED=str(lock.fileno())))

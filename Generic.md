@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.6
+# Wayland Isolator 1.4.8
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,12 +6,20 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Wayland-Isolator-1.4.6.sh --check
-    bash Wayland-Isolator-1.4.6.sh
+    bash Wayland-Isolator-1.4.8.sh --check
+    bash Wayland-Isolator-1.4.8.sh
 
-The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.6.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
+The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.8.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
 
 Open **Wayland Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
+
+## Copy diagnostics
+
+Click **Copy diagnostics** on the affected session, even after stopping it. Keep the manager active while it collects the report. Paste into a local editor and review before sharing. The desktop clipboard and clipboard history may retain it. Nothing is uploaded. A copy replaces the current clipboard.
+
+Each session records local filtered output from the apps it launches, including available process exit codes. Reports include UTC time, version, selected display, recent failures, up to three surrounding lines on either side, and relevant launch and display information. Look at timestamps for previous runs. The selected settings may differ from a previous run. The session log records the actual compositor when available. Reports are capped at 24 KB. App output rotates at about 64 KiB and session output at about 256 KiB, with one previous file each. At most 32 distinct app streams are recorded per run. Older files are pruned at startup. Readable log tails are limited to 64 KiB and 850 lines per file.
+
+The filter removes recognizable credentials, private links, addresses, paths and long identifiers. Some useful details may be omitted. Arbitrary text, names and values printed by apps may still be sensitive or misleading. Review the report before sending. Apps that suppress output or write exclusively to their own files may provide no details. Forced shutdown can prevent final exit messages. The collector never searches profiles or system journals.
 
 ## Sessions
 
@@ -29,6 +37,8 @@ Choose Wayland or standalone X11 and the actual session resolution in the manage
 Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. NixOS is untested. The private copy lives at ~/.local/share/wayland-isolator-x11.
 
 Use **Control** in the active viewer to send keyboard and pointer events. The top row sends F1–F12 to a selected target. Closing a viewer pauses input. Sync desktop text defaults to on, with Ctrl+C and Ctrl+V for explicit transfers in the active viewer. Only one viewer can use the clipboard bridge at a time. Clear the checkbox to opt out or use Paste in and Copy out manually. Desktop clipboard history may keep text you copy. Only share a session with applications you trust.
+
+Hold the right mouse button inside the picture and drag to turn a camera. Movement scales with the displayed picture and continues across its margins. The desktop cursor stays free. At a screen edge, release, reposition and drag again. If the viewer loses focus or capture, turn **Control** back on before continuing.
 
 ## Supported imports
 

@@ -1,8 +1,8 @@
-"""GTK manager. No desktop capture, key injection or clipboard handling here."""
+"""GTK manager. No desktop capture or keyboard injection. Diagnostics copy only on request."""
 import os, fcntl, threading, time
 import gi
 gi.require_version("Gtk","3.0")
-from gi.repository import Gtk, GLib, GdkPixbuf
+from gi.repository import Gtk, GLib, GdkPixbuf, Gdk
 import sessions as ss
 import resolution
 
@@ -45,6 +45,9 @@ class Row:
             self.remove=button("Remove…",lambda:self.action("remove"))
             self.remove.set_relief(Gtk.ReliefStyle.NONE)
             header.pack_end(self.remove,False,False,0)
+        self.copy=button("Copy diagnostics",self.diagnostics)
+        self.copy.set_tooltip_text("Copy recent filtered errors for this session. Review for private details before sharing.")
+        header.pack_end(self.copy,False,False,0)
         body.add(header)
         self.status=label("",True)
         body.add(self.status)
@@ -81,6 +84,28 @@ class Row:
         self.backend.connect("changed",self.choice)
         self.resolution.connect("changed",self.choice)
         self.last=None
+    def diagnostics(self):
+        from diagnostics import report
+        self.copy.set_sensitive(False)
+        self.copy.set_label("Collecting…")
+        def done(text):
+            if self.manager.rows.get(self.key) is not self:return False
+            # Do not replace the clipboard if the user switched away while collecting.
+            if self.manager.win.is_active():
+                Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(text,-1)
+                self.copy.set_label("Copied · review before sharing")
+            else:self.copy.set_label("Try again in manager")
+            def reset():
+                self.copy.set_label("Copy diagnostics")
+                self.copy.set_sensitive(True)
+                return False
+            GLib.timeout_add(2400,reset)
+            return False
+        def collect():
+            GLib.idle_add(done,report(self.path,*current,running))
+        current=self.current
+        running=ss.busy(self.key)
+        threading.Thread(target=collect,daemon=True).start()
     def choice(self,*_):
         busy=ss.busy(self.key)
         pending=(self.backend.get_active_id(),self.resolution.get_active_id())!=self.current

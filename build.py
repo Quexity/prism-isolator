@@ -3,9 +3,9 @@
 import base64,hashlib,io,os,re,sys,zipfile,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-NAME="Wayland-Isolator-1.4.6"
+NAME="Wayland-Isolator-1.4.8"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
- "backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
+ "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
  "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
 def read(name):
     p=ROOT/name
@@ -62,7 +62,7 @@ def pack(mapping):
 
 def script(payload):
     header="""#!/usr/bin/env bash
-# Wayland Isolator 1.4.6 • self-contained user installer
+# Wayland Isolator 1.4.8 • self-contained user installer
 set -euo pipefail
 umask 077
 if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
@@ -80,14 +80,14 @@ def main():
     dest.mkdir(exist_ok=True,parents=True)
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
-    assert len(names)==len(src)==53 and SPECIAL<=set(names)
+    assert len(names)==len(src)==56 and SPECIAL<=set(names)
     output={}
     for specific in (False,True):
         payload=pack({n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL})
         path=NAME+("-Revolution" if specific else "")+".sh"
         output[path]=script(payload)
         subprocess.run(["bash","-n"],input=output[path],check=True)
-    extra=["build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md"]
+    extra=["test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md"]
     output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra})
     output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
     output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()

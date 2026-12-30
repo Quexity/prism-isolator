@@ -11,7 +11,7 @@ private_sound() {
         --load="module-null-sink sink_name=private_output channels=2 rate=48000" \
         --load="module-null-source source_name=private_input channels=2 rate=48000" \
         --load="module-native-protocol-unix socket=$dir/native auth-cookie-enabled=0" \
-        </dev/null >/dev/null 2>/tmp/ri-sound/server.log 3>&- 4<&- &
+        </dev/null >/dev/null 3>&- 4<&- &
     local pid=$!
     for ((i=0;i<35;i++)); do
         kill -0 "$pid" 2>/dev/null || return 1
@@ -37,13 +37,13 @@ private_pipewire() {
     local dir=/tmp/ri-pw server policy="" i end=$((SECONDS+5))
     mkdir -m700 "$dir" || return 1
     local envs=(env HOME="$dir" XDG_CONFIG_HOME="$dir/config" XDG_STATE_HOME="$dir/state" XDG_CACHE_HOME="$dir/cache")
-    "${envs[@]}" pipewire -c /lab/private-pipewire.conf </dev/null >"$dir/server.log" 2>&1 3>&- 4<&- &
+    "${envs[@]}" pipewire -c /lab/private-pipewire.conf </dev/null >&2 3>&- 4<&- &
     server=$!
     for ((i=0;i<60 && SECONDS<end;i++)); do
         kill -0 "$server" 2>/dev/null || break
         if [[ -S $XDG_RUNTIME_DIR/pipewire-0 ]]; then
             if [[ -z $policy ]]; then
-                "${envs[@]}" wireplumber -p policy </dev/null >"$dir/policy.log" 2>&1 3>&- 4<&- &
+                "${envs[@]}" wireplumber -p policy </dev/null >&2 3>&- 4<&- &
                 policy=$!
             elif ! kill -0 "$policy" 2>/dev/null; then break
             elif "${envs[@]}" timeout 1 pw-dump 2>/dev/null | python3 -IB /lab/check_sound.py; then

@@ -67,7 +67,7 @@ def frame(selected=""):
         if mode=="start": dashboard.snapshot(sys.stdout.buffer)
         note=tasks.message.encode("utf8") if mode=="start" else b""
         #%special
-        if mode=="start" and login: note=login.poll() or note
+        if mode=="start": note=(login and login.poll()) or presets.poll() or note
         #%end
         target=fn.target()
         focused=tracked=""
@@ -92,6 +92,7 @@ else:
     from dashboard import Dashboard
     dashboard=Dashboard(bridge,tasks)
     #%special
+    import presets
     from signin_requests import Requests
     try: login=Requests(tasks)
     except OSError: login=None
@@ -103,6 +104,11 @@ try:
         cmd,*args=line.split()
         if cmd=="quit": break
         #%special
+        if cmd=="preset":
+            try:
+                if mode=="start" and len(args)==2:presets.deliver(*args)
+            finally:del args,line
+            continue
         if cmd=="login":
             try:
                 if mode=="start" and login and len(args)==2: login.deliver(*args)
@@ -121,7 +127,12 @@ try:
             fn.shortcut(int(args[0]),int(args[1]))
         elif cmd=="fn" and mode in ("start","demo") and len(args)==3:
             fn.handle(int(args[0]),args[1],int(args[2]))
-        elif cmd=="move":
+        elif cmd=="relative" and len(args)==2:
+            if 3 in buttons:
+                dx,dy=map(int,args)
+                if -W<=dx<=W and -H<=dy<=H and (dx or dy):
+                    t.XTestFakeRelativeMotionEvent(d,dx,dy,0)
+        elif cmd=="move" and 3 not in buttons:
             u,v=map(int,args)
             t.XTestFakeMotionEvent(d,0,max(0,min(W-1,u)),max(0,min(H-1,v)),0)
         elif cmd=="kbd" and len(args)==4: keyboard.handle(*map(int,args))

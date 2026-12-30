@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import sober_scope,SOBER,output
     #%end
-    parser=argparse.ArgumentParser(description="Wayland Isolator 1.4.6 • Linux desktop installer")
+    parser=argparse.ArgumentParser(description="Wayland Isolator 1.4.8 • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default="auto")
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")

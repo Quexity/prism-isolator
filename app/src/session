@@ -14,9 +14,14 @@ if [[ $1 == start || $1 == check ]]; then
     echo "Private resolver configuration mounted"
 fi
 #%special
-# Only activate the local Flatpak helper. No host bridge, portal or service manager.
+# Private Flatpak helpers, including the child sandbox used by GTK image loaders.
 mkdir -p /tmp/bus-services
 cp /usr/share/dbus-1/services/org.freedesktop.Flatpak.service /tmp/bus-services/
+if [[ -f /usr/share/dbus-1/services/org.freedesktop.portal.Flatpak.service ]]; then
+    cp /usr/share/dbus-1/services/org.freedesktop.portal.Flatpak.service /tmp/bus-services/
+else
+    echo 'Missing private Flatpak sandbox service. GTK file dialogs may fail.'
+fi
 #%generic mkdir -p /tmp/bus-services
 #%end
 dbus-daemon --config-file=/lab/bus.conf --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
@@ -106,6 +111,7 @@ if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR
 #%end
 export LAB_PRIVATE=1
 #%special
+if [[ $1 == start ]]; then python3 -B /lab/preset_portal.py 3>&- 4<&- & fi
 if [[ $1 == start || $1 == diagnose ]]; then source /lab/silent_audio; fi
 #%end
 case $1 in

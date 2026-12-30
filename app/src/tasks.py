@@ -1,6 +1,7 @@
 """The private process reads IDs only. It never accepts a shell command from the viewer."""
 import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
+from diagnostics import emit
 #%special
 from catalog import read_rows, digest, tree_hash, require, clean, box, REV
 #%generic from catalog import read_rows, digest, tree_hash, require, clean, box
@@ -24,6 +25,7 @@ def private_command(key,row):
         if ref.split("/")[1]==REV:
             from catalog import TRUSTED
             require(row["hash"] in TRUSTED,"Revolution bundle integrity check failed")
+            (Path(os.environ["XDG_RUNTIME_DIR"])/"wi-chooser-ready").touch()
             return ["bash","/lab/launch","macro"],env
         #%end
         return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
@@ -51,6 +53,15 @@ class Tasks:
     def __init__(self):
         self.commands=queue.Queue(maxsize=32)
         self.running={};self.ids={};self.classes={};self.message="Private display ready"
+        #%special
+        # Only private dispatch helpers can open this endpoint. Neither Flatpak gets it.
+        try:
+            fifo=Path(os.environ["XDG_RUNTIME_DIR"])/"wi-dispatch-output"
+            os.mkfifo(fifo,0o600)
+            stream=os.fdopen(os.open(fifo,os.O_RDWR|os.O_NOFOLLOW),"rb")
+            threading.Thread(target=self.dispatched,args=(stream,),daemon=True).start()
+        except OSError:self.report("Private dispatch diagnostics unavailable")
+        #%end
         for key,row in read_rows(ROOT).items():
             if row["auto"]: self.request("open",key)
         threading.Thread(target=self.loop,daemon=True).start()
@@ -70,6 +81,7 @@ class Tasks:
                 if action=="focus": self.focus(key)
                 elif action=="open": self.open(key,row)
             except Exception as e:
+                emit(key,"Launch request failed: "+str(e))
                 self.report("Cannot complete app request. "+str(e))
     def focus(self,key):
         current=self.ids.get(key,set()) & windows()
@@ -87,10 +99,21 @@ class Tasks:
             time.sleep(.05)
         else: raise RuntimeError("Private window did not gain focus")
         self.report("Focused private window "+str(wid))
+    #%special
+    def dispatched(self,stream):
+        for line in self.lines(stream):emit("sober",line)
+    #%end
+    @staticmethod
+    def lines(stream):
+        for chunk in iter(lambda:stream.readline(8192),b""):
+            if len(chunk)==8192 and not chunk.endswith(b"\n"):
+                while chunk and not chunk.endswith(b"\n"):chunk=stream.readline(8192)
+                yield "[oversize line omitted]"
+            else:yield chunk.decode(errors="replace")
     def watch(self,key,p,name):
         reason=""
-        for line in iter(lambda:p.stderr.readline(8192),b""):
-            line=line.decode(errors="replace")
+        for line in self.lines(p.stdout):
+            emit(key,line)
             m=re.search(r"ModuleNotFoundError: No module named '([a-zA-Z0-9_.-]+)'",line)
             lib=re.search(r"loading shared libraries: ([a-zA-Z0-9_.+-]+)",line)
             if m: reason="Missing Python module "+m[1]
@@ -99,7 +122,9 @@ class Tasks:
             elif "Backend check failed" in line: reason="Private input or capture diagnostic failed"
             elif "Gtk:ERROR" in line: reason="GTK needs unavailable services or resources"
             elif "error:" in line and not reason: reason="Check runtime and package dependencies"
-        if p.wait()!=0 and self.running.get(key)==p:
+        status=p.wait()
+        emit(key,f"Process exit {status} · {name}")
+        if status!=0 and self.running.get(key)==p:
             self.report(name+" exited. "+(reason or "Check dependencies or package layout."))
     def open(self,key,row):
         if self.running.get(key) and self.running[key].poll() is None:
@@ -110,8 +135,9 @@ class Tasks:
         #%end
         before=windows()
         self.report("Starting "+row["name"]+" on :83")
+        emit(key,"Launch "+row["name"]+" · "+row["kind"]+" · "+row["version"])
         cmd,env=private_command(key,row)
-        child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.PIPE)
+        child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child
         threading.Thread(target=self.watch,args=(key,child,row["name"]),daemon=True).start()
         until=time.monotonic()+(40 if key in self.classes else 15)

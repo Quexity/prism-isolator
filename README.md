@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.6 · Revolution edition
+# Wayland Isolator 1.4.8 · Revolution edition
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,12 +6,28 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
 
-    bash Wayland-Isolator-1.4.6-Revolution.sh --check
-    bash Wayland-Isolator-1.4.6-Revolution.sh
+    bash Wayland-Isolator-1.4.8-Revolution.sh --check
+    bash Wayland-Isolator-1.4.8-Revolution.sh
 
-For a managed 1.4.0 through 1.4.5 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.6-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+For a managed 1.4.0 through 1.4.7 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.8-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
 
 The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+
+## Copy diagnostics
+
+Click **Copy diagnostics** on the affected session, even after stopping it. Keep the manager active while it collects the report. Paste into a local editor and review before sharing. The desktop clipboard and clipboard history may retain it. Nothing is uploaded. A copy replaces the current clipboard.
+
+Each session records local filtered output from the apps it launches, including available process exit codes. Reports include UTC time, version, selected display, recent failures, up to three surrounding lines on either side, and relevant launch and display information. Look at timestamps for previous runs. The selected settings may differ from a previous run. The session log records the actual compositor when available. Reports are capped at 24 KB. App output rotates at about 64 KiB and session output at about 256 KiB, with one previous file each. At most 32 distinct app streams are recorded per run. Older files are pruned at startup. Readable log tails are limited to 64 KiB and 850 lines per file.
+
+The filter removes recognizable credentials, private links, addresses, paths and long identifiers. Some useful details may be omitted. Arbitrary text, names and values printed by apps may still be sensitive or misleading. Review the report before sending. Apps that suppress output or write exclusively to their own files may provide no details. Forced shutdown can prevent final exit messages. The collector never searches profiles or system journals.
+
+## Revolution preset files
+
+Enable **Control** in the active viewer and choose **Settings → Presets → Import Preset**. In the desktop picker, choose one trusted UTF-8 .yaml or .yml file up to 1 MiB. Linked files and linked directories are refused. Choose **Send this preset**, then enable Control again if needed, enter a preset name and confirm in Revolution. The file contents go through that viewer’s private pipe. A randomly named temporary copy inside the private runtime expires after 90 seconds or when the session ends. The imported preset remains in that session. The file chooser does not validate the contents on Revolution’s behalf.
+
+**Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
+
+The Revolution edition also captures private audio server output, and available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
 ## Sessions
 
@@ -43,6 +59,8 @@ The launcher provides no network bridge between sessions. A private loopback add
 5. **Remove** unregisters the selected import across all sessions. It leaves running processes, original files, snapshots and profiles untouched. Sober is required but you can turn its autostart off. To update a snapshot, close its app, remove its registration and import the new copy.
 
 Select **Control off · Enable** to forward the keyboard and pointer into the private display. The green button shows **Control on · Release**. Click again to release control. Leaving or closing the viewer releases held inputs and pauses the clipboard. The top bar keeps F1–F12 and the destination picker. Closing the viewer keeps the apps running. Return to the manager to reopen, change display, restart or stop the session.
+
+Hold the right mouse button inside the picture and drag to turn a camera. Movement scales with the displayed picture and continues across its margins. The desktop cursor stays free. At a screen edge, release, reposition and drag again. If the viewer loses focus or capture, turn **Control** back on before continuing.
 
 The private core keyboard tracks Shift, Control, Alt and Caps Lock. A UK primary layout is detected by Shift+3 at startup. Standalone X11 and supported Xwayland servers apply the private GB keymap. This needs setxkbmap and for Xwayland the -nokeymap option. Start with the intended layout active. Multiple groups, compose sequences, input methods and other national layouts have not been fully tested.
 

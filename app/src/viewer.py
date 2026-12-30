@@ -60,7 +60,8 @@ def save_display(backend,size):
     import tempfile
     with tempfile.NamedTemporaryFile(mode="w",dir=display_file.parent,delete=False) as f: f.write(name)
     os.replace(f.name,display_file)
-log=open(directory/(mode+"-session.log"),"w")
+from diagnostics import Recorder
+log=Recorder(directory,display,geometry) if mode=="start" else open(directory/(mode+"-session.log"),"w")
 def keyboard_layout():
     if mode not in ("start","demo"): return "us"
     try:
@@ -74,7 +75,8 @@ def keyboard_layout():
             if result[0] and result[1]==Gdk.KEY_sterling: return "gb"
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
-proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
+if mode=='start':log.start(proc)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
     proc.stdin.flush()
@@ -277,8 +279,24 @@ def gui():
         width=max(1,min(w,h*W//H))
         height=max(1,min(h,w*H//W))
         return width,height,(w-width)//2,(h-height)//2
+    # The private app may grab and warp its own pointer after button 3 goes
+    # down. Anchor motion in the viewer, never against the guest's cursor.
+    drag=None
+    def drag_motion(e,rect):
+        nonlocal drag
+        old,ax,ay,px,py=drag
+        if old!=rect:
+            # A resize moved or rescaled the image under the user's hand.
+            drag=(rect,e.x,e.y,0,0)
+            return
+        w,h=rect[:2]
+        u,v=round((e.x-ax)*W/w),round((e.y-ay)*H/h)
+        if (u,v)!=(px,py):
+            send(f"relative {u-px} {v-py}")
+            drag=(rect,ax,ay,u,v)
     def release(*_):
-        nonlocal target
+        nonlocal target,drag
+        drag=None
         target=0
         clipboard.cancel()
         keybar.set_sensitive(False)
@@ -287,8 +305,10 @@ def gui():
         control.set_active(False)
         return False
     def changed(b):
+        nonlocal drag
         if b.get_active(): area.grab_focus()
         else:
+            drag=None
             physical.clear()
             clipboard.cancel()
             if not stopped and proc.poll() is None: send("release")
@@ -327,6 +347,11 @@ def gui():
         if mode=="start": feedback.state(running,focused)
     control.connect("toggled",changed)
     win.connect("focus-out-event",release)
+    def lost_pointer(*_):
+        if drag is not None:release()
+        return False
+    area.connect("grab-broken-event",lost_pointer)
+    area.connect("unmap",lost_pointer)
     def hide_viewer(*_):
         release()
         #%special
@@ -348,7 +373,10 @@ def gui():
     area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK |
                     Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK)
     def event(widget,e):
-        if not (control.get_active() and win.is_active()): return False
+        nonlocal drag
+        if not (control.get_active() and win.is_active()):
+            lost_pointer()
+            return False
         E=Gdk.EventType
         if e.type in (E.KEY_PRESS,E.KEY_RELEASE):
             if clipboard.key(e): return True
@@ -370,12 +398,32 @@ def gui():
         else:
             # Map to the pixels already on screen, including during a resize.
             shown=pic.get_pixbuf()
-            if shown is None: return False
+            if shown is None:
+                lost_pointer()
+                return False
             width,height=shown.get_width(),shown.get_height()
             left,top=pic.translate_coordinates(area,0,0) or fit()[2:]
             inside=left<=e.x<left+width and top<=e.y<top+height
-            if not inside and e.type!=E.BUTTON_RELEASE: return True
-            if inside: send("move %d %d"%((e.x-left)*W/width,(e.y-top)*H/height))
+            rect=(width,height,left,top)
+            if e.type not in (E.MOTION_NOTIFY,E.BUTTON_PRESS,E.BUTTON_RELEASE,E.SCROLL):
+                return True  # ignore duplicate double/triple click notifications
+            if drag is not None:
+                # GTK's normal implicit drag continues across the letterbox.
+                if e.type==E.MOTION_NOTIFY:
+                    if not (e.state & Gdk.ModifierType.BUTTON3_MASK):
+                        lost_pointer()
+                    else:drag_motion(e,rect)
+                    return True
+                if e.type==E.BUTTON_RELEASE and e.button==3:
+                    drag_motion(e,rect)
+                    drag=None
+                elif e.type==E.BUTTON_PRESS and e.button==3:return True
+            else:
+                if e.type==E.BUTTON_RELEASE and e.button==3:return True
+                if not inside and e.type!=E.BUTTON_RELEASE: return True
+                if inside: send("move %d %d"%((e.x-left)*W/width,(e.y-top)*H/height))
+                if e.type==E.BUTTON_PRESS and e.button==3:
+                    drag=(rect,e.x,e.y,0,0)
             if e.type in (E.BUTTON_PRESS,E.BUTTON_RELEASE):
                 send("button %d %d"%(e.button,e.type==E.BUTTON_PRESS))
             if e.type==E.SCROLL:
@@ -409,6 +457,7 @@ def gui():
                 #%end
                 (directory/"ready").unlink(missing_ok=True)
                 shutdown()
+                log.close()
                 save_display(*new)
                 restart.unlink(missing_ok=True)
                 relaunch()
@@ -447,6 +496,15 @@ def gui():
                 else:
                     send("login "+note[1:]+" -")
                     notify("Enable Control session and click Sign In again")
+            elif mode=="start" and note.startswith("\x02"):
+                import presets
+                if presets.valid(note[1:]):
+                    if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
+                        release()
+                        presets.choose(win,note[1:],send,notify,name if managed else "Default")
+                    else:
+                        send("preset "+note[1:]+" -")
+                        notify("Enable control and choose Import Preset again")
             elif mode=="start": feedback(note)
             #%generic if mode=="start": feedback(note)
             #%end
