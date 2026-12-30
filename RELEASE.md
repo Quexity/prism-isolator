@@ -1,25 +1,32 @@
-# Wayland Isolator 1.4.10 · Private installer candidate
+# Prism Isolator 1.4.12
+Private stable candidate for Linux x86_64
 
-Run either script with no arguments. A foreground terminal shows a numbered menu. When launched without a terminal, an available GTK 3 desktop shows native buttons, confirmations and a result dialog. Some file managers require choosing Run or marking the script executable. No usable terminal or display means a safe exit with instructions.
+Use Prism-Isolator-1.4.12.sh for the empty Standard edition or Prism-Isolator-1.4.12-Revolution.sh for Prism Isolator (Revolution edition). Keep your current edition when upgrading. Stop all of its sessions and close its manager before Update. Existing profiles, catalogues, desktop IDs, commands and session identities are retained. Neither installer updates a running session. Existing paths keep their previous names.
 
-- **Install fresh** requires confirmation. It replaces managed program files on an existing installation, redetects the compositor and keeps user data.
-- **Update** uses the version in the selected script, keeps the existing backend by default and requires a managed installation.
-- **Uninstall** requires confirmation. It removes the managed launcher, desktop entry, command and icon. The installed launcher's uninstall command also asks first.
-- Confirmations default to Cancel. All three actions retain profiles, presets, sessions, the app library, installed applications, logs and dependencies. Active installations, changed files and unknown program files block replacement or removal.
+Stable shows Default and the notice “Multi account not available in stable build - Coming soon”. Other saved and archived profiles remain on disk. The two editions share a stable worker lock in the user’s graphical login. Wayland is the default. Standalone X11 remains optional.
 
-## Scripted use
+## Fixes and checks
 
-- Read-only checks and help · `--check`, `--readme`, `--help`
-- Confirm a fresh install or replacement · `--fresh --yes`
-- Update · `--upgrade` or `--update`
-- Confirm removal · `--uninstall --yes` or `--remove --yes`
+- **Ubuntu import.** A missing system bus stopped Flatpak 1.16.6 while checking parental controls. A confirmed import now uses a short-lived filter restricted to account lookup and read-only properties for the current UID. The importer requires positive user and Flatpak content policy checks and verifies the deployed commit. Only bounded diagnostic categories are shown. No policy socket reaches launched apps. Missing, denied and ambiguous policy checks fail closed.
+- **Fedora display.** Flatpak 1.16.6 clears X11 when fallback-x11 is disabled after enabling X11. The launcher now disables fallback first and explicitly enables only the private X connection last. The PipeWire warning is separate.
+- **Hotkeys.** While the verified Revolution window has focus, Session hotkeys uses normal press and release delivery. This lets the recorder finish. Other focused apps retain the session shortcut route. The one-shot F1 close option remains available.
+- **Setup.** Fedora Atomic gets a deployment check and explicit approval before layering. NixOS gets a declarative module and a wrapper for the installer, desktop entry and CLI. See --readme and --nixos-module. These paths require native testing before broad compatibility claims.
 
-Previous unattended calls to bare scripts, installation options alone and bare removal flags need the explicit install or removal confirmation shown above. System package changes and assisted dependency installation still require their own interaction. The optional X11 setup and its opt-out are unchanged.
+## Evidence
 
-## Scope
+All tests used disposable environments on Siduction. Ubuntu and Fedora packages were extracted for testing without installing either distribution.
 
-Built from public 1.4.9 commit 1e89b38ec7b28f94f6e24dee4cf131eaf52846f9. Both editions remain independent. No changes to game handling, GPU, audio or profile formats. Tests use temporary homes and a private graphical display. No live installation or publishing.
+- Signed Ubuntu 26.04 archive packages flatpak and libflatpak0 1.16.6-1 with libmalcontent 0.14.0, Debian Flatpak 1.16.6 and Siduction 1.18.6 all imported the official hotfix5 bundle with real host account policy and verified commit 1242e279afd6. Cancellation, a modified staging copy, simulated denial and missing commit left no new registration. Host parental settings were never changed. Negative policy responses were simulated.
+- Fedora 43’s signed Flatpak 1.16.6-2 executable with compatible libraries reproduced failed XOpenDisplay, GTK initialization and SDL3 video initialization in both installed app runtimes under KWin/Xwayland and Xvfb. All three checks passed after reordering. Revolution hotfix6 linuxdiag reported XComposite capture and XTEST input and keyboard. Its separate hotkeys and window-management fields still reported none. Direct private hotkey testing used the native host Flatpak.
+- Reproduced a stuck F8 recording with the older route in the offline hotfix6 editor. The new GTK viewer saved and fired Stop on F8, F9 and restored F3 under Xvfb and KWin with hotfix6, and Weston with hotfix5. Tests used toolbar clicks and synthetic GTK press and release events. No physical keyboard, live macro, account login or gameplay tests.
+- Both editions passed disposable fresh install, 1.4.11 upgrade, refusal with active locks, concurrent launches, manager reopening, viewer hide/show, worker restart, stop, rollback to single-session mode after a test build restored extra profiles, and uninstall with retained data. The scripts use the original square SVG and PNG. Standard includes no integrated apps.
+- Atomic status and package transactions used mocks, with actual GTK approval and cancellation exercised on Xvfb. No layering or reboot was performed. The NixOS module and its prism-env derivation evaluated against Nixpkgs 404a3a3e461a61a380b1aea9655c4bf1012e4b01. No NixOS build, boot or desktop run was performed.
 
-## Verification
+## Reporter retests
 
-Both scripts passed interactive terminal and native GTK 3 button tests with disposable homes. The GUI ran on a private Xvfb display with stdin disconnected. Tested cancellation by default, successful install and replacement, managed update, refusal with a real manager open, refusal on held session locks, rollback after a deliberately failed validation, uninstall via both entry points and retained data. A separate 1.4.9 upgrade test retained the registered Flatpak, session settings, profile marker and X11 runtime. Headless requests with no action failed safely. Actual file-manager execution and native Wayland dialogs were not tested.
+1. Verify checksums from a trusted source. Run the matching script with --check, review any optional import warnings and use Update after stopping your previous sessions. Never change host X authorization, parental controls or Flatpak overrides to run these checks.
+2. Ubuntu GNOME users can run `flatpak --version` and `flatpak info runtime/org.gnome.Platform/x86_64/49`. On a test profile without a registered copy, use App library → Flatpak and the official hotfix5 bundle. Confirm the SHA-256 is ed2785143d1b6852978c7802f862cfe947a185ac0a265982fd3dac57bd0d4807. Review and confirm the preview. Report the installed version and commit prefix, or only the filtered failure stage. Do not remove a working entry just to test.
+3. Fedora KDE users can disable autostart in a disposable catalogue. Start Default at 1366×768 on Wayland, open the viewer and launch each client separately to its initial screen. Check for visible windows, then repeat on X11 after saving work and confirming the private restart. Record the selected backend, Flatpak version and whether a display error persists. Inspect Copy diagnostics locally before sharing any excerpts.
+4. In an idle test profile, focus Revolution and choose Settings → Macro → Hotkeys. Record Stop on an unused key such as F8. Check that the red recording indicator clears, the bottom shortcut label changes and Stop is recognized once. Repeat with a physical key under Control, then restore the original Stop binding. Do not press Start for this check.
+
+Native GNOME, SELinux, hardware-specific drivers and desktop shortcut interception are still unverified. This release does not address multi-instance crashes.

@@ -1,10 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-<defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#293968"/><stop offset="1" stop-color="#10142c"/></linearGradient>
-<linearGradient id="glass" x2=".85" y2="1"><stop stop-color="#85ffe6"/><stop offset="1" stop-color="#26c5ce"/></linearGradient>
-</defs>
-<rect x="6" y="6" width="116" height="116" rx="30" fill="url(#sky)"/>
-<path d="M38 90H30a9 9 0 0 1-9-9V35a9 9 0 0 1 9-9h64a9 9 0 0 1 9 9v7" fill="none" stroke="#a6aefa" stroke-width="7" stroke-linecap="round"/>
-<rect x="38" y="42" width="73" height="59" rx="11" fill="url(#glass)"/>
-<path d="m58 54 38 20-15 4 8 13-8 4-8-14-10 10z" fill="#10142c"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+  <title>Prism Isolator</title>
+  <rect width="256" height="256" fill="#000"/>
+  <rect x="18" y="18" width="220" height="220" rx="18" fill="#0b0b0e" stroke="#e8e9ee" stroke-width="5"/>
+  <path d="M19 49H237" stroke="#e8e9ee" stroke-width="4"/>
+  <g fill="#e8e9ee">
+    <circle cx="36" cy="34" r="3.5"/>
+    <circle cx="48" cy="34" r="3.5"/>
+    <circle cx="60" cy="34" r="3.5"/>
+  </g>
+  <path d="M36 149L96 135" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M144 144L222 129V140Z" fill="#ff4f5c"/>
+  <path d="M144 144L222 140V151Z" fill="#ff9b42"/>
+  <path d="M144 144L222 151V162Z" fill="#f9df55"/>
+  <path d="M144 144L222 162V173Z" fill="#52dd91"/>
+  <path d="M144 144L222 173V184Z" fill="#48b7ff"/>
+  <path d="M144 144L222 184V195Z" fill="#a17cff"/>
+  <path d="M120 81L75 184H165Z" fill="#a9b8d9" fill-opacity=".17"/>
+  <path d="M96 135L145 144" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 81L75 184H165Z" fill="none" stroke="#f1f3ff" stroke-width="5.5" stroke-linejoin="round"/>
 </svg>

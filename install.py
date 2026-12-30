@@ -41,6 +41,14 @@ try:
     created.append(base)
     shutil.copytree(src/"app",base,dirs_exist_ok=True)
     for n in ["install.py","README.md"]: shutil.copy2(src/n,base/n)
+    if Path("/usr/share/prism-fhs").is_file():
+        (base/"desktop").rename(base/"desktop.py")
+        (base/"desktop").write_text("""#!/usr/bin/env bash
+set -eu
+launcher=$(dirname "$(realpath "$0")")/desktop.py
+if [[ -f /usr/share/prism-fhs ]]; then exec python3 -B "$launcher" "$@"; fi
+exec /run/current-system/sw/bin/prism-env python3 -B "$launcher" "$@"
+""")
     (base/"state-path").write_text(str(state))
     (base/"backend").write_text(os.environ["RI_BACKEND"])
     (base/"pasta-path").write_text(str(helper))
@@ -62,7 +70,7 @@ except BaseException:
         if p==base: shutil.rmtree(base)
         else: p.unlink(missing_ok=True)
     raise
-print("Installed Wayland Isolator for this user.")
+print("Installed Prism Isolator for this user.")
 print("Desktop entry",entry)
 print("Profile directory",state/"profile")
 print("Remove with",command,"uninstall")

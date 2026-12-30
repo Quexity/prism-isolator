@@ -27,6 +27,8 @@ def box():
        "--dir","/var/tmp","--dir","/home/private","--dir","/run/private","--setenv","HOME","/home/private",
        "--setenv","XDG_RUNTIME_DIR","/run/private","--setenv","LANG","C.UTF-8",
        "--setenv","PATH","/usr/bin:/bin","--chdir","/tmp"]
+    if Path("/usr/share/prism-fhs").is_file():
+        a+=["--ro-bind","/nix/store","/nix/store","--setenv","GI_TYPELIB_PATH","/usr/lib/girepository-1.0"]
     for p in (Path("/lib"),Path("/lib64")):
         if p.is_symlink(): a.extend(["--symlink",os.readlink(p),str(p)])
         elif p.exists(): a.extend(["--ro-bind",str(p),str(p)])
@@ -242,7 +244,7 @@ class Registry:
                 ref=info["ref"]
                 require(not any(x.get("ref")==ref for x in self.rows().values()),"This app is already registered. Remove its entry to replace it.")
                 command=["flatpak","run","--user",ref]
-                scope="Install into a separate per-user Flatpak store · no normal desktop entry"
+                scope="Private user Flatpak store · checks your account’s installation policy · no normal desktop entry"
                 #%special
                 if ref.split("/")[1]==REV:
                     require(info["hash"] in TRUSTED,"Unsupported Revolution bundle. The private helper requires an official hotfix5 or hotfix6 bundle with a matching SHA-256.")
@@ -264,7 +266,9 @@ class Registry:
                 cmd=box()+["--ro-bind",str(payload),"/selected.flatpak","--bind",str(store),"/store",
                        "--setenv","FLATPAK_USER_DIR","/store","--setenv","DBUS_SESSION_BUS_ADDRESS","unix:path=/run/absent",
                        "--setenv","DBUS_SYSTEM_BUS_ADDRESS","unix:path=/run/absent"]
-                isolated(cmd+["flatpak","install","--user","--bundle","--no-related","--no-deps","--noninteractive","/selected.flatpak"],120)
+                from import_policy import install
+                require(digest(payload)==info["hash"],"Bundle changed during confirmation")
+                install(cmd,ref)
                 saved=isolated(cmd+["flatpak","info","--user","--show-commit",ref]).decode().strip()
                 require(saved==info["commit"],"Flatpak commit verification failed")
                 # Flatpak searches the selected installation and the default system installation.

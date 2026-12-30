@@ -50,6 +50,9 @@ def debian():
     return Path("/etc/debian_version").is_file()
 
 def guidance():
+    if Path("/run/ostree-booted").exists():
+        return "Optional Fedora Atomic package xorg-x11-server-Xvfb. Review rpm-ostree status before layering manually, then boot the new deployment."
+    if Path("/usr/share/prism-fhs").exists():return "Check the xorg-server package in your prism-env module."
     if debian():
         return "On Debian or Ubuntu retry --local-x11 with working APT sources and dpkg-deb, or install the native xvfb package."
     packages={"dnf":"Fedora/RHEL: xorg-x11-server-Xvfb","pacman":"Arch: xorg-server-xvfb",

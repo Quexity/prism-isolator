@@ -1,13 +1,13 @@
-# Wayland Isolator 1.4.10 · Revolution edition
+# Prism Isolator 1.4.12
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
 ## Install
 
-Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
+Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. Install fresh and Update automatically offer missing stable Sober. You must approve it separately, even with `--yes`. If needed, a second prompt asks to add the official Flathub user remote. Cancelling either prompt leaves Flatpak unchanged.
 
-    bash Wayland-Isolator-1.4.10-Revolution.sh --check
-    bash Wayland-Isolator-1.4.10-Revolution.sh
+    bash Prism-Isolator-1.4.12-Revolution.sh --check
+    bash Prism-Isolator-1.4.12-Revolution.sh
 
 ## Installer choices
 
@@ -27,7 +27,7 @@ The confirmation flag never approves system package changes or other separate co
 
 The original standalone project can stay on disk. Existing private data and the project folder are retained.
 
-The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+The app menu entry is **Prism Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
 ## Copy diagnostics
 
@@ -45,26 +45,18 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 The Revolution edition also captures private audio server output, and available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
-## Sessions
+## Stable session
 
-- **New session** creates a separate private home with clean sign-ins and per-app data. Sober is the only initial startup app and can be unchecked. Other installed apps are available from every session without new downloads. Choose **App library**, select a session and use **Edit app** to change its own startup apps, names, entry scripts and arguments.
+Stable opens **Default**. Before updating, stop every active session and close the manager of the edition you are replacing. Choose **Update** to retain your existing launcher paths, settings, profiles, app library and private identity. Extra profiles and archives stay on disk, hidden from stable. Creating and restoring sessions is disabled. One stable worker can run at a time across the two editions in a desktop login. If another is active, stop it from that edition’s manager first. The CLI accepts only the default ID in stable. App library restoration remains available.
+
 - **Start** runs one session in the background. The first preview appears once it is ready. The manager requests a thumbnail every 20 seconds while open. Click the thumbnail or **Open viewer** for the live display. Close the viewer or manager without stopping apps. No thumbnail history is saved.
 - **Stop** closes only that session and its private apps. Session workers still depend on the host graphical login. Logging out, powering off or terminating a worker ends its session.
-- **Remove** confirms removal of a stopped session and archives it on disk. **Restore** brings it back with its settings. Default is protected. No shared installation is deleted.
 - Each viewer has its own controls and F-key target. Only one active viewer can exchange text with the desktop at a time. Browser sign-in is tied to the requesting Revolution process. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
 - Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
 
 ## Sober relaunch
 
 Private Roblox protocol links use the same X11 authorization and audio selection as the initial Sober launch. The helper checks for an immediate launch error for up to 1.25 seconds and then returns if the process is still running. A successful dispatch does not guarantee a login, game connection or successful automatic rejoin. The launcher does not kill or restart Sober on its own.
-
-## Relay identity
-
-Default keeps the original Linux login label. Every additional session gets a stable private Unix login name derived from its internal session key. This keeps separate instances distinguishable in Revolution’s **Settings → Networking → Identity**. The short name can repeat within one label. Hover the label to see the full identity. Archiving, restoring or restarting preserves the label.
-
-This applies on the next start of each additional session, including previously created ones. Other apps there also see the new login name. The UID, home path, files, machine ID, hostname, device identifiers and host accounts stay unchanged. Settings keyed by login name or relay trust may need to be selected or approved again. Default and a non-isolated copy on the desktop still share their original label. Use different private sessions for separate relay participants.
-
-The launcher provides no network bridge between sessions. A private loopback address belongs to that session alone. A local relay at 127.0.0.1 in another session is unreachable. Use a permitted reachable relay. Cloud still requires sign-in, membership approval and sufficient capacity. Offline tests cannot verify how a hosted relay matches authenticated devices. See [Revolution's relay guide](https://revolutionmacro.com/docs/multi-account/connect-accounts-relay/).
 
 ## Choose and open apps
 
@@ -91,6 +83,8 @@ The viewer accepts a request only from the private trusted app process tree. The
 Verified with an offline hotfix5 client and mock browser. Actual Discord and Patreon authentication is untested. Version 1.3.0 used a path suffix the dashboard rejects. This release preserves the dashboard path and validates the one-use state before forwarding only the sessionId to the private app. A missing desktop portal, a blocked local redirect or changed provider parameters can prevent sign-in. Check the private session logs for the fixed sign-in status messages. Never share the browser URL or paste it into the viewer. There is no less restrictive fallback.
 
 ## Function keys
+
+To change a binding, focus Revolution, open Settings → Macro → Hotkeys and start recording. With Session hotkeys selected, press and release the function key or click its toolbar button. The focused verified app now gets normal key-down and key-up events. Check that the recording indicator clears and the button shows the new binding. When a different app has focus, session shortcuts retain their protected route.
 
 For Revolution, open the imported app, then choose **To Revolution Macro** (or the name you assigned it) in the Function keys dropdown. This preference is saved in the session. Leave the private game focused. The viewer briefly activates the tracked private app, sends a genuine XTEST press and release and returns to the previous private window if the destination still holds focus. The toolbar and physical F1–F12 with control enabled use the same target. An unavailable or ambiguous window is refused. Other private X11 global listeners can observe shortcuts. This does not register shortcuts outside the viewer.
 
@@ -130,7 +124,7 @@ Use **Apply** before starting a stopped session. To change a running session, us
 
 Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified. 
 
-Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. NixOS is untested. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
+Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
 
 If Marco aborts with a missing **org.mate.peripherals-mouse** schema, use `--local-schemas` on Debian-family systems and run `--check` again. This compiles only the required XML data under ~/.local/share/revolution-isolated-schemas and obtains missing XML through configured APT repositories. No MATE desktop or settings daemon is started. The alternative is to review the distro package preview. The installer and private session validate the available GLib schemas before starting Marco.
 
@@ -145,13 +139,27 @@ The private network uses the configured system DNS servers. A loopback stub is f
 - **Python** uses system Python 3 in isolated mode. Standalone scripts and selected entries must parse and compile and be at most 4 MiB. For multiple files use **Folder**. It preserves relative paths, assets and empty directories, sets the working directory to /project and adds the entry directory and project root to the import path. Use absolute package imports or a small entry script. There is no pip, venv activation or dependency installation. Missing modules and common missing shared libraries appear in the status line.
 - Folder limits are 512 MiB, 20,000 entries, depth 48. Links including hardlinks, special files and traversal are refused. Single packages are limited to 2 GiB, Debian data to under 1 GiB. Large packages may exhaust RAM. Native apps have a read-only payload, a persistent per-session home for that app and temporary storage, without network, session bus or host input devices. Project files stay read-only. Write settings under the app home so they persist. See Isolation.md for trust boundaries.
 
+## Local Flatpak import policy
+
+Install the matching runtime first. Use **App library → Flatpak** and review the file, target and hash. Only confirmed bundle installs get a short-lived filtered connection to the host AccountsService. The importer checks its real user ID, permission to install user apps and the requested reference. It also requires Flatpak to confirm its content policy. No authorization override is requested. The private store is accepted only when the installed commit matches. Guest apps receive no policy connection.
+
+Missing policy services, unreadable account filters, a denied request or an unrecognized policy result stop the import. Check system D-Bus, AccountsService, xdg-dbus-proxy and the malcontent library. A Flatpak build without parental-control support cannot confirm content policy here. Ask your administrator to check these services. Do not disable policy or start the installer as root. The installer’s `--check` reports optional prerequisites. Only a confirmed import tests the account decision.
+
+## Fedora Atomic and NixOS
+
+**Kinoite and Silverblue** use the booted deployment. Run `--check` from the host terminal outside Toolbox. If dependencies are missing, run the matching installer with `--fresh --install-system` or `--upgrade --install-system`. Review the list, then type LAYER or use the Layer packages button. If GTK or Python bindings are missing, use the terminal. Dependencies can also be added by rpm-ostree. Normal system authorization still applies. Check `rpm-ostree status`, choose when to boot the new deployment, rerun `--check` and repeat setup. A pending deployment blocks new layering. Setup never reboots, removes an RPM, applies live changes or runs DNF on the Atomic host. X11 is optional and uses xorg-x11-server-Xvfb. The package planner and dialogs have simulated deployment tests. Native boot and layering need validation.
+
+**NixOS x86_64** uses a declarative FHS environment. On a current graphical NixOS system, print the module with `bash INSTALLER.sh --nixos-module` using this edition’s filename. Save it to a new file named prism.nix and review before importing it. The same module ships in the source ZIP. Use a configuration pinned to the revision in the module header, or review the closure against your own Nixpkgs. Include `./prism.nix` in your existing configuration’s imports. Retain the portal backend and graphics driver for your desktop. The module enables Flatpak, portals, graphics, malcontent and AccountsService, and provides prism-env with Weston, Xwayland, Xvfb, Marco and GTK. Review and activate the configuration yourself. The installer does not edit or rebuild NixOS. Ensure unprivileged namespaces, a graphical login, system D-Bus, a render node and /dev/net/tun work.
+
+Run `prism-env bash INSTALLER.sh --check`, then `prism-env bash INSTALLER.sh`. Normal desktop and CLI launches re-enter the wrapper. Keep the module active for updates and through uninstall. The private environment mounts the Nix store read-only for runtime paths. Keep secrets out of the store. Module evaluation passed against the stated Nixpkgs revision. Building the closure, hardware access, portal activation and the nested desktop remain unverified on a NixOS host.
+
 ## Dependencies and desktops
 
 Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
 
-- `--with-apps` offers only stable org.vinegarhq.Sober from Flathub, with confirmation before adding the user remote or installing.
+- `--with-apps` remains accepted for compatibility. A verified user or system Sober is reused. Unverified installations or conflicting remotes block setup. New installs use the user scope and stable x86_64 branch. Approved Flatpak dependencies and remotes remain after uninstall or subsequent failure. `--check` never offers or installs apps.
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
-- `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
+- On mutable distributions, `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
 
 The self-contained Bash installer packages Python launcher source and the icon. It includes no third-party applications. A conventional single Flatpak cannot orchestrate a private compositor, sibling Flatpak installations and host-side controls here without additional access. No blanket access to the user's real session is requested. Tested on Siduction x86_64 with NVIDIA using private KWin and a disposable Weston desktop. Other distributions, GPUs, system policies and combinations of installed runtimes need independent testing.
 
@@ -166,7 +174,7 @@ The self-contained Bash installer packages Python launcher source and the icon. 
     ~/.local/bin/revolution-isolated stop
     ~/.local/bin/revolution-isolated uninstall
 
-Start, status, hide, show and stop take a session ID from list. They use Default when omitted. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
+Use default or omit the ID in stable. CLI stop does not prompt. Stop all sessions and close the manager before uninstalling or upgrading. Uninstall removes managed launcher files, icon and menu entry, leaving data and dependencies. To roll back, uninstall and run the earlier installer. State lives under ~/.local/state/revolution-isolated or the existing ~/Projects/revolution-isolated. Read ~/.local/share/revolution-isolated/state-path for the exact location. Profile, catalog/apps.json, per-ID import snapshots and logs are separate. Keep them private. The logs are logs/desktop.log and logs/start-session.log. The optional Weston runtime is ~/.local/share/revolution-isolated-runtime. Before manually clearing any unregistered snapshot, stop the session and verify its ID is absent from apps.json.
 
 ## Window discovery in 1.4.1
 

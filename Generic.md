@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.10
+# Prism Isolator 1.4.12
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,8 +6,8 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Wayland-Isolator-1.4.10.sh --check
-    bash Wayland-Isolator-1.4.10.sh
+    bash Prism-Isolator-1.4.12.sh --check
+    bash Prism-Isolator-1.4.12.sh
 
 ## Installer choices
 
@@ -27,7 +27,7 @@ The confirmation flag never approves system package changes or other separate co
 
 This edition provides no host audio or virtual microphone. Its installation and profiles stay separate from other editions.
 
-Open **Wayland Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
+Open **Prism Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
 
 **Remove from library** hides the entry from startup and launch lists across all sessions. **Restore…** brings it back with its ID and session settings. Running windows, stored files and installations stay intact. Importing a replacement creates a separate registration. Remove a replacement Flatpak entry before restoring a previous version of the same application.
 
@@ -41,12 +41,12 @@ Each session records local filtered output from the apps it launches, including 
 
 The filter removes recognizable credentials, private links, addresses, paths and long identifiers. Some useful details may be omitted. Arbitrary text, names and values printed by apps may still be sensitive or misleading. Review the report before sending. Apps that suppress output or write exclusively to their own files may provide no details. Forced shutdown can prevent final exit messages. The collector never searches profiles or system journals.
 
-## Sessions
+## Stable session
 
-- **New session** creates a separate private home with clean sign-ins and per-app data. There are no startup apps by default. Imported apps are available from every session without new downloads. Choose **App library**, select a session and use **Edit app** to change its own startup apps, names, entry scripts and arguments.
+Stable opens **Default**. Before updating, stop every active session and close the manager of the edition you are replacing. Choose **Update** to retain your existing launcher paths, settings, profiles, app library and private identity. Extra profiles and archives stay on disk, hidden from stable. Creating and restoring sessions is disabled. One stable worker can run at a time across the two editions in a desktop login. If another is active, stop it from that edition’s manager first. The CLI accepts only the default ID in stable. App library restoration remains available.
+
 - **Start** runs one session in the background. The first preview appears once it is ready. The manager requests a thumbnail every 20 seconds while open. Click the thumbnail or **Open viewer** for the live display. Close the viewer or manager without stopping apps. No thumbnail history is saved.
 - **Stop** closes only that session and its private apps. Session workers still depend on the host graphical login. Logging out, powering off or terminating a worker ends its session.
-- **Remove** confirms removal of a stopped session and archives it on disk. **Restore** brings it back with its settings. Default is protected. No shared installation is deleted.
 - Each viewer has its own controls and F-key target. Only one active viewer can exchange text with the desktop at a time. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
 - Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
 
@@ -54,7 +54,7 @@ The filter removes recognizable credentials, private links, addresses, paths and
 
 Choose Wayland or standalone X11 and the actual session resolution in the manager. The default is Wayland at 1280 × 720. Other presets are 1366 × 768 and 1920 × 1080. Apply while stopped or confirm Restart for a running session. This closes that session's applications. Cancel preserves the previous settings. X11 uses software rendering.
 
-Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. NixOS is untested. The private copy lives at ~/.local/share/wayland-isolator-x11.
+Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/wayland-isolator-x11.
 
 Use **Control** in the active viewer to send keyboard and pointer events. The top row sends F1–F12 to a selected target. Closing a viewer pauses input. Sync desktop text defaults to on, with Ctrl+C and Ctrl+V for explicit transfers in the active viewer. Only one viewer can use the clipboard bridge at a time. Clear the checkbox to opt out or use Paste in and Copy out manually. Desktop clipboard history may keep text you copy. Only share a session with applications you trust.
 
@@ -68,13 +68,27 @@ Hold the right mouse button inside the picture and drag to turn a camera. Moveme
 - **Python** uses system Python 3 in isolated mode. Standalone scripts and selected entries must parse and compile and be at most 4 MiB. For multiple files use **Folder**. It preserves relative paths, assets and empty directories, sets the working directory to /project and adds the entry directory and project root to the import path. Use absolute package imports or a small entry script. There is no pip, venv activation or dependency installation. Missing modules and common missing shared libraries appear in the status line.
 - Folder limits are 512 MiB, 20,000 entries, depth 48. Links including hardlinks, special files and traversal are refused. Single packages are limited to 2 GiB, Debian data to under 1 GiB. Large packages may exhaust RAM. Native apps have a read-only payload, a persistent per-session home for that app and temporary storage, without network, session bus or host input devices. Project files stay read-only. Write settings under the app home so they persist. See Isolation.md for trust boundaries.
 
+## Local Flatpak import policy
+
+Install the matching runtime first. Use **App library → Flatpak** and review the file, target and hash. Only confirmed bundle installs get a short-lived filtered connection to the host AccountsService. The importer checks its real user ID, permission to install user apps and the requested reference. It also requires Flatpak to confirm its content policy. No authorization override is requested. The private store is accepted only when the installed commit matches. Guest apps receive no policy connection.
+
+Missing policy services, unreadable account filters, a denied request or an unrecognized policy result stop the import. Check system D-Bus, AccountsService, xdg-dbus-proxy and the malcontent library. A Flatpak build without parental-control support cannot confirm content policy here. Ask your administrator to check these services. Do not disable policy or start the installer as root. The installer’s `--check` reports optional prerequisites. Only a confirmed import tests the account decision.
+
+## Fedora Atomic and NixOS
+
+**Kinoite and Silverblue** use the booted deployment. Run `--check` from the host terminal outside Toolbox. If dependencies are missing, run the matching installer with `--fresh --install-system` or `--upgrade --install-system`. Review the list, then type LAYER or use the Layer packages button. If GTK or Python bindings are missing, use the terminal. Dependencies can also be added by rpm-ostree. Normal system authorization still applies. Check `rpm-ostree status`, choose when to boot the new deployment, rerun `--check` and repeat setup. A pending deployment blocks new layering. Setup never reboots, removes an RPM, applies live changes or runs DNF on the Atomic host. X11 is optional and uses xorg-x11-server-Xvfb. The package planner and dialogs have simulated deployment tests. Native boot and layering need validation.
+
+**NixOS x86_64** uses a declarative FHS environment. On a current graphical NixOS system, print the module with `bash INSTALLER.sh --nixos-module` using this edition’s filename. Save it to a new file named prism.nix and review before importing it. The same module ships in the source ZIP. Use a configuration pinned to the revision in the module header, or review the closure against your own Nixpkgs. Include `./prism.nix` in your existing configuration’s imports. Retain the portal backend and graphics driver for your desktop. The module enables Flatpak, portals, graphics, malcontent and AccountsService, and provides prism-env with Weston, Xwayland, Xvfb, Marco and GTK. Review and activate the configuration yourself. The installer does not edit or rebuild NixOS. Ensure unprivileged namespaces, a graphical login, system D-Bus, a render node and /dev/net/tun work.
+
+Run `prism-env bash INSTALLER.sh --check`, then `prism-env bash INSTALLER.sh`. Normal desktop and CLI launches re-enter the wrapper. Keep the module active for updates and through uninstall. The private environment mounts the Nix store read-only for runtime paths. Keep secrets out of the store. Module evaluation passed against the stated Nixpkgs revision. Building the closure, hardware access, portal activation and the nested desktop remain unverified on a NixOS host.
+
 ## Dependencies and desktops
 
 Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
 
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
-- `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
+- On mutable distributions, `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
 
 ## Commands and removal
 
-Use `~/.local/bin/wayland-isolator` with manager, list, status, start, show, hide or stop. The last five accept a session ID. To remove launcher files close the manager and stop the sessions, then use `~/.local/bin/wayland-isolator uninstall`. Private profiles, library, logs and optional runtimes remain. Data is under ~/.local/state/wayland-isolator and the launcher under ~/.local/share/wayland-isolator.
+Use `~/.local/bin/wayland-isolator` with manager, list, status, start, show, hide or stop. Use default for the session ID. To remove launcher files close the manager and stop the sessions, then use `~/.local/bin/wayland-isolator uninstall`. Private profiles, library, logs and optional runtimes remain. Data is under ~/.local/state/wayland-isolator and the launcher under ~/.local/share/wayland-isolator.

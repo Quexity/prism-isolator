@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Wayland Isolator 1.4.10"
+TITLE="Prism Isolator 1.4.12"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "
@@ -78,7 +78,7 @@ def graphical(action,present,command):
         status=("Managed installation found. Update keeps the existing compositor choice."
                 if present else "No managed installation found. Choose Install fresh to begin.")
         options=list(LABELS)
-        value=dialog(TITLE,EDITION+"\n"+status+"\n\n"+KEEP,
+        value=dialog(TITLE,status+"\n\n"+KEEP,
                      [cancel]+[(LABELS[k],i,k=="fresh" or present) for i,k in enumerate(options,1)])
         if value not in (1,2,3):return
         action=options[value-1]
@@ -89,7 +89,7 @@ def graphical(action,present,command):
         if dialog(LABELS[action]+"?",EDITION+"\n"+explanation(action,present),
                   [cancel,(LABELS[action],Gtk.ResponseType.OK,True)])!=Gtk.ResponseType.OK:return
     wait=Gtk.MessageDialog(message_type=Gtk.MessageType.INFO,buttons=Gtk.ButtonsType.NONE,text=LABELS[action]+"…")
-    wait.set_title(TITLE)
+    wait.set_title(TITLE+" · Working")
     wait.format_secondary_text(EDITION+"\nPlease wait for setup to finish.")
     wait.set_deletable(False)
     wait.connect("delete-event",lambda *_:True)
@@ -103,9 +103,12 @@ def graphical(action,present,command):
             p=sp.run(command(action),stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT,text=True,errors="replace")
             ok=p.returncode==0
             if ok:
-                detail={"fresh":"Installation complete. Open Wayland Isolator from your application menu.",
-                        "update":"Update complete. Open Wayland Isolator from your application menu.",
+                detail={"fresh":"Installation complete. Open Prism Isolator from your application menu.",
+                        "update":"Update complete. Open Prism Isolator from your application menu.",
                         "remove":"The launcher and its menu entry have been removed."}[action]+"\n"+KEEP
+                #%special
+                if "Sober installed and verified on Flathub." in p.stdout:detail+="\nSober installed and verified on Flathub."
+                #%end
                 if "Wayland installation retained" in p.stdout:
                     detail+="\nOptional X11 setup failed. Run --check in a terminal for details."
             else:detail=p.stdout.strip()[-850:] or "Setup failed. Run --check in a terminal for details."

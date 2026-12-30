@@ -56,3 +56,5 @@ install.py
 menu.desktop.in
 app/src/app_icons.py
 app/installer_ui.py
+app/src/import_policy.py
+app/platform_setup.py

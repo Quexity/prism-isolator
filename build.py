@@ -3,7 +3,7 @@
 import base64,hashlib,io,os,re,sys,zipfile,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-NAME="Wayland-Isolator-1.4.10"
+NAME="Prism-Isolator-1.4.12"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
  "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
  "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
@@ -15,6 +15,7 @@ def read(name):
     return data
 
 def render(name,text,specific):
+    if name=='icon.svg':return (ROOT/name).read_bytes()
     # Special-only blocks remain valid executable source. Generic alternatives
     # are commented lines to avoid shipping inactive integrations at runtime.
     inside=False
@@ -33,6 +34,10 @@ def render(name,text,specific):
         elif specific or not inside: out.append(line)
     assert not inside
     text="\n".join(out)+"\n"
+    if specific and name!="app/src/ui-test":
+        text=text.replace("Prism Isolator","Prism Isolator (Revolution edition)")
+        if name in ("app/installer_ui.py","app/dependencies.py"):
+            text=text.replace('TITLE+" · "+EDITION','TITLE')
     if not specific:
         if name=="README.md": text=read("Generic.md")
         if name=="app/Isolation.md": text=read("Generic-isolation.md")
@@ -62,10 +67,24 @@ def pack(mapping):
 
 def script(payload):
     header="""#!/usr/bin/env bash
-# Wayland Isolator 1.4.10 • self-contained user installer
+# Prism Isolator 1.4.12 • self-contained user installer
 set -euo pipefail
 umask 077
 if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
+if [[ $# == 1 && $1 == --nixos-module ]]; then
+  cat <<'PRISM_NIX'
+"""+read("prism.nix")+"""PRISM_NIX
+  exit 0
+fi
+if [[ ! -f /usr/share/prism-fhs && ( -f /etc/NIXOS || -f /run/current-system/nixos-version ) ]]; then
+  wrapper=/run/current-system/sw/bin/prism-env
+  if [[ -x $wrapper && -z ${PRISM_REENTER:-} ]]; then
+    export PRISM_REENTER=1
+    exec "$wrapper" bash "$0" "$@"
+  fi
+  echo 'NixOS requires prism-env. Print and review this installer’s --nixos-module, import it into your pinned system configuration and activate it manually. Retry --check.' >&2
+  exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -f -- "$work/setup.pyz"; rmdir -- "$work"' EXIT
 base64 --decode >"$work/setup.pyz" <<'WI_PAYLOAD'
@@ -80,15 +99,20 @@ def main():
     dest.mkdir(exist_ok=True,parents=True)
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
-    assert len(names)==len(src)==58 and SPECIAL<=set(names)
+    assert len(names)==len(src)==60 and SPECIAL<=set(names)
+    if len(sys.argv)>3 or (len(sys.argv)==3 and sys.argv[2]!="--experimental"):
+        raise SystemExit("Usage: python3 build.py OUTPUT [--experimental]")
+    if len(sys.argv)==3:
+        src["app/src/sessions.py"]=src["app/src/sessions.py"].replace("MULTI_SESSION=False","MULTI_SESSION=True")
+    icon=(ROOT/"icon.png").read_bytes()
     output={}
     for specific in (False,True):
-        payload=pack({n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL})
+        payload=pack({n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL}|{'app/icon.png':icon})
         path=NAME+("-Revolution" if specific else "")+".sh"
-        output[path]=script(payload)
+        output[path]=script(payload).replace(b"# Prism Isolator ",b"# Prism Isolator (Revolution edition) ",1) if specific else script(payload)
         subprocess.run(["bash","-n"],input=output[path],check=True)
-    extra=["test_installer.py","test_start.py","test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md"]
-    output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra})
+    extra=["test_stable.py","test_installer.py","test_start.py","test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md","prism.nix"]
+    output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra}|{NAME+'/icon.png':icon})
     output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
     output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()
     for n,data in output.items():

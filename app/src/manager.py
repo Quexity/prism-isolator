@@ -208,21 +208,25 @@ class Manager:
     def __init__(self):
         self.rows={}
         self.names={}
-        win=self.win=Gtk.Window(title="Wayland Isolator")
-        win.set_default_size(865,605)
+        win=self.win=Gtk.Window(title="Prism Isolator")
+        win.set_default_size(900,605 if ss.MULTI_SESSION else 405)
         win.connect("destroy",lambda *_:Gtk.main_quit())
         head=Gtk.Box(spacing=10)
+        try:
+            logo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ss.BASE/"icon.png"),32,32,True)
+            head.pack_start(Gtk.Image.new_from_pixbuf(logo),False,False,0)
+        except GLib.Error:pass
         heading=label("")
-        heading.set_markup("<big><b>Private sessions</b></big>")
+        heading.set_markup("<big><b>Prism Isolator</b></big>")
         head.pack_start(heading,True,True,0)
-        head.pack_end(button("New session",self.create,"suggested-action"),False,False,0)
+        if ss.MULTI_SESSION:head.pack_end(button("New session",self.create,"suggested-action"),False,False,0)
         self.library=button("App library",self.manage)
         self.library.set_image(Gtk.Image.new_from_icon_name("view-grid-symbolic",Gtk.IconSize.BUTTON))
         self.library.set_always_show_image(True)
         self.library.set_tooltip_text("Import, edit or remove apps shared by your sessions")
         head.pack_end(self.library,False,False,0)
         self.restore_button=button("Restore…",self.restore)
-        head.pack_end(self.restore_button,False,False,0)
+        if ss.MULTI_SESSION:head.pack_end(self.restore_button,False,False,0)
         content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,margin=18)
         win.add(content)
         content.pack_start(head,False,False,0)
@@ -327,6 +331,11 @@ class Manager:
             for i,row in enumerate(self.rows.values()):
                 if i: self.list.pack_start(Gtk.Separator(),False,False,0)
                 self.list.pack_start(row.box,False,False,0)
+            if not ss.MULTI_SESSION:
+                self.list.pack_start(Gtk.Separator(),False,False,0)
+                note=Gtk.Label(label=ss.NOTICE,margin=20,wrap=True)
+                note.get_style_context().add_class("dim-label")
+                self.list.pack_start(note,False,False,0)
             self.list.show_all()
             self.names=sessions
         count=sum(r.update() for r in self.rows.values())
@@ -335,8 +344,9 @@ class Manager:
 
 def run():
     GLib.set_prgname("io.local.RevolutionIsolated")
-    GLib.set_application_name("Wayland Isolator")
-    Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
+    GLib.set_application_name("Prism Isolator")
+    try: Gtk.Window.set_default_icon_from_file(str(ss.BASE/"icon.png"))
+    except GLib.Error: Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
     with (ss.private(ss.POOL)/"manager.lock").open("a") as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:

@@ -6,10 +6,14 @@ import resolution
 mode=sys.argv[1]
 os.umask(0o077)
 managed="RI_SESSION_ID" in os.environ
+if not managed and mode in ("start","demo") and Path("state-path").exists():
+    os.execv("./desktop",["desktop",mode])
 directory=Path("logs")
 if managed:
     import sessions as ss
     sid=ss.validate(os.environ["RI_SESSION_ID"])
+    gate=ss.inherited_slot()
+    ss.stable_idle()
     name=ss.listing()[sid]
     directory=ss.logs(sid)
     lock=os.fdopen(int(os.environ["RI_RESERVED"]),"a+")
@@ -21,6 +25,7 @@ stop=directory/"stop-request"
 def relaunch():
     if managed:
         (directory/"ready").unlink(missing_ok=True)
+        for fd in gate:os.set_inheritable(fd,True)
         os.set_inheritable(lock.fileno(),True)
         os.environ["RI_VIEW"]="show" if (directory/"visible").exists() else "hidden"
     os.execv(sys.executable,[sys.executable,"-B",str(Path(__file__).resolve()),mode])
@@ -132,9 +137,10 @@ def gui():
     gi.require_version("Gdk","3.0")
     from gi.repository import Gtk,Gdk,GdkPixbuf,GLib
     GLib.set_prgname("io.local.RevolutionIsolated")
-    GLib.set_application_name("Wayland Isolator")
-    Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
-    win=Gtk.Window(title="Wayland Isolator  ·  "+mode)
+    GLib.set_application_name("Prism Isolator")
+    try: Gtk.Window.set_default_icon_from_file(str(Path(__file__).resolve().parent.parent/"icon.png"))
+    except GLib.Error: Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
+    win=Gtk.Window(title="Prism Isolator  ·  "+mode)
     show=directory/"show-request"
     hide=directory/"hide-request"
     if managed:
@@ -144,7 +150,7 @@ def gui():
             if win.get_visible(): marker.touch()
             else: marker.unlink(missing_ok=True)
         win.connect("notify::visible",visibility)
-    win.set_title("Wayland Isolator" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
+    win.set_title("Prism Isolator" + ("  ·  "+name if managed else "") + ("  ·  Demo" if mode=="demo" else ""))
     monitor=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
     work=monitor.get_workarea()
     initial=(min(1510,max(780,work.width-62)),min(800,max(460,work.height-92)))
@@ -254,6 +260,16 @@ def gui():
                 return key
     route.connect("changed",lambda *_:fresh.set_active(False))
     #%end
+    def focused_keys():
+        choice=route.get_active_id()
+        #%special
+        # A passive root grab hides the release from the focused recorder.
+        # Use the normal down/up path only when that verified client has focus.
+        if choice=="session" and mode=="start" and focused:
+            row=feedback.rows.get(focused,{})
+            return row.get("hash") in TRUSTED and row.get("ref")=="app/"+REV+"/x86_64/master"
+        #%end
+        return choice=="focus"
     def tap(b,number):
         if available():
             #%special
@@ -264,8 +280,8 @@ def gui():
                 else:notify("F1 cancelled · app changed")
                 return
             #%end
-            if route.get_active_id()=="session": send(f"hotkey {number} {target}")
-            elif route.get_active_id()=="focus": send(f"fn {number} tap {target}")
+            if focused_keys(): send(f"fn {number} tap {target}")
+            elif route.get_active_id()=="session": send(f"hotkey {number} {target}")
             elif route.get_active_id() in route_names: send(f"target {route.get_active_id()} {number} {target}")
     for first in (1,5,9):
         group=Gtk.Box(homogeneous=True)
@@ -417,7 +433,11 @@ def gui():
             elif Gdk.KEY_F1<=e.keyval<=Gdk.KEY_F12:
                 if e.type==E.KEY_PRESS and code not in physical and available():
                     number=e.keyval-Gdk.KEY_F1+1
-                    if route.get_active_id()!="focus":
+                    direct=focused_keys()
+                    #%special
+                    if number==1 and fresh.get_active():direct=False
+                    #%end
+                    if not direct:
                         physical[code]=0
                         tap(None,number)
                     else:

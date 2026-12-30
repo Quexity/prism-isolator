@@ -17,7 +17,7 @@ def message(text,question=False):
         from gi.repository import Gtk
         dlg=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION if question else Gtk.MessageType.INFO,
                               buttons=Gtk.ButtonsType.CANCEL if question else Gtk.ButtonsType.OK,
-                              text="Wayland Isolator")
+                              text="Prism Isolator")
         dlg.format_secondary_text(text)
         if question: dlg.add_button("Stop session",Gtk.ResponseType.OK)
         result=dlg.run()
@@ -71,7 +71,8 @@ if cmd in ("open","manager"):
     from manager import run
     run()
     sys.exit()
-key=ss.validate(sys.argv[2] if len(sys.argv)>2 else ss.DEFAULT)
+try:key=ss.validate(sys.argv[2] if len(sys.argv)>2 else ss.DEFAULT)
+except ValueError as exc:sys.exit(str(exc))
 sessions=ss.listing()
 if cmd in ("list","status"):
     for k,name in sessions.items():
@@ -82,19 +83,21 @@ if key not in sessions: sys.exit("Unknown session")
 if cmd=="worker":
     mode=sys.argv[3]
     if mode not in ("start","demo"): sys.exit(2)
+    gate=ss.inherited_slot()
     reservation=int(os.environ.pop("RI_RESERVED"))
     os.set_inheritable(reservation,False)
     env=dict(os.environ,RI_SESSION_ID=key,RI_RESERVED=str(reservation),RI_VIEW=sys.argv[4])
     failed=ss.logs(key)/"failed"
     try:
         check(mode=="start")
-        code=sp.call(["./isolate",mode],env=env,pass_fds=(reservation,))
+        code=sp.call(["./isolate",mode],env=env,pass_fds=(reservation,*gate))
         if code: sys.exit(code)
     except BaseException:
         failed.touch()
         raise
 elif cmd in ("start","demo","menu-demo"):
-    ss.start(key,True,"start" if cmd=="start" else "demo")
+    try:ss.start(key,True,"start" if cmd=="start" else "demo")
+    except ValueError as exc:sys.exit(str(exc))
 elif ss.busy(key):
     ss.request(key,cmd)
 else: print("Session stopped")

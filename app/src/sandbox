@@ -18,6 +18,10 @@ args=(--unshare-all --die-with-parent --new-session --clearenv
   --setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/run/no-system-bus
   --setenv GSETTINGS_BACKEND memory --setenv NO_AT_BRIDGE 1
   --setenv OUTER_NETWORK "$outer" --setenv RUN_UID "$UID")
+if [[ -f /usr/share/prism-fhs ]]; then
+  args+=(--ro-bind /nix/store /nix/store --setenv GI_TYPELIB_PATH /usr/lib/girepository-1.0)
+  if [[ -d /run/opengl-driver ]]; then args+=(--ro-bind /run/opengl-driver /run/opengl-driver); fi
+fi
 for dir in /lib /lib64; do
   if [[ -L $dir ]]; then args+=(--symlink "$(readlink "$dir")" "$dir")
   elif [[ -d $dir ]]; then args+=(--ro-bind "$dir" "$dir"); fi
@@ -61,6 +65,7 @@ if [[ $mode == start ]]; then
   library=$data/catalog
   session=${RI_SESSION_ID:-default}
   if [[ $session != default ]]; then
+    grep -qx "MULTI_SESSION=True" src/sessions.py || exit 1
     [[ $session =~ ^[0-9a-f]{32}$ ]]
     data="$data/sessions-v1/$session"
     [[ -d $data && ! -L $data && -f $data/name ]]

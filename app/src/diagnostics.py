@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import datetime, hashlib, os, re, stat, threading
 
-VERSION="1.4.10"
+VERSION="1.4.12"
 APP=re.compile(r"app-[a-f0-9]{16}\.log")
 LIMIT=65536
 ERROR=re.compile(r"(?i)error|fatal|panic|exception|traceback|assert|crash(?! recovery)|abort|denied|refused|failed|failure|unavailable|not found|no such|missing|not ready|not installed|session ended|close your normal|cannot|couldn.t|invalid|timed? out|segfault|segmentation fault|core dumped|killed|signal |sigsegv|sigabrt|sigbus|sigill|sigkill|segmentation violation|incompatible|no default|exit(?:ed)? (?:status |code )?-?[1-9]|sl_result|incomplete_attachment|warning\b")
@@ -155,7 +155,7 @@ def excerpt(rows):
     return bool(hits),result
 
 def report(path,backend,size,running):
-    header=f"Wayland Isolator {VERSION} · {utc()}\nSelected {backend} {size} · "+("running" if running else "stopped")+"\nFiltered local excerpts · Review before sharing. Times in UTC."
+    header=f"Prism Isolator {VERSION} · {utc()}\nSelected {backend} {size} · "+("running" if running else "stopped")+"\nFiltered local excerpts · Review before sharing. Times in UTC."
     blocks=[]
     try:
         with directory(path) as fd:

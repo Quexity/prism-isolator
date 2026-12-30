@@ -20,7 +20,7 @@ for ((i=0;i<100;i++)); do
   sleep .15
 done
 sleep .5
-wid=$(xdotool search --onlyvisible --name '^Wayland Isolator.*Demo' | head -1)
+wid=$(xdotool search --onlyvisible --name '^Prism Isolator.*Demo' | head -1)
 echo "Private GTK viewer on outer disposable X server $wid"
 ./isolate status
 python3 - <<'PY'

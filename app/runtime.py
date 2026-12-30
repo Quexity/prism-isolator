@@ -1,6 +1,7 @@
 """Prerequisites for the Linux desktop package. Does not alter login sessions."""
 from pathlib import Path
 import argparse, ctypes, os, platform, re, shutil, subprocess as sp, sys, tempfile, shlex
+import platform_setup as platforms
 HOME=Path.home()
 LOCAL=HOME/".local/share/revolution-isolated-runtime"
 PROJECT=HOME/"Projects/revolution-isolated"
@@ -35,8 +36,15 @@ PKGS={
 "tk":"python3-tk|python3-tkinter|tk|python3-tk",
 }
 def manager():
+    if platforms.host():return platforms.host()
     return next((m for m in MANAGERS if shutil.which(m,path="/usr/bin:/bin")),None)
 def plan(m,missing):
+    if m=="rpm-ostree":
+        names=[]
+        for dep in missing:
+            choices=PKGS[dep].split("|")
+            names.extend(platforms.PACKAGES.get(dep,choices[min(1,len(choices)-1)]).split())
+        return platforms.preview(names)
     if m not in MANAGERS: return []
     pkgs=[]
     for dep in missing:
@@ -90,11 +98,18 @@ def check(choice):
     try: import tkinter
     except ImportError: missing.append("tk")
     print("Private compositor:",selected," / host DE:",os.getenv("XDG_CURRENT_DESKTOP","unspecified"))
+    host=platforms.host()
+    if host=="rpm-ostree" and not missing and platforms.deployment() is not None:
+        print("Pending deployment detected. Review rpm-ostree status before rebooting. Rerun --check after boot.")
+    if host=="nixos":
+        if not Path("/usr/share/prism-fhs").is_file():
+            raise RuntimeError("Start through prism-env. Review --nixos-module and activate the module manually.")
+        print("NixOS prism-env. Use your pinned module to resolve missing dependencies. Rebuild manually.")
     if missing:
         print("Missing:",", ".join(missing))
         cmd=plan(manager(),missing)
         if cmd: print("Package preview:",shlex.join(cmd))
-        else: print("No supported package manager found. Install the listed tools separately.")
+        elif host is None: print("No supported package manager found. Install the listed tools separately.")
     return selected,missing
 def approve(command):
     print("Review:",shlex.join(command),flush=True)
@@ -103,8 +118,10 @@ def approve(command):
 def system(missing):
     m=manager()
     cmd=plan(m,missing)
+    if m=="rpm-ostree":return platforms.layer(cmd)
+    if m=="nixos":raise SystemExit("Review --nixos-module and your NixOS configuration. No automatic rebuild.")
     if not cmd: raise SystemExit("Cannot plan packages on this system")
-    if Path("/run/ostree-booted").exists(): raise SystemExit("Immutable host detected. System provisioning disabled.")
+    if platforms.host(): raise SystemExit("Host type changed. Review the package preview again.")
     cmd=["/usr/bin/sudo","--","/usr/bin/"+cmd[0]]+cmd[1:]
     approve(cmd)
     sp.run(cmd,check=True)

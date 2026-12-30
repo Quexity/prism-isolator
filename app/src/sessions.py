@@ -6,6 +6,9 @@ from contextlib import contextmanager
 BASE=Path(__file__).resolve().parent.parent
 STATE=Path((BASE/"state-path").read_text())
 POOL=STATE/"sessions-v1"
+# Build-time channel setting. Never use an environment or per-profile override.
+MULTI_SESSION=False
+NOTICE="Multi account not available in stable build - Coming soon"
 DEFAULT="default"
 ENTRY=BASE/"desktop"
 SIZE=(192,108)
@@ -17,7 +20,48 @@ def private(path):
         raise ValueError("Expected private directory at "+str(path))
     return path
 
+def slot_path():
+    return private(Path(os.environ["XDG_RUNTIME_DIR"]))/"prism-isolator-stable.lock"
+
+@contextmanager
+def slot():
+    """One stable worker in the graphical login, even across the two editions."""
+    if MULTI_SESSION:
+        yield ()
+        return
+    fd=os.open(slot_path(),os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1:
+            raise ValueError("Invalid stable session lock")
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise ValueError("Another stable session is running. Stop it before starting this edition.") from None
+        yield (fd,)
+    finally:os.close(fd)
+
+def inherited_slot():
+    if MULTI_SESSION:return ()
+    fd=int(os.environ["PRISM_RESERVED"])
+    if not os.path.samestat(os.fstat(fd),slot_path().stat()):
+        raise ValueError("Wrong stable session lock")
+    fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    os.set_inheritable(fd,False)
+    return (fd,)
+
+def stable_idle():
+    if MULTI_SESSION:return
+    for d in private(POOL).iterdir():
+        if not re.fullmatch("[a-f0-9]{32}",d.name):continue
+        private(d)
+        lock=d/"logs/viewer.lock"
+        if not lock.exists():continue
+        if lock.resolve()!=lock or not lock.is_file():raise ValueError("Unexpected session lock")
+        with lock.open("rb") as f:
+            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise ValueError("Stop existing additional sessions in the previous build first.") from None
+
 def validate(key):
+    if not MULTI_SESSION and key!=DEFAULT:raise ValueError(NOTICE)
     if key!=DEFAULT and not re.fullmatch("[a-f0-9]{32}",key): raise ValueError("Unknown session ID")
     return key
 
@@ -38,6 +82,7 @@ def atomic(p,content):
 def listing():
     private(POOL)
     result={DEFAULT:"Default"}
+    if not MULTI_SESSION:return result
     for d in sorted(POOL.iterdir()):
         if not re.fullmatch("[a-f0-9]{32}",d.name): continue
         private(d)
@@ -55,6 +100,7 @@ def transaction():
 def create(name,sober=True):
 #%generic def create(name):
 #%end
+    if not MULTI_SESSION:raise ValueError(NOTICE)
     name=name.strip()
     if not 1<=len(name)<=48 or not name.isprintable():
         raise ValueError("Use a name of 1–48 visible characters.")
@@ -87,6 +133,7 @@ def archive(key):
         (root(key)/"name").rename(root(key)/"archived-name")
 
 def archives():
+    if not MULTI_SESSION:return {}
     private(POOL)
     return {d.name:(d/"archived-name").read_text() for d in POOL.iterdir()
             if re.fullmatch("[0-9a-f]{32}",d.name) and not d.is_symlink() and (d/"archived-name").is_file()}
@@ -160,6 +207,7 @@ def start(key,visible=False,mode="start"):
         if busy(key):
             if visible: request(key,"show")
             return
+        stable_idle()
         directory=logs(key)
         lock=(directory/"viewer.lock").open("a+")
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -167,9 +215,10 @@ def start(key,visible=False,mode="start"):
             (directory/filename).unlink(missing_ok=True)
         if mode=="demo":(directory/"demo").touch()
         from diagnostics import desktop
-        with desktop(directory) as log:
+        with slot() as gate,desktop(directory) as log:
             # The worker gets its own process group and no inherited manager pipes.
             p=sp.Popen([str(ENTRY),"worker",key,mode,"show" if visible else "hidden"],
-                stdin=sp.DEVNULL,stdout=log,stderr=sp.STDOUT,start_new_session=True,pass_fds=(lock.fileno(),),env=dict(os.environ,RI_RESERVED=str(lock.fileno())))
+                stdin=sp.DEVNULL,stdout=log,stderr=sp.STDOUT,start_new_session=True,pass_fds=(lock.fileno(),*gate),env=dict(os.environ,RI_RESERVED=str(lock.fileno()),
+                PRISM_RESERVED=str(gate[0]) if gate else ""))
         lock.close()
         return p

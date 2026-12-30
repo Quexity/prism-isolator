@@ -6,15 +6,15 @@ def run(src):
     sys.path.insert(0,str(src/"app"))
     import runtime as rt
     #%special
-    from dependencies import sober_scope,SOBER,output
+    from dependencies import ensure
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Wayland Isolator 1.4.10 • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 1.4.12 • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
     parser.add_argument("--install-system",action="store_true",help="preview missing native packages and require typed confirmation")
     #%special
-    parser.add_argument("--with-apps",action="store_true",help="offer the Flathub Sober dependency with confirmation")
+    parser.add_argument("--with-apps",action="store_true",help="compatibility flag, the Sober offer is automatic")
     #%end
     actions=parser.add_mutually_exclusive_group()
     actions.add_argument("--fresh",dest="action",action="store_const",const="fresh",help="install or replace managed program files, keeping data")
@@ -80,6 +80,8 @@ def run(src):
         rt.system(missing)
         selected,missing=rt.check(mode)
     if missing:
+        if rt.manager()=="rpm-ostree":raise SystemExit("Review rpm-ostree status and the preview. Use --install-system for approved layering only if no deployment is pending.")
+        if rt.manager()=="nixos":raise SystemExit("Review the installer’s --nixos-module and your NixOS configuration.")
         raise SystemExit("Review the preview. Use --install-system for assisted setup or --local-weston for APT extraction.")
     #%special
     if not Path("/usr/share/dbus-1/services/org.freedesktop.Flatpak.service").is_file():
@@ -88,23 +90,15 @@ def run(src):
     if not os.access("/dev/net/tun",os.R_OK|os.W_OK) or not list(Path("/dev/dri").glob("renderD*")):
         raise SystemExit("A usable GPU render node and /dev/net/tun are required. No permissions were changed.")
     #%special
-    try: print("Sober verified on Flathub",sober_scope())
-    except RuntimeError as e:
-        if args.check or not args.with_apps: raise SystemExit(str(e)+" or use --with-apps")
-        remotes=output("flatpak","remotes","--user","--columns=name,url").splitlines()
-        if not any(r.split() in (["flathub","https://dl.flathub.org/repo/"],["flathub","https://flathub.org/repo/"]) for r in remotes):
-            if any(r.split() and r.split()[0]=="flathub" for r in remotes):
-                raise SystemExit("A different remote already uses the flathub name. It was left unchanged.")
-            c=["flatpak","remote-add","--user","flathub","https://flathub.org/repo/flathub.flatpakrepo"]
-            rt.approve(c); sp.run(c,check=True)
-        c=["flatpak","install","--user","flathub",SOBER]
-        rt.approve(c); sp.run(c,check=True)
-        print("Sober verified",sober_scope())
+    print("Sober verified on Flathub",ensure(check=args.check or runtime_only))
     #%end
     if runtime_only:
         print("Local Weston is available for the next launch. Run --upgrade separately to upgrade the application.")
         return
-    if args.check: print("Prerequisites found. Use the gears demo to check graphics."); return
+    if args.check:
+        rt.platforms.import_readiness(rt.library)
+        print("Prerequisites found. Use the gears demo to check graphics.")
+        return
     cmd=[sys.executable,"-B",str(src/"install.py")]
     env=dict(os.environ,RI_BACKEND=selected)
     env.pop("RI_RETAIN_STATE",None)
