@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.9 · Revolution edition
+# Wayland Isolator 1.4.10 · Revolution edition
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,10 +6,26 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. If it is missing, use `--with-apps` during setup to review and approve that dependency.
 
-    bash Wayland-Isolator-1.4.9-Revolution.sh --check
-    bash Wayland-Isolator-1.4.9-Revolution.sh
+    bash Wayland-Isolator-1.4.10-Revolution.sh --check
+    bash Wayland-Isolator-1.4.10-Revolution.sh
 
-For a managed 1.4.0 through 1.4.8 installation, stop all private sessions and close the manager when convenient and run `bash Wayland-Isolator-1.4.9-Revolution.sh --upgrade`. Use `--upgrade` instead of a fresh install if a previous managed release is installed. Finish the packaged session first. Upgrade checks the old files, leaves modified installations alone and attempts to restore the prior installation on failure. The original standalone project can stay on disk. Its session lock prevents two viewers from sharing a live profile.
+## Installer choices
+
+Run the matching Bash script without arguments. In a foreground terminal, choose a number and press Enter. If a file manager runs the script without a terminal, GTK 3 shows the same choices. The desktop must allow executable scripts to run. Enter or closing a confirmation cancels by default.
+
+- **Install fresh** asks before installing. On an existing managed installation it replaces the launcher and redetects the compositor. It preserves profiles, the app library, settings, installed apps and dependencies.
+- **Update** replaces the managed program from this installer and keeps the current compositor selection. It requires a managed installation. No release is downloaded.
+- **Uninstall** asks before removing only the managed launcher, menu entry, command and icon. Saved data, apps, dependencies and logs remain. The installed command’s `uninstall` action also asks for confirmation.
+
+Close this edition’s manager and stop its sessions before changing an installation. The installer refuses modified or unrecognized files. It never stops running sessions. On a replacement failure it attempts to put the old installation back.
+
+### Scripts and unattended use
+
+With neither a foreground terminal nor a usable graphical display, a menu request exits without making a selection. Use `--check` or `--readme` to inspect this installer. Use `--upgrade` (alias `--update`) for a managed update. Explicit `--fresh --yes` or `--uninstall --yes` (alias `--remove --yes`) confirms that operation without prompting. Existing scripts that run the installer with no action, installation options alone, or bare `--remove` should supply the explicit action and confirmation for unattended use. The installed command also accepts `uninstall --yes`.
+
+The confirmation flag never approves system package changes or other separate consent prompts. Use a terminal for assisted dependency installation. Runtime-only options such as `--local-x11` and `--local-schemas` remain separate. Add `--no-x11` to an install or update to skip optional X11 provisioning.
+
+The original standalone project can stay on disk. Existing private data and the project folder are retained.
 
 The app menu entry is **Wayland Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 

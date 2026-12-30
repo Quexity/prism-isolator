@@ -55,3 +55,4 @@ icon.svg
 install.py
 menu.desktop.in
 app/src/app_icons.py
+app/installer_ui.py

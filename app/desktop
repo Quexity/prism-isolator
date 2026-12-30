@@ -59,7 +59,8 @@ if cmd=="doctor":
     #%end
     sys.exit()
 if cmd=="uninstall":
-    os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove"])
+    if sys.argv[2:] not in ([],["--yes"]):sys.exit("Use uninstall [--yes]")
+    os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove",*sys.argv[2:]])
 if cmd not in ("start","open","manager","demo","menu-demo","status","stop","show","hide","worker","list"):
     sys.exit("Usage: revolution-isolated [manager|list|start|show|hide|status|stop|demo|doctor|uninstall] [session ID]")
 sys.path.insert(0,str(base/"src"))

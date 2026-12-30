@@ -7,3 +7,5 @@ The shared sources default to the specialized edition. Build.py filters #%specia
 For an offline test of log boundaries, redaction and YAML file selection, run `python3 -B test_diagnostics.py` from this source folder. The test uses temporary files and synthetic text.
 
 For offline registration, window verification and key delivery tests, run `python3 -B test_start.py` with Pillow installed.
+
+Run `python3 -B test_installer.py` to exercise consent, active locks, changed files, rollback and removal with a synthetic installation in a temporary home. The test requires no display or access to user profiles.

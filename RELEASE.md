@@ -1,31 +1,25 @@
-# Wayland Isolator 1.4.9 · Private candidate
+# Wayland Isolator 1.4.10 · Private installer candidate
 
-## Revolution edition
+Run either script with no arguments. A foreground terminal shows a numbered menu. When launched without a terminal, an available GTK 3 desktop shows native buttons, confirmations and a result dialog. Some file managers require choosing Run or marking the script executable. No usable terminal or display means a safe exit with instructions.
 
-**Start from the Sober menu** with Revolution already open. Select **Session hotkeys** or your Revolution entry in the viewer, tick **Close Sober before next F1**, then click **F1** once. Stay in the viewer. Use this only if F1 starts your macro and you want the current Sober window to close.
+- **Install fresh** requires confirmation. It replaces managed program files on an existing installation, redetects the compositor and keeps user data.
+- **Update** uses the version in the selected script, keeps the existing backend by default and requires a managed installation.
+- **Uninstall** requires confirmation. It removes the managed launcher, desktop entry, command and icon. The installed launcher's uninstall command also asks first.
+- Confirmations default to Cancel. All three actions retain profiles, presets, sessions, the app library, installed applications, logs and dependencies. Active installations, changed files and unknown program files block replacement or removal.
 
-The checkbox is off by default and clears after use. The viewer checks the two private Flatpak identities and window owners, requests a normal close and waits up to ten seconds for Sober to exit. It sends F1 to the same Revolution window. Ambiguous targets, missing ownership, a timeout or loss of viewer focus cancel the pending key. A close already sent cannot be recalled. There is no forced process termination. Revolution still selects the link and initiates the launch.
+## Scripted use
 
-The original F1 attached to an existing menu window and repeatedly failed screen recognition during the observed 20 seconds. No closure or new launch was observed before Stop. A subsequent retry after the reported 30-second timeout was not tested. This opt-in workaround covers the initial Start action. It does not change Revolution's automatic reconnect logic.
+- Read-only checks and help · `--check`, `--readme`, `--help`
+- Confirm a fresh install or replacement · `--fresh --yes`
+- Update · `--upgrade` or `--update`
+- Confirm removal · `--uninstall --yes` or `--remove --yes`
 
-## Both editions
+Previous unattended calls to bare scripts, installation options alone and bare removal flags need the explicit install or removal confirmation shown above. System package changes and assisted dependency installation still require their own interaction. The optional X11 setup and its opt-out are unchanged.
 
-- **App library → Remove from library** hides a registration across sessions, including startup. It keeps the installation, files, presets, registration ID and session settings. Running windows stay open.
-- **Restore…** reactivates a saved registration with its prior settings. To keep existing preferences, use Restore instead of importing a new copy. A replacement Flatpak with the same reference must be removed from the list first.
-- The manager and viewer use local desktop metadata, theme icons, installed Flatpak exports and validated local PNGs. Missing assets get a fallback icon. No remote artwork is fetched.
+## Scope
 
-The standard edition starts empty. The Revolution edition still requires the installed Sober Flatpak even if its entry is hidden. Revolution remains an optional manual import.
+Built from public 1.4.9 commit 1e89b38ec7b28f94f6e24dee4cf131eaf52846f9. Both editions remain independent. No changes to game handling, GPU, audio or profile formats. Tests use temporary homes and a private graphical display. No live installation or publishing.
 
-## Verification and limits
+## Verification
 
-- Disposable desktop entries, offline profiles and the viewer toolbar with official hotfix5 on standalone X11 and Weston Wayland. Sober exited normally, Revolution received Start and a replacement Sober process appeared. The replacement reported the expected offline network error. The initial window was an offline error dialog.
-- With hotfix6 on offline Weston, Sober closed and Start reached Revolution. Missing walks prevented startup. No confirmed game join, signed-in candidate test, automatic reconnect or multi-instance crash fix.
-- Both editions passed removal, manager restart, restoration and persistence checks. Tested installed Sober and imported Revolution icons, synthetic desktop metadata, malformed icon fallback and independent settings. Tested diagnostics for separate sessions with the default entry removed.
-- Source baseline is v1.4.8 commit ec23e8b33bc8e587c43361bd2a8f52c0580f04a3. No GPU, driver or audio changes.
-
-## If you choose to update
-
-Verify the SHA-256 manifest. Run the matching installer with `--check` first. Stop all sessions and close the manager before applying `--upgrade`. Keep a backup of the profile and catalogue. Older releases do not understand removed registrations and may show them again.
-
-- Revolution edition · `bash Wayland-Isolator-1.4.9-Revolution.sh --upgrade`
-- Standard edition · `bash Wayland-Isolator-1.4.9.sh --upgrade`
+Both scripts passed interactive terminal and native GTK 3 button tests with disposable homes. The GUI ran on a private Xvfb display with stdin disconnected. Tested cancellation by default, successful install and replacement, managed update, refusal with a real manager open, refusal on held session locks, rollback after a deliberately failed validation, uninstall via both entry points and retained data. A separate 1.4.9 upgrade test retained the registered Flatpak, session settings, profile marker and X11 runtime. Headless requests with no action failed safely. Actual file-manager execution and native Wayland dialogs were not tested.

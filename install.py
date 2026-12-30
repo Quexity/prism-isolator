@@ -13,31 +13,11 @@ icon=data/"icons/hicolor/scalable/apps"/(name+".svg")
 command=home/".local/bin/revolution-isolated"
 manifest=base/"installed.json"
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-def busy(p):
-    if not p.exists(): return False
-    with p.open("rb") as f:
-        try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: return True
-    return False
-if sys.argv[1:]==["remove"]:
-    if not manifest.is_file() or base.is_symlink(): sys.exit("No managed installation found.")
-    if busy(base/"desktop.lock"): sys.exit("Close the manager and stop all private sessions first.")
-    saved=json.loads(manifest.read_text())
-    if command.is_symlink() and command.readlink()==base/"desktop": command.unlink()
-    for p in (icon,entry):
-        if p.is_file() and digest(p)==saved[p.name]: p.unlink()
-        elif p.exists(): print("Keeping modified file",p)
-    # Never follow the symlink to logs or delete profile data.
-    for p in sorted(base.rglob("*"),key=lambda v:len(v.parts),reverse=True):
-        rel=str(p.relative_to(base))
-        if p.is_symlink() and rel=="logs": p.unlink()
-        elif p.is_dir() and not p.is_symlink():
-            if not any(p.iterdir()): p.rmdir()
-        elif rel in ("installed.json","desktop.lock","hide-request","show-request") or (
-                p.is_file() and not p.is_symlink() and saved.get(rel)==digest(p)): p.unlink()
-        else: print("Keeping modified file",p)
-    if not any(base.iterdir()): base.rmdir()
-    print("Desktop application removed. Profiles, logs and original project retained.")
+if sys.argv[1:] in (["remove"],["remove","--yes"]):
+    if (src/"app/installer_ui.py").is_file() and not manifest.exists():sys.path.insert(0,str(src/"app"))
+    from installer_ui import installed_remove
+    try:installed_remove(src/"install.py","--yes" in sys.argv[2:])
+    except (OSError,RuntimeError) as e:sys.exit(str(e))
     sys.exit()
 if "RI_BACKEND" not in os.environ:
     os.execv(sys.executable,[sys.executable,"-B",str(src/"__main__.py")]+sys.argv[1:])
@@ -46,6 +26,7 @@ for p in (base,entry,icon,command):
 if any(c in str(home) for c in '"$%\\`\n'): sys.exit("Unsupported character in home path")
 project=home/"Projects/revolution-isolated"
 state=project if (project/"isolate").is_file() else home/".local/state/revolution-isolated"
+if os.environ.get("RI_RETAIN_STATE"):state=Path(os.environ["RI_RETAIN_STATE"])
 helper=project/"deps/local/usr/bin/pasta"
 if not os.access(helper,os.X_OK): helper=data/"revolution-isolated-runtime/usr/bin/pasta"
 if not os.access(helper,os.X_OK): helper=Path(shutil.which("pasta") or "/usr/bin/pasta")

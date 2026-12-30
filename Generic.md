@@ -1,4 +1,4 @@
-# Wayland Isolator 1.4.9
+# Wayland Isolator 1.4.10
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,10 +6,26 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Wayland-Isolator-1.4.9.sh --check
-    bash Wayland-Isolator-1.4.9.sh
+    bash Wayland-Isolator-1.4.10.sh --check
+    bash Wayland-Isolator-1.4.10.sh
 
-The check is read-only. Use `--readme` for this guide. This edition provides no host audio or virtual microphone. To update this edition close its manager, stop its sessions and run `bash Wayland-Isolator-1.4.9.sh --upgrade`. It uses separate installations and profiles. It does not migrate data from other applications.
+## Installer choices
+
+Run the matching Bash script without arguments. In a foreground terminal, choose a number and press Enter. If a file manager runs the script without a terminal, GTK 3 shows the same choices. The desktop must allow executable scripts to run. Enter or closing a confirmation cancels by default.
+
+- **Install fresh** asks before installing. On an existing managed installation it replaces the launcher and redetects the compositor. It preserves profiles, the app library, settings, installed apps and dependencies.
+- **Update** replaces the managed program from this installer and keeps the current compositor selection. It requires a managed installation. No release is downloaded.
+- **Uninstall** asks before removing only the managed launcher, menu entry, command and icon. Saved data, apps, dependencies and logs remain. The installed command’s `uninstall` action also asks for confirmation.
+
+Close this edition’s manager and stop its sessions before changing an installation. The installer refuses modified or unrecognized files. It never stops running sessions. On a replacement failure it attempts to put the old installation back.
+
+### Scripts and unattended use
+
+With neither a foreground terminal nor a usable graphical display, a menu request exits without making a selection. Use `--check` or `--readme` to inspect this installer. Use `--upgrade` (alias `--update`) for a managed update. Explicit `--fresh --yes` or `--uninstall --yes` (alias `--remove --yes`) confirms that operation without prompting. Existing scripts that run the installer with no action, installation options alone, or bare `--remove` should supply the explicit action and confirmation for unattended use. The installed command also accepts `uninstall --yes`.
+
+The confirmation flag never approves system package changes or other separate consent prompts. Use a terminal for assisted dependency installation. Runtime-only options such as `--local-x11` and `--local-schemas` remain separate. Add `--no-x11` to an install or update to skip optional X11 provisioning.
+
+This edition provides no host audio or virtual microphone. Its installation and profiles stay separate from other editions.
 
 Open **Wayland Isolator** from the application menu. Use **App library** to choose a local file or project folder. Review the scope, name, version and launch command. Confirm to register the application. Use **Edit app** to enable automatic startup for the chosen session or leave it off for manual launch. Open the viewer and use **Open** in the sidebar. Running windows have Focus and Close controls.
 
