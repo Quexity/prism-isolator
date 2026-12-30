@@ -12,7 +12,9 @@ def private_command(key,row):
     raw=item/"payload"
     kind=row["kind"]
     #%special
-    if key=="sober": return ["bash","/lab/launch","game"],os.environ.copy()
+    if key=="sober":
+        require(not (ROOT/"sober-disabled").exists(),"Sober disabled")
+        return ["bash","/lab/launch","game"],os.environ.copy()
     #%end
     if kind=="folder": require(tree_hash(item/"project")==row["hash"],"Folder changed since import")
     else: require(digest(raw)==row["hash"],"File changed since import")
@@ -22,6 +24,15 @@ def private_command(key,row):
         out=sp.run(["flatpak","info","--user","--show-commit",ref],env=env,text=True,capture_output=True,timeout=10)
         require(out.returncode==0 and out.stdout.strip()==row["commit"],"Private Flatpak store or runtime unavailable")
         #%special
+        from catalog import CORDIAL_REF,CORDIAL_DIGEST
+        if ref==CORDIAL_REF and row.get("private_network") is True:
+            require(row["hash"]==CORDIAL_DIGEST,"Reimport an approved Cordial bundle")
+            require(os.environ.get("LAB_PRIVATE")=="1" and os.environ.get("DISPLAY")==":83"
+                    and os.readlink("/proc/self/ns/net")!=os.environ["OUTER_NETWORK"],"Private network unavailable")
+            return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
+                "--nosocket=wayland","--nosocket=fallback-x11","--socket=x11","--share=ipc","--share=network",
+                "--nodevice=all","--device=dri","--env=GDK_BACKEND=x11","--env=XDG_SESSION_TYPE=x11",
+                "--unset-env=WAYLAND_DISPLAY",ref],env
         if ref.split("/")[1]==REV:
             from catalog import TRUSTED
             require(row["hash"] in TRUSTED,"Revolution bundle integrity check failed")

@@ -1,4 +1,4 @@
-# Prism Isolator 1.4.12
+# Prism Isolator 1.4.13-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,8 +6,8 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Use a terminal in the directory containing the installer. Run as your regular user. This edition needs Sober from Flathub. Install fresh and Update automatically offer missing stable Sober. You must approve it separately, even with `--yes`. If needed, a second prompt asks to add the official Flathub user remote. Cancelling either prompt leaves Flatpak unchanged.
 
-    bash Prism-Isolator-1.4.12-Revolution.sh --check
-    bash Prism-Isolator-1.4.12-Revolution.sh
+    bash Prism-Isolator-1.4.13-experimental-Revolution.sh --check
+    bash Prism-Isolator-1.4.13-experimental-Revolution.sh
 
 ## Installer choices
 

@@ -86,8 +86,12 @@ if [[ $mode == start ]]; then
 fi
 if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
   #%special
-  scope=$(python3 -B dependencies.py sober)
-  [[ $scope == --user || $scope == --system ]]
+  if [[ -f "$(cat state-path)/catalog/sober-disabled" ]]; then
+    scope=disabled
+  else
+    scope=$(python3 -B dependencies.py sober)
+    [[ $scope == --user || $scope == --system ]]
+  fi
   args+=(--setenv SOBER_SCOPE "$scope")
   #%end
   if [[ -d /var/lib/flatpak ]]; then args+=(--ro-bind /var/lib/flatpak /var/lib/flatpak); fi

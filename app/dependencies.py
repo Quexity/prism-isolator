@@ -40,7 +40,10 @@ def approve(label,description):
     from installer_ui import interactive,read,TITLE,EDITION
     if interactive():
         print(description)
-        ok=read(label+"? [y/N] ") in ("yes","y")
+        if label=="Install Sober":print("Type skip to continue with Sober disabled.")
+        answer=read(label+"? [y/N] ")
+        if label=="Install Sober" and answer=="skip":return False
+        ok=answer in ("yes","y")
     else:
         hint="Sober needs separate approval. Rerun in a terminal or GTK desktop, or install stable org.vinegarhq.Sober from Flathub first."
         if not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):raise SystemExit(hint)
@@ -54,12 +57,17 @@ def approve(label,description):
         d.set_title(TITLE+" · "+EDITION+" · "+label)
         d.format_secondary_text(description)
         cancel=d.add_button("Cancel",Gtk.ResponseType.CANCEL)
+        if label=="Install Sober":d.add_button("Continue without Sober",11)
         d.add_button(label,Gtk.ResponseType.OK)
         d.set_default_response(Gtk.ResponseType.CANCEL)
         cancel.grab_focus()
-        try:ok=d.run()==Gtk.ResponseType.OK
+        try:
+            value=d.run()
+            if value==11 and label=="Install Sober":return False
+            ok=value==Gtk.ResponseType.OK
         finally:d.destroy()
     if not ok:raise SystemExit("Dependency setup cancelled. No Flatpak changes made.")
+    return True
 
 def change(*args):
     try:
@@ -72,7 +80,7 @@ def ensure(check=False):
     except Missing:
         if check:raise
     add=not official("--user","flathub")
-    approve("Install Sober","This edition requires stable org.vinegarhq.Sober (x86_64). Download and install it and required runtimes from official Flathub for your user account? It will remain installed if the launcher is removed.")
+    if not approve("Install Sober","Sober is the default client. Install stable org.vinegarhq.Sober (x86_64). Download and install it and required runtimes from official Flathub for your user account? It will remain installed if the launcher is removed."):return "disabled"
     if add:
         approve("Add Flathub","Also add the official Flathub remote named flathub for your user account? It will remain available for other Flatpak installs.\n\n"+SOURCE)
     # Recheck after all prompts, before either write. Never replace an existing app.

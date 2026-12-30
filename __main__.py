@@ -8,12 +8,13 @@ def run(src):
     #%special
     from dependencies import ensure
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 1.4.12 • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 1.4.13-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
     parser.add_argument("--install-system",action="store_true",help="preview missing native packages and require typed confirmation")
     #%special
+    parser.add_argument("--without-sober",action="store_true",help="install or update with Sober disabled")
     parser.add_argument("--with-apps",action="store_true",help="compatibility flag, the Sober offer is automatic")
     #%end
     actions=parser.add_mutually_exclusive_group()
@@ -90,7 +91,12 @@ def run(src):
     if not os.access("/dev/net/tun",os.R_OK|os.W_OK) or not list(Path("/dev/dri").glob("renderD*")):
         raise SystemExit("A usable GPU render node and /dev/net/tun are required. No permissions were changed.")
     #%special
-    print("Sober verified on Flathub",ensure(check=args.check or runtime_only))
+    project=Path.home()/"Projects/revolution-isolated"
+    state=project if (project/"isolate").is_file() else Path.home()/".local/state/revolution-isolated"
+    if upgrade.present():state=Path((upgrade.base/"state-path").read_text())
+    disabled=args.without_sober or (state/"catalog/sober-disabled").exists()
+    if disabled:print("Sober disabled. Other clients are manual imports.")
+    elif ensure(check=args.check or runtime_only)=="disabled":disabled=True
     #%end
     if runtime_only:
         print("Local Weston is available for the next launch. Run --upgrade separately to upgrade the application.")
@@ -102,6 +108,10 @@ def run(src):
     cmd=[sys.executable,"-B",str(src/"install.py")]
     env=dict(os.environ,RI_BACKEND=selected)
     env.pop("RI_RETAIN_STATE",None)
+    env.pop("RI_SETUP_DISABLED",None)
+    #%special
+    if disabled:env["RI_SETUP_DISABLED"]="1"
+    #%end
     if replacing:
         upgrade.replace(src,cmd,env)
     else: sp.run(cmd,check=True,env=env)

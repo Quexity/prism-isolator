@@ -9,6 +9,7 @@ esac
 [[ ${XDG_RUNTIME_DIR:-} == "/run/user/$UID" && -f "$XDG_RUNTIME_DIR/lab.xauth" ]]
 export XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth"
 source /lab/options
+[[ $game_scope != disabled && ! -e /catalog/sober-disabled ]] || exit 1
 # xdg-open is a dispatch request. Do not keep flatpak-spawn waiting for the
 # lifetime of the client or report a later game close as a launch failure.
 exec python3 -IB - "${f[@]}" "$game_scope" --branch=stable --arch=x86_64 --command=sober "$game" -- "$1" <<'PY'

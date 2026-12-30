@@ -46,7 +46,7 @@ if mode in ("status","stop"):
 if not managed: stop.unlink(missing_ok=True)
 if mode=="start":
     #%special
-    running=sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
+    running=[] if (Path(Path("state-path").read_text())/"catalog/sober-disabled").exists() else sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
     #%end
     from catalog import Registry
     registry=Registry(Path(Path("state-path").read_text())/"catalog",

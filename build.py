@@ -3,7 +3,7 @@
 import base64,hashlib,io,os,re,sys,zipfile,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-NAME="Prism-Isolator-1.4.12"
+NAME="Prism-Isolator-1.4.13-experimental"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
  "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
  "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
@@ -52,8 +52,10 @@ def render(name,text,specific):
                         ("revolution-","wayland-isolator-"),(".revolution-runtime",".wayland-isolator-runtime")):
             text=text.replace(old,new)
         for i,line in enumerate(text.splitlines(),1):
-            if re.search(r"sober|revo|vinegarhq|roblox|flathub|patreon|discord|macro|bee swarm|gameplay|\bgame\b",line,re.I):
+            if re.search(r"cordial|sober|revo|vinegarhq|roblox|flathub|patreon|discord|macro|bee swarm|gameplay|\bgame\b",line,re.I):
                 raise ValueError(f"Edition leak {name}:{i} {line[:96]}")
+    if name in ("menu.desktop.in","app/src/manager.py","app/src/viewer.py"):
+        text=text.replace("Prism Isolator","Prism Isolator Experimental")
     if name.endswith(".py") or name=="app/desktop":compile(text,name,"exec")
     if text.startswith(("#!/bin/bash","#!/bin/sh")):subprocess.run(["bash","-n"],input=text,text=True,check=True)
     return text.encode()
@@ -67,7 +69,7 @@ def pack(mapping):
 
 def script(payload):
     header="""#!/usr/bin/env bash
-# Prism Isolator 1.4.12 • self-contained user installer
+# Prism Isolator 1.4.13-experimental • self-contained user installer
 set -euo pipefail
 umask 077
 if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
@@ -100,10 +102,9 @@ def main():
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
     assert len(names)==len(src)==60 and SPECIAL<=set(names)
-    if len(sys.argv)>3 or (len(sys.argv)==3 and sys.argv[2]!="--experimental"):
-        raise SystemExit("Usage: python3 build.py OUTPUT [--experimental]")
-    if len(sys.argv)==3:
-        src["app/src/sessions.py"]=src["app/src/sessions.py"].replace("MULTI_SESSION=False","MULTI_SESSION=True")
+    if len(sys.argv)>2:
+        raise SystemExit("Usage: python3 build.py OUTPUT")
+    assert "MULTI_SESSION=True" in src["app/src/sessions.py"]
     icon=(ROOT/"icon.png").read_bytes()
     output={}
     for specific in (False,True):

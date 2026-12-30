@@ -65,6 +65,12 @@ exec /run/current-system/sw/bin/prism-env python3 -B "$launcher" "$@"
     records={str(p.relative_to(base)):digest(p) for p in base.rglob("*") if p.is_file() and not p.is_symlink()}
     records.update({p.name:digest(p) for p in (entry,icon)})
     manifest.write_text(json.dumps(records,indent=2))
+    #%special
+    if os.environ.get("RI_SETUP_DISABLED")=="1":
+        sys.path.insert(0,str(base/"src"))
+        from catalog import set_sober
+        set_sober(state/"catalog",False)
+    #%end
 except BaseException:
     for p in reversed(created):
         if p==base: shutil.rmtree(base)

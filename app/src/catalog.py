@@ -4,6 +4,17 @@ from pathlib import Path
 #%special
 SOBER="org.vinegarhq.Sober"
 REV="com.revolutionmacro.RevolutionMacro"
+CORDIAL_REF="app/io.github.luohoa97.Cordial/x86_64/stable"
+CORDIAL_DIGEST="fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee"
+
+def set_sober(root,enabled):
+    marker=root/"sober-disabled"
+    if enabled:marker.unlink(missing_ok=True)
+    else:
+        root.mkdir(mode=0o700,exist_ok=True,parents=True)
+        require(not root.is_symlink() and stat.S_IMODE(root.stat().st_mode)==0o700,"Unsafe app library path")
+        with tempfile.NamedTemporaryFile(dir=root,delete=False) as flag:pass
+        os.replace(flag.name,marker)
 # Only these locally verified release assets may use the optional private helper.
 TRUSTED={
     "ed2785143d1b6852978c7802f862cfe947a185ac0a265982fd3dac57bd0d4807":"v0.9d-hotfix5",
@@ -55,6 +66,9 @@ def read_rows(root,prefs=None,fresh=False,include_removed=False):
     #%special
     require(isinstance(rows,dict) and "sober" in rows and all(re.fullmatch("sober|[0-9a-f]{32}",k) for k in rows),"Invalid registry")
     #%generic require(isinstance(rows,dict) and all(re.fullmatch("[0-9a-f]{32}",k) for k in rows),"Invalid registry")
+    #%end
+    #%special
+    if not include_removed and (root/"sober-disabled").exists():rows.pop("sober",None)
     #%end
     if not include_removed:rows={k:r for k,r in rows.items() if not r.get("removed")}
     if prefs:
@@ -154,6 +168,9 @@ class Registry:
         return {k:r for k,r in read_rows(self.root,self.prefs,self.fresh,True).items() if r.get("removed")}
     def stamp(self):
         files=[self.root/"apps.json"]
+        #%special
+        files.append(self.root/"sober-disabled")
+        #%end
         if self.prefs: files.append(self.prefs/"apps.json")
         return tuple(f.stat().st_ino if f.exists() else None for f in files)
     def update_settings(self,key,row):
@@ -246,6 +263,10 @@ class Registry:
                 command=["flatpak","run","--user",ref]
                 scope="Private user Flatpak store · checks your account’s installation policy · no normal desktop entry"
                 #%special
+                if ref==CORDIAL_REF and info["hash"]==CORDIAL_DIGEST:
+                    info["version"]="0.37.8 · experimental"
+                    info["private_network"]=True
+                    scope="Cordial experimental · allow network via the private session and GPU rendering. No host sign-in link forwarding. Updates and game downloads remain under client control."
                 if ref.split("/")[1]==REV:
                     require(info["hash"] in TRUSTED,"Unsupported Revolution bundle. The private helper requires an official hotfix5 or hotfix6 bundle with a matching SHA-256.")
                     info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]

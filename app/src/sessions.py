@@ -7,7 +7,7 @@ BASE=Path(__file__).resolve().parent.parent
 STATE=Path((BASE/"state-path").read_text())
 POOL=STATE/"sessions-v1"
 # Build-time channel setting. Never use an environment or per-profile override.
-MULTI_SESSION=False
+MULTI_SESSION=True
 NOTICE="Multi account not available in stable build - Coming soon"
 DEFAULT="default"
 ENTRY=BASE/"desktop"

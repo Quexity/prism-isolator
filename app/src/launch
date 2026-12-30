@@ -2,6 +2,7 @@
 set -euo pipefail
 [[ ${LAB_PRIVATE:-} == 1 && $DISPLAY == :83 && -f /lab/options ]]
 source /lab/options
+if [[ $1 != macro ]]; then [[ $game_scope != disabled && ! -e /catalog/sober-disabled ]] || exit 1; fi
 case $1 in
  macro) bash /lab/backend; exec "${rev[@]}" --branch=master --arch=x86_64 --command=revolution-macro "$macro";;
  game) exec "${f[@]}" "$game_scope" --branch=stable --arch=x86_64 --command=sober --file-forwarding "$game" --;;

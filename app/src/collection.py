@@ -127,6 +127,26 @@ def manage(parent):
             if d.run()==Gtk.ResponseType.OK:reload(registry.restore(items.get_active_id()))
         finally:d.destroy()
     restore_button=button(bar,"Restore…",restore)
+    #%special
+    toggle=Gtk.CheckButton(label="Enable Sober for all sessions")
+    toggle.set_active(not (registry.root/"sober-disabled").exists())
+    toggle.set_tooltip_text("Keeps installed files, startup preferences and running windows. Restart the private session to apply all changes.")
+    def switch_sober(button):
+        from catalog import set_sober
+        enabled=button.get_active()
+        try:
+            if enabled:
+                from dependencies import sober_scope
+                sober_scope()
+            set_sober(registry.root,enabled)
+            reload()
+            report.set_text("Restart the private session to apply. Removed entries still require Restore.")
+        except Exception as e:
+            with button.handler_block(handler):button.set_active(not enabled)
+            error(e)
+    handler=toggle.connect("toggled",switch_sober)
+    body.add(toggle)
+    #%end
     reload()
 
     report=Gtk.Label(label="•  Opens at startup",ellipsize=3,xalign=0,max_width_chars=48)

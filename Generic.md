@@ -1,4 +1,4 @@
-# Prism Isolator 1.4.12
+# Prism Isolator 1.4.13-experimental
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -6,8 +6,8 @@ A Linux session manager for trusted local applications. Starts with an empty App
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Prism-Isolator-1.4.12.sh --check
-    bash Prism-Isolator-1.4.12.sh
+    bash Prism-Isolator-1.4.13-experimental.sh --check
+    bash Prism-Isolator-1.4.13-experimental.sh
 
 ## Installer choices
 
