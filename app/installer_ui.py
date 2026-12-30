@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Prism Isolator 1.4.13-experimental"
+TITLE="Prism Isolator 2.0.1-experimental"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "

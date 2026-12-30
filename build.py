@@ -3,7 +3,7 @@
 import base64,hashlib,io,os,re,sys,zipfile,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-NAME="Prism-Isolator-1.4.13-experimental"
+NAME="Prism-Isolator-2.0.1-experimental"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
  "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
  "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
@@ -69,7 +69,7 @@ def pack(mapping):
 
 def script(payload):
     header="""#!/usr/bin/env bash
-# Prism Isolator 1.4.13-experimental • self-contained user installer
+# Prism Isolator 2.0.1-experimental • self-contained user installer
 set -euo pipefail
 umask 077
 if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
