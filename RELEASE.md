@@ -1,7 +1,7 @@
-# Prism Isolator 1.4.12
-Private stable candidate for Linux x86_64
+# Prism Isolator 2.0.0 – Beta 1
+First public beta from the stable branch, for Linux x86_64. This is the reversioned 1.4.12 tested candidate, with experimental features excluded. Native distro validation remains in progress.
 
-Use Prism-Isolator-1.4.12.sh for the empty Standard edition or Prism-Isolator-1.4.12-Revolution.sh for Prism Isolator (Revolution edition). Keep your current edition when upgrading. Stop all of its sessions and close its manager before Update. Existing profiles, catalogues, desktop IDs, commands and session identities are retained. Neither installer updates a running session. Existing paths keep their previous names.
+Use Prism-Isolator-2.0.0.sh for the empty Standard edition or Prism-Isolator-2.0.0-Revolution.sh for Prism Isolator (Revolution edition). Keep your current edition when upgrading. Stop all of its sessions and close its manager before Update. Existing profiles, catalogues, desktop IDs, commands and session identities are retained. Neither installer updates a running session. Existing paths keep their previous names.
 
 Stable shows Default and the notice “Multi account not available in stable build - Coming soon”. Other saved and archived profiles remain on disk. The two editions share a stable worker lock in the user’s graphical login. Wayland is the default. Standalone X11 remains optional.
 
