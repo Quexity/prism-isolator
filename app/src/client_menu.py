@@ -1,5 +1,5 @@
 """Viewer-only persistent client selection. Applies at a private restart."""
-import re
+import os,re,stat
 from catalog import approved
 
 def choice(prefs):
@@ -8,6 +8,17 @@ def choice(prefs):
     except FileNotFoundError:return "sober"
     except (OSError,UnicodeError):return "none"
     return value if re.fullmatch("sober|[a-f0-9]{32}",value) else "none"
+
+def autoplay(prefs,key):
+    """Bind consent to the selected registration in this session only."""
+    if not prefs or not re.fullmatch("[a-f0-9]{32}",key):return False
+    try:
+        fd=os.open(prefs/"cordial-play",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as f:
+            s=os.fstat(f.fileno())
+            return (stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_nlink==1
+                    and (s.st_mode & 0o022)==0 and f.read(33)==key.encode("ascii"))
+    except OSError:return False
 
 def available(registry,scope):
     rows=registry.rows()
@@ -24,12 +35,29 @@ def attach(win,side,registry,current,scope,restart):
     pick=Gtk.ComboBoxText()
     side.add(pick)
     pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
+    play=Gtk.CheckButton(label="Auto-play public links")
+    play.set_tooltip_text("Let Revolution launch public places directly in Cordial for this session. Download Roblox in Cordial first.")
+    play.set_no_show_all(True)
+    play.set_active(autoplay(registry.prefs,current))
+    def toggle(button):
+        try:
+            if button.get_active() and current not in available(registry,scope):raise ValueError()
+            ss.atomic(registry.prefs/"cordial-play",current if button.get_active() else "")
+        except (ValueError,OSError):
+            with button.handler_block(play_handler):button.set_active(autoplay(registry.prefs,current))
+            err=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.CLOSE,
+                text="Could not save the automatic Play preference for this session.")
+            err.run()
+            err.destroy()
+    play_handler=play.connect("toggled",toggle)
+    side.add(play)
     last=[None]
     def update():
         stamp=registry.stamp()
         if stamp==last[0]:return
         last[0]=stamp
         items=available(registry,scope)
+        play.set_visible(bool(registry.prefs and current!="sober" and current in items))
         with pick.handler_block(handler):
             pick.remove_all()
             if current not in items:

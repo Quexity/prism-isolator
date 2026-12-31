@@ -1,10 +1,18 @@
-# Prism Isolator 2.0.2-experimental
+# Prism Isolator 2.0.3-experimental
 
 Private Linux x86_64 test build. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
-## Changes since 2.0.1-experimental
+## Changes since 2.0.2-experimental
 
-The Revolution edition now keeps Cordial’s builds, profiles, settings and cache in four persistent directories per session. The verified bundle still runs with Flatpak sandbox restrictions. Standard has only the version change.
+The Revolution viewer has a per-session **Auto-play public links** checkbox. Select Cordial first. Prepare the game build and profile using **Open app**. Enable the checkbox to let a verified Revolution public-place request invoke `cordial-shell --play --place-id N`. Cordial performs its normal Play action. No click simulation, ticket forwarding, profile overrides or changes to ordinary launches. The setting starts off and is tied to the current client registration. Other sessions keep their own preferences. Standard only changes version.
+
+In an isolated test of hotfix5, F1 launched the real Cordial 0.37.8 game runtime with the option enabled. Without it, the launcher owned the visible window. With it, the verified owner was `cordial-run` and the X11 class identified Cordial. Revolution’s Linux diagnostic reported Sober absent while this window was present. The macro still waited for Sober. Hotfix6 stopped at its missing-walks check offline.
+
+This addresses the waiting banner. Revolution may still wait for Sober, retry or close the client if it does not recognize Cordial. Stop the macro if this happens. Neither an authenticated game join nor automatic reconnect has been verified.
+
+## Retained from 2.0.2-experimental
+
+The Revolution edition keeps Cordial’s builds, profiles, settings and cache in four persistent directories per session. The verified bundle still runs with Flatpak sandbox restrictions.
 
 Use Update after closing the manager and stopping sessions. Keep the same profile. Files already discarded by the old sandbox cannot be recovered. A first download and sign-in may be needed in each profile. The host keyring stays isolated, so Cordial’s Automatic setting may save sign-ins in a plain file accessible to your Linux user. Protect your backups.
 

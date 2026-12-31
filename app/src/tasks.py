@@ -28,6 +28,13 @@ def cordial_storage():
         ensure(path)
         flags.extend(["--filesystem=~/"+str(path.relative_to(home)),f"--env=XDG_{name.upper()}_HOME={path}"])
     return flags
+
+def place_args(place,key,prefs):
+    from client_menu import autoplay
+    match=re.fullmatch(r"roblox://experiences/start[?]placeId=([1-9][0-9]{0,18})",place)
+    require(match,"Invalid client request")
+    # Cordial ADR-058. A bare URI only queues a link in the launcher.
+    return ["--play","--place-id",match[1]] if autoplay(prefs,key) else [place]
 #%end
 
 def private_command(key,row):
@@ -186,10 +193,9 @@ class Tasks:
         #%special
         if place:
             from catalog import approved
-            require(approved(row) and os.getenv("RI_CLIENT")==key and
-                    re.fullmatch(r"roblox://experiences/start[?]placeId=[1-9][0-9]{0,18}",place),"Invalid client request")
+            require(approved(row) and os.getenv("RI_CLIENT")==key,"Invalid client request")
             cmd.insert(-1,"--command=cordial-shell")
-            cmd.append(place)
+            cmd.extend(place_args(place,key,Path("/ri-prefs")))
         #%end
         child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child

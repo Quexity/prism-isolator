@@ -125,3 +125,30 @@ with tempfile.TemporaryDirectory() as td:
     except ValueError:pass
     else:raise AssertionError("accepted outer network namespace")
 print("PASS pinned session-only storage, independent profiles, offline reuse and link rejection")
+
+# Only a verified, canonical public place and this session's exact opt-in
+# may request the CLI equivalent of pressing Play.
+with tempfile.TemporaryDirectory() as td:
+    prefs=Path(td)
+    other=prefs/"other"
+    other.mkdir()
+    opt=prefs/"cordial-play"
+    assert tasks.place_args(public,key,prefs)==[public]
+    opt.write_text(key)
+    opt.chmod(0o600)
+    assert tasks.place_args(public,key,prefs)==["--play","--place-id","123"]
+    assert tasks.place_args(public,key,other)==[public]
+    assert tasks.place_args(public,"b"*32,prefs)==[public]
+    for bad in ("",public+"&ticket=invalid",public+"\n",public+"&other=1","--play",
+                public+"0"*20,public.replace("123","0"),public.replace("123","-1")):
+        try:tasks.place_args(bad,key,prefs)
+        except ValueError:pass
+        else:raise AssertionError("invalid launch argument accepted")
+    for marker in ("",key+"\n","sober",key+"0"):
+        opt.write_text(marker)
+        assert tasks.place_args(public,key,prefs)==[public]
+    opt.unlink()
+    (other/"cordial-play").write_text(key)
+    opt.symlink_to(other/"cordial-play")
+    assert tasks.place_args(public,key,prefs)==[public]
+print("PASS public place Play opt-in, cancellation, malformed links, linked and mismatched preferences")
