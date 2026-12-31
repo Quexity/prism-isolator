@@ -1,10 +1,14 @@
-# Prism Isolator 2.0.8-experimental
+# Prism Isolator 2.0.9-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## User-approved Revolution bundles
+
+In App Library, select the newer Revolution bundle and choose **Approve Revolution integration**. Review its ref, digest and commit. This enables private network, GPU, private Sober data and the existing scoped sign-in and client routing for that exact registration. Restart affected sessions before using it. Revoke in the same menu and end running sessions to remove permissions already granted to running apps. New or changed bundles require their own approval.
 
 ## X11 macro recognition (2.0.6)
 

@@ -233,6 +233,22 @@ with tempfile.TemporaryDirectory() as td:
             for digest in catalog.TRUSTED:
                 with patch.object(tasks,"digest",return_value=digest), patch("tasks.Path.touch"):
                     assert tasks.private_command(key,dict(row,hash=digest))[0]==["bash","/lab/launch","macro"]
+            expected=catalog.revolution_identity(row)
+            with patch.object(catalog,"isolated",return_value=b"wrong commit"):
+                try:registry.approve_revolution(key,expected,True)
+                except ValueError:pass
+                else:raise AssertionError("Approved mismatched deployment")
+            assert not catalog.approved_revolution(registry.rows()[key])
+            with patch.object(catalog,"isolated",return_value=commit.encode()):
+                registry.approve_revolution(key,expected,True)
+            granted=registry.rows()[key]
+            assert catalog.approved_revolution(granted)
+            for field in ("commit","hash","ref"):
+                assert not catalog.approved_revolution(dict(granted,**{field:"d"*64}))
+            with patch("tasks.Path.touch"):
+                assert tasks.private_command(key,granted)[0]==["bash","/lab/launch","macro"]
+            registry.approve_revolution(key,expected,False)
+            assert "--unshare=network" in tasks.private_command(key,registry.rows()[key])[0]
             (registry.root/key/"payload").write_bytes(b"changed")
             try:
                 tasks.private_command(key,row)

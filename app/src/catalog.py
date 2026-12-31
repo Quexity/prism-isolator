@@ -29,6 +29,17 @@ TRUSTED={
     "2e9b582f0a97f6d177038cc177019999d9b7dc3fa998151cf5d5691a35da358b":"v0.9d-hotfix6",
 }
 #%end
+#%special
+REV_REF=f"app/{REV}/x86_64/master"
+
+def revolution_identity(row):
+    return {field:row.get(field) for field in ("ref","hash","commit")}
+
+def approved_revolution(row):
+    if row.get("ref")!=REV_REF or row.get("removed"):return False
+    if row.get("hash") in TRUSTED:return True
+    return all(re.fullmatch("[0-9a-f]{64}",row.get(field) or "") for field in ("hash","commit")) and row.get("revolution_approval")==revolution_identity(row)
+#%end
 SPEC={"flatpak":".flatpak","deb":".deb","appimage":".AppImage","py":".py"}
 def require(ok,why):
     if not ok: raise ValueError(why)
@@ -207,6 +218,25 @@ class Registry:
         require(isolated(cmd+["flatpak","info","--user","--show-commit",CORDIAL_REF]).decode().strip()==CORDIAL_COMMIT,
                 "Private deployment verification failed")
         return row
+    def approve_revolution(self,key,expected,enabled):
+        with self.locked():
+            rows=read_rows(self.root,include_removed=True)
+            row=rows.get(key,{})
+            require(re.fullmatch("[a-f0-9]{32}",key) and row.get("ref")==REV_REF
+                    and not row.get("removed") and revolution_identity(row)==expected,"Registration changed or unavailable")
+            if enabled:
+                item=self.root/key
+                payload=item/"payload"
+                store=item/"store"
+                require(not any(p.is_symlink() for p in (item,payload,store)) and
+                        payload.is_file() and digest(payload)==row["hash"],"Changed application bundle")
+                cmd=box()+["--ro-bind",str(store),"/store","--setenv","FLATPAK_USER_DIR","/store"]
+                require(isolated(cmd+["flatpak","info","--user","--show-commit",REV_REF]).decode().strip()==row["commit"],
+                        "Private deployment verification failed")
+                row["revolution_approval"]=expected
+            else:
+                row.pop("revolution_approval",None)
+            self.save(rows)
     def approve_client(self,key,enabled):
         with self.locked():
             rows=read_rows(self.root,include_removed=True)

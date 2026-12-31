@@ -167,6 +167,31 @@ def manage(parent):
         row=registry.rows().get(choose.get_active_id(),{})
         permission.set_visible(row.get("ref")==CORDIAL_REF)
         permission.set_label(("Revoke" if row.get("private_network") else "Approve")+" Cordial network and GPU access…")
+    def revolution_permissions():
+        from catalog import approved_revolution,revolution_identity
+        key=choose.get_active_id()
+        row=registry.rows()[key]
+        grant=not approved_revolution(row)
+        action="Approve" if grant else "Revoke"
+        detail=("Trust this exact imported bundle? Its official provenance has not been verified. "
+                "It can use private networking, GPU and private Sober data, and request scoped browser sign-in and client launch. "
+                "Ref: "+row["ref"]+"\nSHA-256: "+row["hash"]+"\nCommit: "+row["commit"]
+                if grant else "End every running session using this bundle to remove active permissions.")
+        if ask(action+" Revolution integration",detail,action):
+            try:
+                registry.approve_revolution(key,revolution_identity(row),grant)
+                reload(key)
+                report.set_text("Restart affected private sessions to apply.")
+            except Exception as e:error(e)
+    rev_permission=button(body,"Revolution integration…",revolution_permissions)
+    rev_permission.set_no_show_all(True)
+    def revolution_label(*_):
+        from catalog import REV_REF,TRUSTED,approved_revolution
+        row=registry.rows().get(choose.get_active_id(),{})
+        rev_permission.set_visible(row.get("ref")==REV_REF and row.get("hash") not in TRUSTED)
+        rev_permission.set_label(("Revoke" if approved_revolution(row) else "Approve")+" Revolution integration…")
+    choose.connect("changed",revolution_label)
+    revolution_label()
     choose.connect("changed",permission_label)
     permission_label()
     #%end

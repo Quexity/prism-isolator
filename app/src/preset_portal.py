@@ -2,7 +2,7 @@
 import configparser, os, re, time, secrets, sys
 from pathlib import Path
 from gi.repository import Gio,GLib
-from catalog import REV,TRUSTED,read_rows
+from catalog import REV,approved_revolution,read_rows
 from presets import request,answer,inbox
 
 runtime=Path(os.environ["XDG_RUNTIME_DIR"])
@@ -34,7 +34,7 @@ def trusted(sender):
         if info['Application']['name']!=REV:return False
         instance=info['Instance']
         for key,row in read_rows(Path('/catalog')).items():
-            if (row.get('hash') in TRUSTED and instance['app-commit']==row['commit']
+            if (approved_revolution(row) and instance['app-commit']==row['commit']
                 and instance['app-path'].startswith('/catalog/'+key+'/store/app/'+REV+'/')):
                 return True
     except (GLib.Error,OSError,KeyError,ValueError,configparser.Error):pass

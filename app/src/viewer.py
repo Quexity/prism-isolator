@@ -256,7 +256,7 @@ def gui():
     route.set_tooltip_text("Select an app to briefly focus its private window, send a key and return to the previous private window. Global listeners can also observe X11 events.")
     keybar.pack_start(route,False,False,0)
     #%special
-    from catalog import REV,TRUSTED
+    from catalog import REV,approved_revolution
     fresh=Gtk.CheckButton(label="Close Sober before next F1")
     fresh.set_no_show_all(True)
     fresh.set_can_focus(False)
@@ -266,7 +266,7 @@ def gui():
         if mode!="start" or "sober" not in feedback.rows or "sober" not in feedback.records:return
         for key,row in feedback.rows.items():
             if (key in feedback.records and route.get_active_id() in ("session",key)
-                    and row.get("hash") in TRUSTED and row.get("ref")=="app/"+REV+"/x86_64/master"):
+                    and approved_revolution(row)):
                 return key
     route.connect("changed",lambda *_:fresh.set_active(False))
     #%end
@@ -277,7 +277,7 @@ def gui():
         # Use the normal down/up path only when that verified client has focus.
         if choice=="session" and mode=="start" and focused:
             row=feedback.rows.get(focused,{})
-            return row.get("hash") in TRUSTED and row.get("ref")=="app/"+REV+"/x86_64/master"
+            return approved_revolution(row)
         #%end
         return choice=="focus"
     def tap(b,number):

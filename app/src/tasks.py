@@ -3,7 +3,7 @@ import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
 from diagnostics import emit
 #%special
-from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, TRUSTED
+from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, approved_revolution
 #%generic from catalog import read_rows, digest, tree_hash, require, clean, box
 #%end
 ROOT=Path("/catalog")
@@ -62,7 +62,7 @@ def private_command(key,row):
                 "--nosocket=wayland","--nosocket=fallback-x11","--socket=x11","--share=ipc","--share=network",
                 "--nodevice=all","--device=dri","--env=GDK_BACKEND=x11","--env=XDG_SESSION_TYPE=x11",
                 "--unset-env=WAYLAND_DISPLAY",*storage,ref],env
-        if ref==f"app/{REV}/x86_64/master" and row["hash"] in TRUSTED:
+        if approved_revolution(row):
             (Path(os.environ["XDG_RUNTIME_DIR"])/"wi-chooser-ready").touch()
             return ["bash","/lab/launch","macro"],env
         #%end

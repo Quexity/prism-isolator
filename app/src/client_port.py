@@ -1,7 +1,7 @@
 """Session-local receiver for the selected alternative. No URI, shell or token channel."""
 import configparser,os,re,socket,struct,threading,time
 from pathlib import Path
-from catalog import REV,TRUSTED,approved,read_rows,CORDIAL_REF
+from catalog import REV,approved_revolution,approved,read_rows,CORDIAL_REF
 from ownership import belongs
 from tasks import ROOT
 
@@ -33,7 +33,7 @@ def serve(dash):
                     if not re.fullmatch(rb"open|close|place [1-9][0-9]{0,18}",msg):continue
                     rows=read_rows(ROOT)
                     callers=[dash.tasks.running.get(k) for k,r in rows.items()
-                        if r.get("ref")=="app/"+REV+"/x86_64/master" and r.get("hash") in TRUSTED
+                        if approved_revolution(r)
                         and verified(pid,dash.tasks.running.get(k),REV,r["commit"])]
                     if len(callers)!=1 or not approved(rows.get(key,{})):continue
                     ok=route(dash,key,rows[key],msg.decode("ascii"),callers[0])

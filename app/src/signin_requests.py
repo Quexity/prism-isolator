@@ -1,7 +1,7 @@
 """Private namespace only. Authorize a single live descendant of the trusted app."""
 import os,re,socket,struct,time,secrets
 from pathlib import Path
-from catalog import REV,TRUSTED,read_rows
+from catalog import REV,approved_revolution,read_rows
 
 from ownership import belongs
 
@@ -29,7 +29,7 @@ class Requests:
             pid,uid,_=struct.unpack("3i",client.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
             if uid!=os.getuid(): return b""
             for key,row in read_rows(Path("/catalog")).items():
-                if not row.get("ref","").startswith("app/"+REV+"/") or row.get("hash") not in TRUSTED: continue
+                if not approved_revolution(row): continue
                 app=self.tasks.running.get(key)
                 if app and belongs(pid,app):
                     token=secrets.token_hex(16)

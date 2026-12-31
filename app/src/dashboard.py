@@ -4,7 +4,7 @@ import time,re,os,stat
 from PIL import Image
 from pathlib import Path
 #%special
-from catalog import read_rows, REV, TRUSTED
+from catalog import read_rows, REV, approved_revolution
 #%generic from catalog import read_rows
 #%end
 from ownership import belongs
@@ -143,7 +143,7 @@ class Dashboard:
             row=read_rows(root)[key]
             # The pinned bundle has a PNG icon even when its window has none.
             # Decode inside the guest, send only the same fixed-size raw pixels.
-            if row.get("hash") in TRUSTED and row.get("ref")=="app/"+REV+"/x86_64/master":
+            if approved_revolution(row):
                 store=root/key/"store"
                 icon=(store/row["ref"]/row["commit"]/"files/share/icons/hicolor/128x128/apps"/(REV+".png")).resolve(strict=True)
                 if icon.is_relative_to(store) and icon.is_file() and icon.stat().st_size<=2**20:
@@ -176,8 +176,8 @@ class Dashboard:
         rows=read_rows(Path("/catalog"))
         row=rows.get(key,{})
         process=self.tasks.running.get(key)
-        if (self.pending or "sober" not in rows or row.get("hash") not in TRUSTED
-                or row.get("ref")!="app/"+REV+"/x86_64/master" or not process or process.poll() is not None):
+        if (self.pending or "sober" not in rows or not approved_revolution(row)
+                or not process or process.poll() is not None):
             self.tasks.report("Open one trusted Revolution window and one Sober window first")
             return
         apps=self.instances()
