@@ -1,7 +1,7 @@
 """Offline policy, channel and platform regressions. Never contacts a service."""
 import os, sys, tempfile, json, subprocess as sp, fcntl, shutil
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from contextlib import redirect_stdout
 from io import StringIO
 sys.dont_write_bytecode=True
@@ -94,3 +94,29 @@ with patch("pathlib.Path.is_socket",return_value=False),patch("shutil.which",ret
 assert all(item in out.getvalue() for item in ("system D-Bus","xdg-dbus-proxy","libmalcontent"))
 for m in ("apt-get","dnf","pacman","zypper"):assert rt.plan(m,["weston"])[0]==m
 print("PASS mocked layering consent, pending, invalid deployment, missing policy services and package routes")
+
+import runtime
+from types import SimpleNamespace
+def app_filter_check(xml, code=0, installed=False):
+    fake_path=Mock()
+    fake_path.is_file.return_value=installed
+    fake_path.is_socket.return_value=True
+    with patch.object(p,"Path",return_value=fake_path), patch("shutil.which",return_value="/usr/bin/gdbus"), \
+         patch.object(p.sp,"run",return_value=SimpleNamespace(returncode=code,stdout=xml)) as probe:
+        result=p.missing_app_filter()
+        if installed:probe.assert_not_called()
+        return result
+account='<interface name="org.freedesktop.Accounts.User"/>'
+app_filter=f'<interface name="{p.APP_FILTER}"/>'
+assert app_filter_check(f"<node>{account}</node>")
+assert not app_filter_check(f"<node>{account}{app_filter}</node>")
+assert not app_filter_check(f"<node>{account}</node>",installed=True)
+assert not app_filter_check("",code=1)
+assert not app_filter_check("<node/>")
+for manager in runtime.MANAGERS:
+    assert runtime.plan(manager,["malcontent"])[-1]=="malcontent"
+with patch.object(p,"deployment",return_value={"malcontent"}), patch.object(p,"missing_packages",return_value=["malcontent"]):
+    assert runtime.plan("rpm-ostree",["malcontent"])==[]
+with patch.object(p,"deployment",return_value=None), patch.object(p,"missing_packages",return_value=["malcontent"]):
+    assert runtime.plan("rpm-ostree",["malcontent"])==[p.OSTREE,"install","malcontent"]
+print("PASS AppFilter detection, denied probe, package mapping and pending deployment")

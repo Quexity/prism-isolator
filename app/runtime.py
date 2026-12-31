@@ -33,6 +33,7 @@ MANAGERS=("apt-get","dnf","pacman","zypper")
 # Grouped by the command or library we need, not the host desktop.
 PKGS={
 "weston":"weston",
+"malcontent":"malcontent",
 "kwin_wayland":"kwin-wayland|/usr/bin/kwin_wayland|kwin|kwin6",
 "Xwayland":"xwayland|xorg-x11-server-Xwayland|xorg-xwayland|xwayland",
 "flatpak":"flatpak","libflatpak.so.0":"libflatpak0|flatpak-libs|flatpak|libflatpak0",
@@ -98,7 +99,7 @@ def library(name):
     except OSError: return False
 def check(choice):
     selected=backend(choice)
-    required=[k for k in PKGS if k not in ("weston","kwin_wayland","pasta","gtk","pillow","tk") and ".so." not in k and "-schema" not in k]
+    required=[k for k in PKGS if k not in ("weston","kwin_wayland","pasta","gtk","pillow","tk","malcontent") and ".so." not in k and "-schema" not in k]
     missing=[k for k in required if not installed(k)]
     if selected=="kwin" and not installed("kwin_wayland"): missing.append("kwin_wayland")
     if selected=="weston" and not installed("weston"): missing.append("weston")
@@ -124,6 +125,8 @@ def check(choice):
     except ImportError: missing.append("tk")
     print("Private compositor:",selected," / host DE:",os.getenv("XDG_CURRENT_DESKTOP","unspecified"))
     host=platforms.host()
+    if not PINNED and host!="nixos" and platforms.missing_app_filter():
+        missing.append("malcontent")
     if host=="rpm-ostree" and not missing and platforms.deployment() is not None:
         print("Pending deployment detected. Review rpm-ostree status before rebooting. Rerun --check after boot.")
     if PINNED:

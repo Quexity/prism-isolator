@@ -76,6 +76,28 @@ def layer(cmd):
     sp.run(cmd,check=True,stdin=sp.DEVNULL)
     raise SystemExit("Layering requested. Review rpm-ostree status. After manually booting the new deployment, rerun --check and setup.")
 
+APP_FILTER="com.endlessm.ParentalControls.AppFilter"
+
+def missing_app_filter():
+    """Only infer a missing interface from a successful account inspection."""
+    if Path("/usr/share/accountsservice/interfaces",APP_FILTER+".xml").is_file():
+        return False
+    import shutil
+    gdbus=shutil.which("gdbus",path="/usr/bin:/bin")
+    if not gdbus or not Path("/run/dbus/system_bus_socket").is_socket():
+        return False
+    try:
+        result=sp.run([gdbus,"introspect","--system","--dest","org.freedesktop.Accounts",
+                       "--object-path",f"/org/freedesktop/Accounts/User{os.getuid()}","--xml"],
+                      capture_output=True,text=True,timeout=5)
+        if result.returncode:return False
+        from xml.etree import ElementTree
+        try: node=ElementTree.fromstring(result.stdout)
+        except ElementTree.ParseError:return False
+    except (OSError,sp.TimeoutExpired):return False
+    names={interface.get("name") for interface in node.findall("interface")}
+    return "org.freedesktop.Accounts.User" in names and APP_FILTER not in names
+
 def import_readiness(library):
     import shutil
     issues=[]
@@ -85,5 +107,6 @@ def import_readiness(library):
     if not any(Path(p,"dbus-1/system-services/org.freedesktop.Accounts.service").is_file()
                for p in ("/usr/share","/run/current-system/sw/share")):
         issues.append("AccountsService activation file (check the system service)")
+    if missing_app_filter():issues.append("malcontent (AccountsService AppFilter interface)")
     if issues:print("Optional Flatpak bundle import needs:",", ".join(issues))
     print("Each bundle import requires a real AccountsService policy and a positive Flatpak content check.")
