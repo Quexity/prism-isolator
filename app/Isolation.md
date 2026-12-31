@@ -15,7 +15,7 @@ The launcher uses a separate worker, anonymous viewer pipes, runtime socket and 
 
 Revolution account sign-in requires an active viewer, explicit confirmation and a verified application process tree. The host OpenURI portal opens only the fixed dashboard login with an exact /callback path and a fresh, one-use query state on IPv4 loopback. The result travels over the original viewer pipe and authenticated local peer to the same Revolution listener. No general browser forwarding, cookies, host bus or browser profile is shared. The browser and provider can retain their own history.
 
-Only Sober receives the private audio socket. PipeWire runs with policy-only WirePlumber, a stereo null sink and a separate live source set to zero volume. Startup checks that only those two audio devices appear and both are defaults. The fallback uses PulseAudio with a null sink and independent null source, with subsequent module loading disabled. Neither server uses a host audio socket, hardware sound device or network listener. The graph and temporary files end with the session.
+The private session runs without an audio server, microphone or sound output. The launcher does not share the host’s audio sockets or sound devices. An application may report that no audio device is available.
 
 ## Copy diagnostics
 
@@ -31,7 +31,7 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 **Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
 
-The Revolution edition also captures private audio server output, and available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
+The Revolution edition also captures available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
 ## Local Flatpak import policy
 

@@ -9,7 +9,6 @@ app/runtime.py
 app/src/backend
 app/src/bus.conf
 app/src/catalog.py
-app/src/check_sound.py
 app/src/clipboard_actions.py
 app/src/collection.py
 app/src/compositor
@@ -28,7 +27,6 @@ app/src/options
 app/src/ownership.py
 app/src/preset_portal.py
 app/src/presets.py
-app/src/private-pipewire.conf
 app/src/private_clip.py
 app/src/resolution.py
 app/src/revolution_return.py
@@ -43,7 +41,6 @@ app/src/settings-test
 app/src/sidebar.py
 app/src/signin_browser.py
 app/src/signin_requests.py
-app/src/silent_audio
 app/src/tasks.py
 app/src/ui-test
 app/src/viewer.py
