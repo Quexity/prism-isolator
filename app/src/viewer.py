@@ -218,7 +218,7 @@ def gui():
         #%special
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)))
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11")
         #%end
         feedback=Apps(side,registry,send,notify)
     side.add(Gtk.Separator())
@@ -502,6 +502,16 @@ def gui():
     threading.Thread(target=reader,daemon=True).start()
     pending=False
     failed=[]
+    #%special
+    # Keep window matching independent of frame capture when the viewer is hidden.
+    if mode=="start" and display=="x11" and client not in ("sober","none"):
+        def match_tick():
+            if proc.poll() is not None:return False
+            try:send("match")
+            except OSError:return False
+            return True
+        GLib.timeout_add(600,match_tick)
+    #%end
     def refresh():
         nonlocal active,pending,target,last_frame,focused,tracked,has_clip
         if stop.exists(): Gtk.main_quit(); return False

@@ -64,5 +64,51 @@ def route(dash,key,row,msg,caller):
     if caller.poll() is not None:return False
     rows=read_rows(ROOT)
     if not approved(rows.get(key,{})):return False
-    tasks.commands.put_nowait((("client",url),key))
+    tasks.commands.put_nowait((("client",url,caller),key))
     return True
+
+def match_window(dash):
+    """Main display thread only. WM_CLASS is never proof of ownership."""
+    import ctypes as c
+    from client_menu import autoplay
+    target=getattr(dash.tasks,"match_target",None)
+    if not target or os.getenv("PRIVATE_BACKEND")!="xvfb" or os.getenv("DISPLAY")!=":83":return
+    key,child,caller=target
+    if child.poll() is not None or dash.tasks.running.get(key) is not child:
+        dash.match_saved=None
+        dash.tasks.match_target=None
+        return
+    prefs=Path("/ri-prefs")
+    saved=getattr(dash,"match_saved",None)
+    enabled=(caller.poll() is None and os.getenv("RI_CLIENT")==key and
+             autoplay(prefs,key) and autoplay(prefs,key,"cordial-class"))
+    if not enabled and not saved:return
+    row=read_rows(ROOT).get(key,{})
+    enabled=enabled and approved(row)
+    alias=b"sober\0org.vinegarhq.Sober\0"
+    from catalog import CORDIAL_COMMIT
+    with dash.b.locked():
+        ids=dash.prop(dash.root,"_NET_CLIENT_LIST")
+        if saved and (saved[0] is not child or saved[1] not in ids):
+            dash.match_saved=saved=None
+        for wid in ([saved[1]] if saved else ids):
+            raw=dash.classes(wid,raw=True)
+            if not saved and (not enabled or not raw or len(raw.split(b"\0"))!=3
+                    or raw.split(b"\0")[1].lower() not in (b"cordial",b"io.github.luohoa97.cordial")):continue
+            pid=dash.pid(wid)
+            if not pid or not verified(pid,child,CORDIAL_REF.split("/")[1],CORDIAL_COMMIT):continue
+            if os.readlink(f"/proc/{pid}/exe")!="/app/bin/cordial-run":continue
+            identity=(child,wid,pid,dash.b.client(wid))
+            if not identity[-1]:continue
+            if saved:
+                if identity!=saved[:4] or raw!=alias:
+                    dash.match_saved=None
+                    return
+                if enabled:return
+                data=saved[4]
+            else:
+                if not raw.endswith(b"\0"):continue
+                data=alias
+            dash.x.XChangeProperty(dash.d,wid,dash.atom("WM_CLASS"),31,8,0,c.c_char_p(data),len(data))
+            dash.match_saved=(*identity,raw) if enabled else None
+            return

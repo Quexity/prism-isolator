@@ -106,6 +106,10 @@ try:
         cmd,*args=line.split()
         if cmd=="quit": break
         #%special
+        if mode=="start" and cmd=="match":
+            try:client_port.match_window(dashboard)
+            except (OSError,ValueError,KeyError,RuntimeError):pass
+            continue
         if mode=="start" and dashboard.pending and (
             (cmd=="target" and args[1:2]==["1"]) or (cmd in ("fn","hotkey") and args[:1]==["1"])):
             continue

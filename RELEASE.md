@@ -1,12 +1,20 @@
-# Prism Isolator 2.0.5-experimental
+# Prism Isolator 2.0.6-experimental
 
 Private Linux x86_64 test build. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
-## Session ownership
+## X11 macro recognition (2.0.6)
+
+For **standalone X11**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The second checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on the verified game runtime launched by Revolution for a public place. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
+
+Only the Revolution edition offers this option. Standard receives the version bump. Wayland recognition is outside this experiment. No alternate Flatpak command responses or third-party compatibility scripts are used.
+
+In paired offline Xvfb tests, Revolution 0.9d-hotfix5 waited for Sober with recognition off. With recognition enabled it attached to the Cordial 0.37.8 runtime and began capture. One capture error triggered a successful retry. F3 stopped the macro, and clearing the checkbox restored the same window’s original class. These short tests cover attachment and capture startup only. They do not establish capture quality, movement, authenticated play, hotfix6 or reconnect. Earlier tests starting directly with a place on an unprepared profile saw runtime exits. Use an ordinary first launch before F1.
+
+## Session ownership (2.0.5)
 
 Both editions keep a session reservation during private sandbox teardown after a viewer crash. Starting the same profile and replacing the installation stay blocked while it is reserved. Close any older builds and their sessions before updating. An older orphan has no new reservation. If unsure, save your work and restart the computer before upgrading. Never delete a client lock file.
 
-The Revolution edition now reports a profile in use when the verified Cordial client exits with code 3, even if earlier system bus warnings mention a missing file. Revolution's client recognition limitation remains.
+The Revolution edition now reports a profile in use when the verified Cordial client exits with code 3, even if earlier system bus warnings mention a missing file.
 
 ## Fullscreen for Cordial (2.0.4)
 
@@ -14,7 +22,7 @@ With **Session client** set to Cordial and **Auto-play public links** enabled, v
 
 Revolution hotfix5’s real F1 action opened the verified Cordial 0.37.8 runtime fullscreen in disposable offline tests. KWin and Xvfb measured 1280×720, and Weston measured 1366×768. All windows started at (0, 0), matched the private display size and had the X11 fullscreen property set.
 
-**Known issue** — Revolution still looks for Sober. It can close and reopen Cordial repeatedly even when the game window is present. Press F3 to stop the macro if that happens. Fullscreen does not resolve client recognition or reconnect. An authenticated join and gameplay remain unverified.
+**With recognition off**, Revolution still looks for Sober. It can close and reopen Cordial repeatedly even when the game window is present. Press F3 to stop the macro if that happens. Fullscreen does not resolve client recognition or reconnect. An authenticated join and gameplay remain unverified.
 
 ## Public-link routing
 
@@ -35,7 +43,7 @@ Cordial 0.37.8’s updater verified Roblox 2.751.0.1608 on KWin. After a full st
 - Sober remains the default when installed and enabled. The installer no longer offers or installs Sober. Missing Sober does not block other clients.
 - Install fresh and Update offer verified Cordial 0.37.8 when absent. Later makes no change. Skip future offers remembers the decision. Download and approve allows private network and GPU access for that registration. No game is installed. Use App library to approve or revoke an existing entry.
 - Choose a session client in the viewer. Confirming restarts only that session. The private environment mounts runtimes and only the selected, verified Sober deployment when enabled. Restart existing sessions after changing library permissions.
-- The experimental adapter accepts a small set of Revolution window and public place requests. It checks the sender’s process tree, Flatpak identity and commit. It never treats Cordial as Sober. Browser tickets and private links are unsupported.
+- The experimental adapter accepts a small set of Revolution window and public place requests. It checks the sender’s process tree, Flatpak identity and commit. It uses the real Cordial identity for all ownership and security checks. Browser tickets and private links are unsupported.
 
 ## Limits
 

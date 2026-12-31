@@ -131,7 +131,7 @@ class Tasks:
                 elif isinstance(action,tuple) and action[0]=="client":
                     from catalog import approved
                     if approved(row) and key==os.getenv("RI_CLIENT"):
-                        self.open(key,row,action[1])
+                        self.open(key,row,action[1],action[2])
                 #%end
             except Exception as e:
                 emit(key,"Launch request failed: "+str(e))
@@ -186,7 +186,7 @@ class Tasks:
         emit(key,f"Process exit {status} · {name}")
         if status!=0 and self.running.get(key)==p:
             self.report(name+" exited. "+(reason or "Check dependencies or package layout."))
-    def open(self,key,row,place=""):
+    def open(self,key,row,place="",caller=None):
         if self.running.get(key) and self.running[key].poll() is None:
             self.focus(key);return
         #%special
@@ -206,6 +206,10 @@ class Tasks:
         #%end
         child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child
+        #%special
+        if caller is not None and place and "--play" in cmd:
+            self.match_target=(key,child,caller)
+        #%end
         threading.Thread(target=self.watch,args=(key,child,row),daemon=True).start()
         until=time.monotonic()+(40 if key in self.classes else 15)
         while time.monotonic()<until:

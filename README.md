@@ -1,4 +1,4 @@
-# Prism Isolator 2.0.5-experimental
+# Prism Isolator 2.0.6-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,8 +6,8 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.0.5-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.0.5-experimental-Revolution.sh
+    bash Prism-Isolator-2.0.6-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.0.6-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -19,7 +19,9 @@ Sober is the default for new and existing profiles. **App library → Enable Sob
 
 **Sign-in privacy.** Prism keeps the host keyring and Secret portal inaccessible. Cordial 0.37.8’s Automatic setting can store sign-ins in a plain file readable by your Linux user. Protect the session directory and any backups. Choose keyring-only storage in Cordial if you prefer to sign in each time. Prism does not choose a storage mode or transfer account data.
 
-**Session client** in the viewer selects the target for this session's supported Revolution requests. A change asks to restart the private session and closes its apps. Cancel leaves the existing session alone. A missing or revoked target never switches silently. The alternative uses a private Revolution-only launcher for the known xdg-open and flatpak-spawn forms. Only public numeric place IDs are transferred. A matching close or replacement requires one verified Cordial window and a graceful exit. Unsupported arguments, private links, login tickets and other callers are rejected. An application using an absolute command outside these routes may fail. No title change or spoofed app identity is supplied. Macro-driven reconnect and live window recognition are unverified.
+**Session client** in the viewer selects the target for this session's supported Revolution requests. A change asks to restart the private session and closes its apps. Cancel leaves the existing session alone. A missing or revoked target never switches silently. The alternative uses a private Revolution-only launcher for the known xdg-open and flatpak-spawn forms. Only public numeric place IDs are transferred. A matching close or replacement requires one verified Cordial window and a graceful exit. Unsupported arguments, private links, login tickets and other callers are rejected. An application using an absolute command outside these routes may fail.
+
+For **standalone X11**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The second checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on the verified game runtime launched by Revolution for a public place. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
 
 **Auto-play public links** is off by default. Open Cordial normally first to install the Roblox build and prepare your profile. Select Cordial under **Session client**, confirm the session restart if prompted and enable this checkbox below the selector. The next verified Revolution request for a public numeric place uses Cordial’s [documented Play command](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/adr/ADR-058-partydeck-and-gamescope.md) with that place ID and the [fullscreen flag](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It fills the private display and leaves the desktop viewer at its existing size. The checkbox applies immediately to this session and registration. Turn it off to return to the link waiting banner. Ordinary **Open app** still opens the launcher. This does not enable private links, log you in or guarantee that Revolution recognizes Cordial’s game window.
 
@@ -134,7 +136,7 @@ Use **Apply** before starting a stopped session. To change a running session, us
 
 **Wayland** is the default. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
 
-Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified. 
+Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified.
 
 Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
 

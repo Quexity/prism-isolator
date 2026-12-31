@@ -9,11 +9,11 @@ def choice(prefs):
     except (OSError,UnicodeError):return "none"
     return value if re.fullmatch("sober|[a-f0-9]{32}",value) else "none"
 
-def autoplay(prefs,key):
+def autoplay(prefs,key,setting="cordial-play"):
     """Bind consent to the selected registration in this session only."""
     if not prefs or not re.fullmatch("[a-f0-9]{32}",key):return False
     try:
-        fd=os.open(prefs/"cordial-play",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        fd=os.open(prefs/setting,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         with os.fdopen(fd,"rb") as f:
             s=os.fstat(f.fileno())
             return (stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_nlink==1
@@ -28,7 +28,7 @@ def available(registry,scope):
         if approved(v):choices[k]="Cordial · experimental"
     return choices
 
-def attach(win,side,registry,current,scope,restart):
+def attach(win,side,registry,current,scope,restart,x11=False):
     from gi.repository import Gtk
     import sessions as ss
     side.add(Gtk.Label(label="Session client",xalign=0))
@@ -39,18 +39,27 @@ def attach(win,side,registry,current,scope,restart):
     play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
     play.set_active(autoplay(registry.prefs,current))
+    alias=Gtk.CheckButton(label="X11 macro recognition")
+    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 display. Requires Auto-play public links.")
+    alias.set_no_show_all(True)
+    alias.set_active(autoplay(registry.prefs,current,"cordial-class"))
+    alias.set_sensitive(play.get_active())
     def toggle(button):
+        setting="cordial-play" if button is play else "cordial-class"
         try:
             if button.get_active() and current not in available(registry,scope):raise ValueError()
-            ss.atomic(registry.prefs/"cordial-play",current if button.get_active() else "")
+            ss.atomic(registry.prefs/setting,current if button.get_active() else "")
+            alias.set_sensitive(play.get_active())
         except (ValueError,OSError):
-            with button.handler_block(play_handler):button.set_active(autoplay(registry.prefs,current))
+            with button.handler_block(play_handler if button is play else alias_handler):button.set_active(autoplay(registry.prefs,current,setting))
             err=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.CLOSE,
-                text="Could not save the automatic Play preference for this session.")
+                text="Could not save the client preference for this session.")
             err.run()
             err.destroy()
     play_handler=play.connect("toggled",toggle)
+    alias_handler=alias.connect("toggled",toggle)
     side.add(play)
+    side.add(alias)
     last=[None]
     def update():
         stamp=registry.stamp()
@@ -58,6 +67,7 @@ def attach(win,side,registry,current,scope,restart):
         last[0]=stamp
         items=available(registry,scope)
         play.set_visible(bool(registry.prefs and current!="sober" and current in items))
+        alias.set_visible(x11 and play.get_visible())
         with pick.handler_block(handler):
             pick.remove_all()
             if current not in items:

@@ -57,7 +57,7 @@ class Dashboard:
                 if pid>1:return pid
         finally:
             if values:res.XResClientIdsDestroy(count,values)
-    def classes(self,w):
+    def classes(self,w,raw=False):
         # Bound the WM_CLASS property. Never forward titles or command lines.
         k,n,extra=U(),U(),U()
         fmt=I()
@@ -66,6 +66,7 @@ class Dashboard:
             c.byref(k),c.byref(fmt),c.byref(n),c.byref(extra),c.byref(p))
         try:
             if result or not p or fmt.value!=8 or extra.value:return []
+            if raw:return c.string_at(p,n.value)
             return [t.decode("ascii","ignore") for t in c.string_at(p,n.value).split(b"\0")[:2] if t]
         finally:
             if p:self.x.XFree(p)
