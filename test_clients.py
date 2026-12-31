@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory() as td:
     assert tasks.place_args(public,key,prefs)==[public]
     opt.write_text(key)
     opt.chmod(0o600)
-    assert tasks.place_args(public,key,prefs)==["--play","--place-id","123"]
+    assert tasks.place_args(public,key,prefs)==["--play","--fullscreen","--place-id","123"]
     assert tasks.place_args(public,key,other)==[public]
     assert tasks.place_args(public,"b"*32,prefs)==[public]
     for bad in ("",public+"&ticket=invalid",public+"\n",public+"&other=1","--play",

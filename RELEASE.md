@@ -1,14 +1,20 @@
-# Prism Isolator 2.0.3-experimental
+# Prism Isolator 2.0.4-experimental
 
 Private Linux x86_64 test build. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
-## Changes since 2.0.2-experimental
+## Fullscreen for Cordial
 
-The Revolution viewer has a per-session **Auto-play public links** checkbox. Select Cordial first. Prepare the game build and profile using **Open app**. Enable the checkbox to let a verified Revolution public-place request invoke `cordial-shell --play --place-id N`. Cordial performs its normal Play action. No click simulation, ticket forwarding, profile overrides or changes to ordinary launches. The setting starts off and is tied to the current client registration. Other sessions keep their own preferences. Standard only changes version.
+With **Session client** set to Cordial and **Auto-play public links** enabled, verified public-place requests now use Cordial’s [supported fullscreen option](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It targets the private display. The desktop viewer keeps its existing size. Manual launches, the default unchecked option and Sober are unchanged.
 
-In an isolated test of hotfix5, F1 launched the real Cordial 0.37.8 game runtime with the option enabled. Without it, the launcher owned the visible window. With it, the verified owner was `cordial-run` and the X11 class identified Cordial. Revolution’s Linux diagnostic reported Sober absent while this window was present. The macro still waited for Sober. Hotfix6 stopped at its missing-walks check offline.
+Revolution hotfix5’s real F1 action opened the verified Cordial 0.37.8 runtime fullscreen in disposable offline tests. KWin and Xvfb measured 1280×720, and Weston measured 1366×768. All windows started at (0, 0), matched the private display size and had the X11 fullscreen property set.
 
-This addresses the waiting banner. Revolution may still wait for Sober, retry or close the client if it does not recognize Cordial. Stop the macro if this happens. Neither an authenticated game join nor automatic reconnect has been verified.
+**Known issue** — Revolution still looks for Sober. It can close and reopen Cordial repeatedly even when the game window is present. Press F3 to stop the macro if that happens. Fullscreen does not resolve client recognition or reconnect. An authenticated join and gameplay remain unverified.
+
+## Public-link routing
+
+The Revolution viewer has a per-session **Auto-play public links** checkbox. Select Cordial first. Prepare the game build and profile using **Open app**. Enable the checkbox to let a verified Revolution public-place request invoke `cordial-shell --play --fullscreen --place-id N`. Cordial performs its normal Play action. No click simulation, ticket forwarding, profile overrides or changes to ordinary launches. The setting starts off and is tied to the current client registration. Other sessions keep their own preferences. Standard only changes version.
+
+In prior 2.0.3 tests of hotfix5, F1 launched the real Cordial 0.37.8 game runtime with the option enabled. Without it, the launcher owned the visible window. With it, the verified owner was `cordial-run` and the X11 class identified Cordial. Revolution’s Linux diagnostic reported Sober absent while this window was present. The macro still waited for Sober. Hotfix6 stopped at its missing-walks check offline.
 
 ## Retained from 2.0.2-experimental
 

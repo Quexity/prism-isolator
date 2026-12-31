@@ -36,7 +36,7 @@ def attach(win,side,registry,current,scope,restart):
     side.add(pick)
     pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
     play=Gtk.CheckButton(label="Auto-play public links")
-    play.set_tooltip_text("Let Revolution launch public places directly in Cordial for this session. Download Roblox in Cordial first.")
+    play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
     play.set_active(autoplay(registry.prefs,current))
     def toggle(button):

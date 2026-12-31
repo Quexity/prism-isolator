@@ -34,7 +34,7 @@ def place_args(place,key,prefs):
     match=re.fullmatch(r"roblox://experiences/start[?]placeId=([1-9][0-9]{0,18})",place)
     require(match,"Invalid client request")
     # Cordial ADR-058. A bare URI only queues a link in the launcher.
-    return ["--play","--place-id",match[1]] if autoplay(prefs,key) else [place]
+    return ["--play","--fullscreen","--place-id",match[1]] if autoplay(prefs,key) else [place]
 #%end
 
 def private_command(key,row):
