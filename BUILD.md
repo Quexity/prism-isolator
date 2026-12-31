@@ -18,4 +18,4 @@ The reviewed **stable** branch is frozen between explicitly approved, tested pro
 
 This branch descends from stable 2.0.1 fbd6ede6f6132f98328e0ceae8a0a034f83e0670. Build normally with python3 -B build.py dist. MULTI_SESSION=True is compiled in for this channel. The stable code path remains available for tests and stable fixes should be merged forward.
 
-Run `python3 -B test_clients.py` to check client selection, launch restrictions, bundle integrity and data location precedence.
+Run `python3 -B test_clients.py` to check client selection, launch restrictions, bundle integrity and data location precedence. It also checks private XDG mounts, permission changes and refusal of linked storage using temporary profiles.

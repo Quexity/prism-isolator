@@ -75,3 +75,53 @@ with tempfile.TemporaryDirectory() as td:
         else:raise AssertionError("accepted corrupt download")
     assert list(Registry(fresh/"catalog").rows())==["sober"]
 print("PASS profile precedence, independent choices, revoked access, corrupted bundles, no silent substitution")
+
+# The nested sandbox must give a verified client its own persistent XDG
+# directories, including when network and GPU access have been revoked.
+import tasks
+from types import SimpleNamespace
+with tempfile.TemporaryDirectory() as td:
+    root=Path(td)
+    app_id=CORDIAL_REF.split("/")[1]
+    env={"DISPLAY":":83","LAB_PRIVATE":"1","OUTER_NETWORK":"outside"}
+    def flags(home,entry):
+        with patch.dict(os.environ,dict(env,HOME=str(home))),patch.object(tasks,"ROOT",root), \
+             patch("tasks.digest",return_value=entry["hash"]), \
+             patch("tasks.sp.run",return_value=SimpleNamespace(returncode=0,stdout=entry["commit"])):
+            return tasks.private_command(key,entry)[0]
+    markers=[]
+    for label in ("with spaces","second"):
+        home=root/label
+        home.mkdir(mode=0o700)
+        base=home/".var/app"/app_id
+        names=("data","config","cache","state")
+        for enabled in (True,False,True):
+            cmd=flags(home,dict(row,private_network=enabled))
+            assert all(o in cmd for o in ("--sandbox","--no-session-bus","--nodevice=all"))
+            assert ("--share=network" in cmd)==("--device=dri" in cmd)==enabled
+            assert ("--unshare=network" in cmd)!=enabled
+            assert {s for s in cmd if s.startswith("--filesystem=")}=={f"--filesystem=~/.var/app/{app_id}/{n}" for n in names}
+            assert all(f"--env=XDG_{n.upper()}_HOME={base/n}" in cmd for n in names)
+            profile=base/"data/cordial/profiles/default"
+            marker=profile/".storage-test"
+            if not profile.exists():
+                profile.mkdir(parents=True)
+                marker.write_text(label)
+                markers.append(marker)
+            assert marker.read_text()==label
+    assert not markers[0].samefile(markers[1])
+    for altered in (dict(row,hash="unknown"),dict(row,commit="unknown"),dict(row,ref="app/com.example.Other/x86_64/stable")):
+        assert not any(x.startswith("--filesystem=") for x in flags(home,dict(altered,private_network=False)))
+    for component in (".var",".var/app/"+app_id+"/config"):
+        unsafe=root/("unsafe"+str(len(component)))
+        link=unsafe/component
+        link.parent.mkdir(parents=True)
+        link.symlink_to(home,target_is_directory=True)
+        try:flags(unsafe,row)
+        except ValueError:pass
+        else:raise AssertionError("accepted linked storage")
+    env["OUTER_NETWORK"]=os.readlink("/proc/self/ns/net")
+    try:flags(home,row)
+    except ValueError:pass
+    else:raise AssertionError("accepted outer network namespace")
+print("PASS pinned session-only storage, independent profiles, offline reuse and link rejection")

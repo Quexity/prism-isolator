@@ -8,9 +8,12 @@ CORDIAL_REF="app/io.github.luohoa97.Cordial/x86_64/stable"
 CORDIAL_DIGEST="fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee"
 
 CORDIAL_COMMIT="86c6e78c14768ac2138b11c4d1c60d7d3f473636b611787168a509d512d5c071"
-def approved(row):
+def pinned_cordial(row):
     return (row.get("kind")=="flatpak" and row.get("ref")==CORDIAL_REF and row.get("hash")==CORDIAL_DIGEST
-            and row.get("commit")==CORDIAL_COMMIT and row.get("private_network") is True and not row.get("removed"))
+            and row.get("commit")==CORDIAL_COMMIT and not row.get("removed"))
+
+def approved(row):
+    return pinned_cordial(row) and row.get("private_network") is True
 
 def set_sober(root,enabled):
     marker=root/"sober-disabled"
@@ -293,7 +296,7 @@ class Registry:
                     require(info.get("commit")==CORDIAL_COMMIT,"Unexpected Cordial deployment")
                     info["version"]="0.37.8 · experimental"
                     info["private_network"]=True
-                    scope="Cordial experimental · allow network via the private session and GPU rendering. No host sign-in link forwarding. Updates and game downloads remain under client control."
+                    scope="Cordial experimental · allow network via the private session and GPU rendering. Each session keeps its own files. Without a keyring, Cordial may save sign-ins in plain text. No host sign-in link forwarding."
                 if ref.split("/")[1]==REV:
                     require(info["hash"] in TRUSTED,"Unsupported Revolution bundle. The private helper requires an official hotfix5 or hotfix6 bundle with a matching SHA-256.")
                     info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]

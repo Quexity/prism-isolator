@@ -60,7 +60,7 @@ def prompt():
     from installer_ui import interactive,TITLE
     body=("Download Cordial 0.37.8 x86_64 (10.8 MB) from the official luohoa97/cordial GitHub release and verify its SHA-256 and commit? "
           "Register in your private app library for all sessions and allow outbound network access through the private session and GPU rendering. "
-          "No host bus, audio or profile access. This does not start Cordial, install a game or switch your client. Requires GNOME Platform 50.")
+          "Each session keeps its own files. Without a keyring, Cordial may save sign-ins in plain text. No host bus, audio or profile access. This does not start Cordial, install a game or switch your client. Requires GNOME Platform 50.")
     if interactive():
         print(body)
         try:v=input("Optional Cordial setup [i = install, s = skip future offers, Enter = later] ").strip().lower()

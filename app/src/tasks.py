@@ -7,6 +7,29 @@ from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORD
 #%generic from catalog import read_rows, digest, tree_hash, require, clean, box
 #%end
 ROOT=Path("/catalog")
+#%special
+def cordial_storage():
+    # Flatpak --sandbox omits both app storage and XDG paths. HOME here is
+    # the session's profile bind. Grant only this verified client's four dirs.
+    import stat
+    require(os.environ.get("LAB_PRIVATE")=="1" and os.environ.get("DISPLAY")==":83"
+            and os.readlink("/proc/self/ns/net")!=os.environ["OUTER_NETWORK"],"Private session unavailable")
+    home=Path.home()
+    base=home/".var"/"app"/CORDIAL_REF.split("/")[1]
+    def ensure(path):
+        path.mkdir(mode=0o700,exist_ok=True)
+        s=path.lstat()
+        require(stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and (s.st_mode & 0o022)==0,
+                "Unsafe private client storage")
+    for parent in (home/".var",base.parent,base):ensure(parent)
+    flags=[]
+    for name in ("data","config","cache","state"):
+        path=base/name
+        ensure(path)
+        flags.extend(["--filesystem=~/"+str(path.relative_to(home)),f"--env=XDG_{name.upper()}_HOME={path}"])
+    return flags
+#%end
+
 def private_command(key,row):
     item=ROOT/key
     raw=item/"payload"
@@ -24,15 +47,14 @@ def private_command(key,row):
         out=sp.run(["flatpak","info","--user","--show-commit",ref],env=env,text=True,capture_output=True,timeout=10)
         require(out.returncode==0 and out.stdout.strip()==row["commit"],"Private Flatpak store or runtime unavailable")
         #%special
-        from catalog import approved
+        from catalog import approved,pinned_cordial
+        storage=cordial_storage() if pinned_cordial(row) else []
         if ref==CORDIAL_REF and row.get("private_network") is True:
             require(approved(row),"Reimport an approved Cordial bundle")
-            require(os.environ.get("LAB_PRIVATE")=="1" and os.environ.get("DISPLAY")==":83"
-                    and os.readlink("/proc/self/ns/net")!=os.environ["OUTER_NETWORK"],"Private network unavailable")
             return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
                 "--nosocket=wayland","--nosocket=fallback-x11","--socket=x11","--share=ipc","--share=network",
                 "--nodevice=all","--device=dri","--env=GDK_BACKEND=x11","--env=XDG_SESSION_TYPE=x11",
-                "--unset-env=WAYLAND_DISPLAY",ref],env
+                "--unset-env=WAYLAND_DISPLAY",*storage,ref],env
         if ref.split("/")[1]==REV:
             from catalog import TRUSTED
             require(row["hash"] in TRUSTED,"Revolution bundle integrity check failed")
@@ -41,6 +63,9 @@ def private_command(key,row):
         #%end
         return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
                 "--socket=x11","--share=ipc","--unshare=network","--nosocket=wayland","--nodevice=all",
+                #%special
+                *storage,
+                #%end
                 "--env=GDK_BACKEND=x11","--env=QT_QPA_PLATFORM=xcb","--env=XDG_SESSION_TYPE=x11","--unset-env=WAYLAND_DISPLAY",ref],env
     require(kind in ("appimage","deb","py","folder"),"Unknown type")
     home=Path("/ri-data")/key
