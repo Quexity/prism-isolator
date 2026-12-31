@@ -52,3 +52,36 @@ with tempfile.TemporaryDirectory() as temp:
     assert len(list(f.glob("app-*")))==2
     assert all(p.stat().st_size<=d.LIMIT+2048 and b"Canary" not in p.read_bytes() for p in f.iterdir())
     print("PASS missing/rotated/binary logs, secure paths, context, redaction, bounds, real exit and YAML selection")
+
+from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import patch
+import hashlib
+with tempfile.TemporaryDirectory() as scratch:
+    target=Path(scratch)
+    recorder=d.Recorder(target,"x11","1280x720")
+    other=d.Recorder(target,"x11","1280x720")
+    recorder.track_fps("selected")
+    tag=hashlib.sha256(b"selected").hexdigest()[:16]
+    def sample(rate,game=1):
+        return f"2026-12-31T16:07:11.980+00:00 [game {game}]  INFO health: [cordial] health: 605 presents in 30s ({rate}/s), 605 total;"
+    rows=[("0"*16,sample("20.2"),"waiting"),(tag,sample("-1.0"),"waiting"),
+          (tag,sample("20.2")+"x"*8200,"waiting"),(tag,sample("30.0"),"30.0"),
+          (tag,sample("60.0"),"60.0"),(tag,sample("0.0"),"0.0"),
+          (tag,sample("25.0",2),"unavailable"),(tag,"Process exit 0 · Cordial","waiting")]
+    payload=BytesIO("".join(f"WIAPP {t} {line}\n" for t,line,_ in rows).encode())
+    class Pipe:
+        def readline(self,n):
+            if payload.tell() and payload.getbuffer()[payload.tell()-1]==10:
+                expected=rows.pop(0)[2]
+                assert expected in recorder.fps_text(),recorder.fps_text()
+            return payload.readline(n)
+        def close(self):payload.close()
+    recorder.drain(SimpleNamespace(stderr=Pipe(),wait=lambda:0))
+    assert not rows and other.fps_text()=="Session FPS: unavailable"
+    with patch.object(d.time,"monotonic",return_value=10):
+        recorder.read_fps(tag,sample("20.2"))
+        assert recorder.fps_text()=="Cordial FPS: 20.2 (30s avg)"
+    with patch.object(d.time,"monotonic",return_value=56):
+        assert "unavailable" in recorder.fps_text()
+print("PASS Cordial FPS through Recorder pipe, session isolation, malformed data, stale and reset")

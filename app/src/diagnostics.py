@@ -1,9 +1,9 @@
 """Bounded, per-session diagnostics. Never follow app paths or read clipboard data."""
 from contextlib import contextmanager
 from pathlib import Path
-import datetime, hashlib, os, re, stat, threading
+import datetime, hashlib, os, re, stat, threading, time
 
-VERSION="2.1.0-experimental"
+VERSION="2.1.1-experimental"
 APP=re.compile(r"app-[a-f0-9]{16}\.log")
 LIMIT=65536
 ERROR=re.compile(r"(?i)error|fatal|panic|exception|traceback|assert|crash(?! recovery)|abort|denied|refused|failed|failure|unavailable|not found|no such|missing|not ready|not installed|session ended|close your normal|cannot|couldn.t|invalid|timed? out|segfault|segmentation fault|core dumped|killed|signal |sigsegv|sigabrt|sigbus|sigill|sigkill|segmentation violation|incompatible|no default|exit(?:ed)? (?:status |code )?-?[1-9]|sl_result|incomplete_attachment|warning\b")
@@ -77,6 +77,40 @@ class Recorder:
         self.name=str(path/"start-session.log")
         self.mode=f"Session start {VERSION} {backend} {size}"
         self.thread=None
+    #%special
+    fps_tag=None
+    fps_sample=None
+    fps_health=re.compile(
+        r"^\S{20,40} \[game ([1-9][0-9]{0,7})\] +INFO health: \[cordial\] health: "
+        r"[0-9]{1,7} presents in (?:29|30|31|32|33|34|35)s "
+        r"\(([0-9]{1,4}\.[0-9])/s\), (?:[0-9]{1,7}|\[hidden\]) total(?:;|$)"
+    )
+    def track_fps(self,key):
+        self.fps_tag=hashlib.sha256(key.encode()).hexdigest()[:16]
+
+    def read_fps(self,tag,line):
+        if not self.fps_tag or tag!=self.fps_tag:return
+        if line.startswith(("Launch ","Process exit ")) or re.search(
+            r"\[game [0-9]+\].{0,80}\b(?:runtime|client|game) (?:started|exited|crashed)\b",line,re.I):
+            self.fps_sample=None
+            return
+        match=self.fps_health.match(line)
+        if not match:return
+        now=time.monotonic()
+        previous=self.fps_sample
+        game,rate=match.groups()
+        if previous and now-previous[0]<45 and previous[1]!=game:
+            rate=None
+            game=None
+        self.fps_sample=(now,game,rate)
+
+    def fps_text(self):
+        if not self.fps_tag:return "Session FPS: unavailable"
+        sample=self.fps_sample
+        if sample is None:return "Cordial FPS: waiting"
+        if time.monotonic()-sample[0]>=45 or sample[2] is None:return "Cordial FPS: unavailable"
+        return f"Cordial FPS: {sample[2]} (30s avg)"
+    #%end
     def start(self,proc):
         self.thread=threading.Thread(target=self.drain,args=(proc,),daemon=True)
         self.thread.start()
@@ -113,6 +147,9 @@ class Recorder:
                     tag=re.fullmatch(r"WIAPP ([a-f0-9]{16}) (.*)",line)
                     name="app-"+tag[1]+".log" if tag else "start-session.log"
                     value=scrub(tag[2] if tag else line)
+                    #%special
+                    if tag:self.read_fps(tag[1],value)
+                    #%end
                     if value:
                         try:save(fd,name,value)
                         except OSError:continue
@@ -120,6 +157,9 @@ class Recorder:
         except (OSError,ValueError):
             while proc.stderr.read(8192):pass
         finally:
+            #%special
+            self.fps_sample=None
+            #%end
             for f in streams.values():f.close()
             proc.stderr.close()
 

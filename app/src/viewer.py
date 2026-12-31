@@ -71,6 +71,11 @@ def save_display(backend,size):
     os.replace(f.name,display_file)
 from diagnostics import Recorder
 log=Recorder(directory,display,geometry) if mode=="start" else open(directory/(mode+"-session.log"),"w")
+#%special
+if mode=="start":
+    from catalog import approved
+    if approved(registry.rows().get(client,{})):log.track_fps(client)
+#%end
 def keyboard_layout():
     if mode not in ("start","demo"): return "us"
     try:
@@ -219,6 +224,9 @@ def gui():
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
             lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11")
+        fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
+        fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
+        side.add(fps_label)
         #%end
         feedback=Apps(side,registry,send,notify)
     side.add(Gtk.Separator())
@@ -372,7 +380,10 @@ def gui():
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
         #%special
-        if mode=="start":update_client()
+        if mode=="start":
+            update_client()
+            rate=log.fps_text()
+            if fps_label.get_text()!=rate:fps_label.set_text(rate)
         can_restart=bool(restart_key())
         fresh.set_visible(can_restart)
         fresh.set_sensitive(enabled)

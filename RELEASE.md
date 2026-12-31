@@ -1,10 +1,14 @@
-# Prism Isolator 2.1.0-experimental
+# Prism Isolator 2.1.1-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## Cordial FPS
+
+The Revolution viewer shows the approved Cordial game's roughly 30-second average present rate, including idle time. It shows unavailable for unsupported clients, stale readings or overlapping game samples. This rate counts runtime present calls. Actual displayed frames and viewer refresh can differ.
 
 ## Flatpak import prerequisites
 
