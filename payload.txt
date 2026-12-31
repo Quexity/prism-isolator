@@ -55,3 +55,6 @@ app/src/app_icons.py
 app/installer_ui.py
 app/src/import_policy.py
 app/platform_setup.py
+app/src/client_gate.py
+app/src/client_menu.py
+app/src/client_port.py

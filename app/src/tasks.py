@@ -3,7 +3,7 @@ import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
 from diagnostics import emit
 #%special
-from catalog import read_rows, digest, tree_hash, require, clean, box, REV
+from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF
 #%generic from catalog import read_rows, digest, tree_hash, require, clean, box
 #%end
 ROOT=Path("/catalog")
@@ -13,7 +13,7 @@ def private_command(key,row):
     kind=row["kind"]
     #%special
     if key=="sober":
-        require(not (ROOT/"sober-disabled").exists(),"Sober disabled")
+        require(os.getenv("SOBER_SCOPE") in ("--system","--user") and not (ROOT/"sober-disabled").exists(),"Sober unavailable in this session")
         return ["bash","/lab/launch","game"],os.environ.copy()
     #%end
     if kind=="folder": require(tree_hash(item/"project")==row["hash"],"Folder changed since import")
@@ -24,9 +24,9 @@ def private_command(key,row):
         out=sp.run(["flatpak","info","--user","--show-commit",ref],env=env,text=True,capture_output=True,timeout=10)
         require(out.returncode==0 and out.stdout.strip()==row["commit"],"Private Flatpak store or runtime unavailable")
         #%special
-        from catalog import CORDIAL_REF,CORDIAL_DIGEST
+        from catalog import approved
         if ref==CORDIAL_REF and row.get("private_network") is True:
-            require(row["hash"]==CORDIAL_DIGEST,"Reimport an approved Cordial bundle")
+            require(approved(row),"Reimport an approved Cordial bundle")
             require(os.environ.get("LAB_PRIVATE")=="1" and os.environ.get("DISPLAY")==":83"
                     and os.readlink("/proc/self/ns/net")!=os.environ["OUTER_NETWORK"],"Private network unavailable")
             return ["flatpak","run","--user","--sandbox","--no-documents-portal","--no-a11y-bus","--no-session-bus",
@@ -74,6 +74,10 @@ class Tasks:
         except OSError:self.report("Private dispatch diagnostics unavailable")
         #%end
         for key,row in read_rows(ROOT).items():
+            #%special
+            if key=="sober" and os.getenv("SOBER_SCOPE")=="disabled":continue
+            if row.get("ref")==CORDIAL_REF and os.getenv("RI_CLIENT")!=key:continue
+            #%end
             if row["auto"]: self.request("open",key)
         threading.Thread(target=self.loop,daemon=True).start()
     def report(self,text):
@@ -91,6 +95,12 @@ class Tasks:
                 row=rows[key]
                 if action=="focus": self.focus(key)
                 elif action=="open": self.open(key,row)
+                #%special
+                elif isinstance(action,tuple) and action[0]=="client":
+                    from catalog import approved
+                    if approved(row) and key==os.getenv("RI_CLIENT"):
+                        self.open(key,row,action[1])
+                #%end
             except Exception as e:
                 emit(key,"Launch request failed: "+str(e))
                 self.report("Cannot complete app request. "+str(e))
@@ -137,7 +147,7 @@ class Tasks:
         emit(key,f"Process exit {status} · {name}")
         if status!=0 and self.running.get(key)==p:
             self.report(name+" exited. "+(reason or "Check dependencies or package layout."))
-    def open(self,key,row):
+    def open(self,key,row,place=""):
         if self.running.get(key) and self.running[key].poll() is None:
             self.focus(key);return
         #%special
@@ -148,6 +158,14 @@ class Tasks:
         self.report("Starting "+row["name"]+" on :83")
         emit(key,"Launch "+row["name"]+" · "+row["kind"]+" · "+row["version"])
         cmd,env=private_command(key,row)
+        #%special
+        if place:
+            from catalog import approved
+            require(approved(row) and os.getenv("RI_CLIENT")==key and
+                    re.fullmatch(r"roblox://experiences/start[?]placeId=[1-9][0-9]{0,18}",place),"Invalid client request")
+            cmd.insert(-1,"--command=cordial-shell")
+            cmd.append(place)
+        #%end
         child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child
         threading.Thread(target=self.watch,args=(key,child,row["name"]),daemon=True).start()

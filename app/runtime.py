@@ -3,6 +3,30 @@ from pathlib import Path
 import argparse, ctypes, os, platform, re, shutil, subprocess as sp, sys, tempfile, shlex
 import platform_setup as platforms
 HOME=Path.home()
+NATIVE=Path(__file__).resolve().parent/"native-usr"
+PINNED=NATIVE.is_dir()
+def native_state(home):
+    """Use the same edition-specific data and manager locks as an existing Bash install."""
+    normal=home/".local/state/revolution-isolated"
+    existing=home/".local/share/revolution-isolated/state-path"
+    candidates=[normal]
+    #%special
+    legacy=home/"Projects/revolution-isolated"
+    candidates.append(legacy)
+    #%end
+    if existing.is_symlink():raise RuntimeError("Unsafe launcher state link")
+    if existing.exists():
+        saved=Path(existing.read_text())
+        if saved not in candidates:raise RuntimeError("Check existing launcher state location before using Nix")
+        result=saved
+    else:
+        result=normal
+        #%special
+        if (legacy/"isolate").is_file():result=legacy
+        #%end
+    if result.is_symlink() or (result.exists() and result.stat().st_uid!=os.getuid()):
+        raise RuntimeError("Unsafe session state directory")
+    return result
 LOCAL=HOME/".local/share/revolution-isolated-runtime"
 PROJECT=HOME/"Projects/revolution-isolated"
 MANAGERS=("apt-get","dnf","pacman","zypper")
@@ -56,7 +80,7 @@ def plan(m,missing):
          "zypper":["zypper","install","--no-recommends"]}[m]
     return cmd+sorted(set(pkgs)) if pkgs else []
 def installed(name):
-    return bool(shutil.which(name,path="/usr/bin:/bin"))
+    return bool(shutil.which(name,path=str(NATIVE/"bin") if PINNED else "/usr/bin:/bin"))
 def backend(choice="auto",has=installed,local=None):
     if local is None: local=(LOCAL/"usr/bin/weston").is_file()
     if choice=="auto":
@@ -65,11 +89,12 @@ def backend(choice="auto",has=installed,local=None):
         return "weston"
     return choice
 def helper():
+    if PINNED:return NATIVE/"bin/pasta" if os.access(NATIVE/"bin/pasta",os.X_OK) else None
     for p in (PROJECT/"deps/local/usr/bin/pasta",LOCAL/"usr/bin/pasta",Path("/usr/bin/pasta")):
         if os.access(p,os.X_OK): return p
     return None
 def library(name):
-    try: ctypes.CDLL(name); return True
+    try: ctypes.CDLL(str(NATIVE/"lib"/name) if PINNED else name); return True
     except OSError: return False
 def check(choice):
     selected=backend(choice)
@@ -85,7 +110,7 @@ def check(choice):
         import gi
         gi.require_version("Gtk","3.0")
         from src.schemas import missing as absent,REQUIRED
-        bad=absent(HOME/".local/share/revolution-isolated-schemas")
+        bad=absent(system=NATIVE/"share/glib-2.0/schemas") if PINNED else absent(HOME/".local/share/revolution-isolated-schemas")
         if bad:
             print("Missing Marco schemas:",", ".join(bad))
             print("Debian-family user-local repair: run the installer with --local-schemas.")
@@ -101,6 +126,15 @@ def check(choice):
     host=platforms.host()
     if host=="rpm-ostree" and not missing and platforms.deployment() is not None:
         print("Pending deployment detected. Review rpm-ostree status before rebooting. Rerun --check after boot.")
+    if PINNED:
+        for tool in ("xdg-dbus-proxy","Xvfb"):
+            if not installed(tool):missing.append(tool)
+        if not Path("/run/dbus/system_bus_socket").is_socket():
+            print("Optional Flatpak import needs the host system bus.")
+        if not library("libmalcontent-0.so.0"):
+            missing.append("libmalcontent-0.so.0")
+        if missing:print("Missing native dependencies:",", ".join(missing))
+        return selected,missing
     if host=="nixos":
         if not Path("/usr/share/prism-fhs").is_file():
             raise RuntimeError("Start through prism-env. Review --nixos-module and activate the module manually.")

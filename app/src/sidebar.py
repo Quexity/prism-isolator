@@ -28,6 +28,8 @@ def decode(data):
         data=data[33+size:]
     return out
 
+import os
+
 class Apps:
     def __init__(self,box,registry,send,notify):
         self.registry=registry
@@ -73,6 +75,9 @@ class Apps:
         old=self.pick.get_active_id()
         self.pick.get_model().clear()
         for k,title in self.names.items():
+            #%special
+            if k=="sober" and os.environ.get("RI_CLIENT","sober")!="sober":continue
+            #%end
             if k not in self.records:append_icon(self.pick,self.registry,k,self.rows[k])
         if not old or not self.pick.set_active_id(old):self.pick.set_active(0)
         self.enabled()

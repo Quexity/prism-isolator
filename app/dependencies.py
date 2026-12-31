@@ -34,65 +34,81 @@ def sober_scope():
         if origin and query("info",scope,"--show-ref",REF,optional=True)==REF and official(scope,origin):
             return scope
     if found:raise RuntimeError("Existing Sober is not verified as stable x86_64 from Flathub. Left unchanged.")
-    raise Missing("Missing stable org.vinegarhq.Sober. Run this installer interactively or install Sober from Flathub.")
+    raise Missing("Missing stable org.vinegarhq.Sober. Install it manually from Flathub.")
 
-def approve(label,description):
-    from installer_ui import interactive,read,TITLE,EDITION
+
+BUNDLE="Cordial-v0.37.8-x86_64.flatpak"
+REMOTE="https://github.com/luohoa97/cordial/releases/download/v0.37.8/"+BUNDLE
+SIZE=10848976
+RUNTIME="runtime/org.gnome.Platform/x86_64/50"
+
+def download(path):
+    import urllib.request as http
+    from urllib.parse import urlsplit
+    class Official(http.HTTPRedirectHandler):
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            u=urlsplit(newurl)
+            if u.scheme!="https" or u.netloc not in ("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"):
+                raise ValueError("Unexpected redirect")
+            return super().redirect_request(req,fp,code,msg,headers,newurl)
+    with http.build_opener(Official()).open(REMOTE,timeout=35) as response, path.open("xb") as dest:
+        data=response.read(SIZE+1)
+        if len(data)!=SIZE:raise ValueError("Unexpected bundle size")
+        dest.write(data)
+
+def prompt():
+    from installer_ui import interactive,TITLE
+    body=("Download Cordial 0.37.8 x86_64 (10.8 MB) from the official luohoa97/cordial GitHub release and verify its SHA-256 and commit? "
+          "Register in your private app library for all sessions and allow outbound network access through the private session and GPU rendering. "
+          "No host bus, audio or profile access. This does not start Cordial, install a game or switch your client. Requires GNOME Platform 50.")
     if interactive():
-        print(description)
-        if label=="Install Sober":print("Type skip to continue with Sober disabled.")
-        answer=read(label+"? [y/N] ")
-        if label=="Install Sober" and answer=="skip":return False
-        ok=answer in ("yes","y")
-    else:
-        hint="Sober needs separate approval. Rerun in a terminal or GTK desktop, or install stable org.vinegarhq.Sober from Flathub first."
-        if not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):raise SystemExit(hint)
-        try:
-            import gi
-            gi.require_version("Gtk","3.0")
-            from gi.repository import Gtk
-            if not Gtk.init_check([])[0]:raise RuntimeError()
-        except (ValueError,ImportError,RuntimeError):raise SystemExit(hint)
-        d=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,text=label+"?")
-        d.set_title(TITLE+" · "+EDITION+" · "+label)
-        d.format_secondary_text(description)
-        cancel=d.add_button("Cancel",Gtk.ResponseType.CANCEL)
-        if label=="Install Sober":d.add_button("Continue without Sober",11)
-        d.add_button(label,Gtk.ResponseType.OK)
-        d.set_default_response(Gtk.ResponseType.CANCEL)
-        cancel.grab_focus()
-        try:
-            value=d.run()
-            if value==11 and label=="Install Sober":return False
-            ok=value==Gtk.ResponseType.OK
-        finally:d.destroy()
-    if not ok:raise SystemExit("Dependency setup cancelled. No Flatpak changes made.")
-    return True
+        print(body)
+        try:v=input("Optional Cordial setup [i = install, s = skip future offers, Enter = later] ").strip().lower()
+        except EOFError:return "later"
+        return {"i":"install","s":"skip"}.get(v,"later")
+    if not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):return "later"
+    import gi
+    gi.require_version("Gtk","3.0")
+    from gi.repository import Gtk
+    if not Gtk.init_check([])[0]:return "later"
+    d=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,text="Add Cordial (experimental)?")
+    d.set_title(TITLE+" · Optional client")
+    d.format_secondary_text(body)
+    d.add_button("Later",Gtk.ResponseType.CANCEL)
+    d.add_button("Skip future offers",11)
+    d.add_button("Download and approve",Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.CANCEL)
+    try:return {11:"skip",Gtk.ResponseType.OK:"install"}.get(d.run(),"later")
+    finally:d.destroy()
 
-def change(*args):
-    try:
-        sp.run(["flatpak",*args],stdin=sp.DEVNULL,timeout=900,check=True)
-    except (OSError,sp.SubprocessError) as e:
-        raise RuntimeError("Flatpak "+args[0]+" failed. Check Flathub connectivity and user remotes. Any approved remote already added is kept.") from e
+def optional_client(state,force=False,skip=False):
+    from pathlib import Path
+    import tempfile
+    from catalog import Registry,CORDIAL_REF,CORDIAL_COMMIT,CORDIAL_DIGEST,digest
+    reg=Registry(state/"catalog")
+    flag=reg.root/"skip-cordial"
+    if skip:
+        with reg.locked():
+            with tempfile.NamedTemporaryFile(dir=reg.root,delete=False) as f:pass
+            os.replace(f.name,flag)
+        return "Cordial offers skipped."
+    if (flag.exists() and not force):return "Cordial offers skipped."
+    if any(v.get("ref")==CORDIAL_REF for v in list(reg.rows().values())+list(reg.archived().values())):
+        return "Cordial registration retained. Use App library for access or Restore."
+    answer=prompt()
+    if answer=="skip":return optional_client(state,skip=True)
+    if answer!="install":return "Cordial skipped. Use --offer-cordial on Update or import manually."
+    if query("info","--show-ref",RUNTIME,optional=True)!=RUNTIME:
+        return "Cordial skipped. Install org.gnome.Platform//50 before retrying."
+    with tempfile.TemporaryDirectory(dir=reg.root) as folder:
+        path=Path(folder)/BUNDLE
+        download(path)
+        if digest(path)!=CORDIAL_DIGEST:raise ValueError("Wrong release hash")
+        key=reg.add(path,"flatpak",lambda info:info.get("ref")==CORDIAL_REF and
+                info.get("commit")==CORDIAL_COMMIT and info.get("hash")==CORDIAL_DIGEST)
+        if not key:raise ValueError("Unexpected metadata")
+    return "Cordial 0.37.8 verified and added. Select it in the viewer."
 
-def ensure(check=False):
-    try:return sober_scope()
-    except Missing:
-        if check:raise
-    add=not official("--user","flathub")
-    if not approve("Install Sober","Sober is the default client. Install stable org.vinegarhq.Sober (x86_64). Download and install it and required runtimes from official Flathub for your user account? It will remain installed if the launcher is removed."):return "disabled"
-    if add:
-        approve("Add Flathub","Also add the official Flathub remote named flathub for your user account? It will remain available for other Flatpak installs.\n\n"+SOURCE)
-    # Recheck after all prompts, before either write. Never replace an existing app.
-    try:return sober_scope()
-    except Missing:pass
-    if add and not official("--user","flathub"):
-        change("remote-add","--user","--from","flathub",SOURCE)
-    if not official("--user","flathub"):raise RuntimeError("Official user Flathub remote unavailable. Sober was not installed.")
-    change("install","--user","--noninteractive","--assumeyes","flathub",REF)
-    scope=sober_scope()
-    if scope!="--user":raise RuntimeError("Could not verify the new user installation.")
-    print("Sober installed and verified on Flathub.")
-    return scope
-
-if __name__=="__main__":print(sober_scope())
+if __name__=="__main__":
+    try:print(sober_scope())
+    except RuntimeError:print("disabled")

@@ -146,6 +146,29 @@ def manage(parent):
             error(e)
     handler=toggle.connect("toggled",switch_sober)
     body.add(toggle)
+    def permissions():
+        from catalog import CORDIAL_REF
+        key=choose.get_active_id()
+        row=registry.rows().get(key,{})
+        if row.get("ref")!=CORDIAL_REF:return
+        grant=row.get("private_network") is not True
+        action="Approve" if grant else "Revoke"
+        question=("Allow the verified Cordial 0.37.8 bundle to use private session networking and GPU rendering? "
+                  "This permits outbound downloads and keeps the same profile." if grant else
+                  "Return this client to offline mode? Close any running client to end its existing network access.")
+        if ask(action+" Cordial access",question+" Applies to all sessions on next launch.",action):
+            registry.approve_client(key,grant)
+            reload(key)
+            report.set_text("Restart this private session to apply client routing.")
+    permission=button(body,"Cordial access",permissions)
+    permission.set_no_show_all(True)
+    def permission_label(*_):
+        from catalog import CORDIAL_REF
+        row=registry.rows().get(choose.get_active_id(),{})
+        permission.set_visible(row.get("ref")==CORDIAL_REF)
+        permission.set_label(("Revoke" if row.get("private_network") else "Approve")+" Cordial network and GPU access…")
+    choose.connect("changed",permission_label)
+    permission_label()
     #%end
     reload()
 

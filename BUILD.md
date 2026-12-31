@@ -17,3 +17,5 @@ Run `python3 -B test_stable.py` for fail-closed policy responses, profile lockin
 The reviewed **stable** branch is frozen between explicitly approved, tested promotions. Create **experimental** from the exact approved stable commit and record that base. Merge every subsequently approved stable change forward into experimental. Resolve conflicts there, preserve opt-in features and retest both variants. Never automatically merge experimental into stable. Promote individual reviewed changes only with approval. Do not rewrite history, change main, tags, releases, the default branch or repository name as part of this process.
 
 This branch descends from stable 2.0.1 fbd6ede6f6132f98328e0ceae8a0a034f83e0670. Build normally with python3 -B build.py dist. MULTI_SESSION=True is compiled in for this channel. The stable code path remains available for tests and stable fixes should be merged forward.
+
+Run `python3 -B test_clients.py` to check client selection, launch restrictions, bundle integrity and data location precedence.

@@ -7,6 +7,11 @@ REV="com.revolutionmacro.RevolutionMacro"
 CORDIAL_REF="app/io.github.luohoa97.Cordial/x86_64/stable"
 CORDIAL_DIGEST="fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee"
 
+CORDIAL_COMMIT="86c6e78c14768ac2138b11c4d1c60d7d3f473636b611787168a509d512d5c071"
+def approved(row):
+    return (row.get("kind")=="flatpak" and row.get("ref")==CORDIAL_REF and row.get("hash")==CORDIAL_DIGEST
+            and row.get("commit")==CORDIAL_COMMIT and row.get("private_network") is True and not row.get("removed"))
+
 def set_sober(root,enabled):
     marker=root/"sober-disabled"
     if enabled:marker.unlink(missing_ok=True)
@@ -187,6 +192,27 @@ class Registry:
             with tempfile.NamedTemporaryFile("w",dir=self.prefs,delete=False) as f:
                 json.dump(settings,f)
             os.replace(f.name,file)
+    #%special
+    def verify_client(self,key):
+        row=self.rows().get(key,{})
+        require(re.fullmatch("[a-f0-9]{32}",key) and row.get("ref")==CORDIAL_REF and
+                row.get("commit")==CORDIAL_COMMIT and row.get("hash")==CORDIAL_DIGEST,"Unsupported client")
+        item=self.root/key
+        require(not any(p.is_symlink() for p in (item,item/"payload",item/"store")) and
+                (item/"payload").is_file() and digest(item/"payload")==CORDIAL_DIGEST,"Changed application bundle")
+        cmd=box()+["--ro-bind",str(item/"store"),"/store","--setenv","FLATPAK_USER_DIR","/store"]
+        require(isolated(cmd+["flatpak","info","--user","--show-commit",CORDIAL_REF]).decode().strip()==CORDIAL_COMMIT,
+                "Private deployment verification failed")
+        return row
+    def approve_client(self,key,enabled):
+        with self.locked():
+            rows=read_rows(self.root,include_removed=True)
+            require(key in rows and rows[key].get("ref")==CORDIAL_REF and not rows[key].get("removed"),"Client unavailable")
+            if enabled:self.verify_client(key)
+            rows[key]["private_network"]=bool(enabled)
+            rows[key]["scope"]=("Cordial experimental · private network and GPU" if enabled else "Offline · no network or GPU approval")
+            self.save(rows)
+    #%end
     def register(self,key,src,info):
         with self.locked():
             rows=read_rows(self.root,include_removed=True)
@@ -264,6 +290,7 @@ class Registry:
                 scope="Private user Flatpak store · checks your account’s installation policy · no normal desktop entry"
                 #%special
                 if ref==CORDIAL_REF and info["hash"]==CORDIAL_DIGEST:
+                    require(info.get("commit")==CORDIAL_COMMIT,"Unexpected Cordial deployment")
                     info["version"]="0.37.8 · experimental"
                     info["private_network"]=True
                     scope="Cordial experimental · allow network via the private session and GPU rendering. No host sign-in link forwarding. Updates and game downloads remain under client control."

@@ -107,6 +107,10 @@ xprop -root _NET_SUPPORTED | grep -q '_NET_ACTIVE_WINDOW' || { echo "Private WM 
 mkdir -p "$XDG_RUNTIME_DIR/revo-open"
 install -m 600 /lab/revolution_return.py "$XDG_RUNTIME_DIR/revo-open/return.py"
 install -m 700 /lab/router "$XDG_RUNTIME_DIR/revo-open/xdg-open"
+if [[ ${RI_CLIENT:-} =~ ^[a-f0-9]{32}$ ]]; then
+    install -m 700 /lab/client_gate.py "$XDG_RUNTIME_DIR/revo-open/dispatch"
+    ln -s dispatch "$XDG_RUNTIME_DIR/revo-open/flatpak-spawn"
+fi
 if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR/sober-scope"; fi
 #%end
 export LAB_PRIVATE=1

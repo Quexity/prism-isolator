@@ -86,17 +86,32 @@ if [[ $mode == start ]]; then
 fi
 if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
   #%special
-  if [[ -f "$(cat state-path)/catalog/sober-disabled" ]]; then
+  client=${RI_CLIENT:-sober}
+  [[ $client == sober || $client == none || $client =~ ^[a-f0-9]{32}$ ]] || exit 1
+  if [[ $client != sober || -f "$(cat state-path)/catalog/sober-disabled" ]]; then
     scope=disabled
   else
-    scope=$(python3 -B dependencies.py sober)
-    [[ $scope == --user || $scope == --system ]]
+    scope=$(python3 -B dependencies.py sober) || scope=disabled
+    [[ $scope == --user || $scope == --system || $scope == disabled ]]
   fi
-  args+=(--setenv SOBER_SCOPE "$scope")
+  args+=(--setenv SOBER_SCOPE "$scope" --setenv RI_CLIENT "$client")
   #%end
-  if [[ -d /var/lib/flatpak ]]; then args+=(--ro-bind /var/lib/flatpak /var/lib/flatpak); fi
+  # Share installed runtimes. Only mount an approved app deployment when selected.
+  for store in /var/lib/flatpak "$HOME/.local/share/flatpak"; do
+    args+=(--tmpfs "$store")
+    [[ -d $store ]] || continue
+    for part in runtime repo; do
+      if [[ -e $store/$part ]]; then args+=(--ro-bind "$store/$part" "$store/$part"); fi
+    done
+    #%special
+    if [[ ( $scope == --system && $store == /var/lib/flatpak ) || ( $scope == --user && $store != /var/lib/flatpak ) ]]; then
+      target="$store/app/org.vinegarhq.Sober"
+      args+=(--ro-bind "$target" "$target")
+    fi
+    #%end
+  done
   if [[ -d "$HOME/.local/share/flatpak/runtime" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak/runtime" /run/ri-user-runtimes); fi
-  if [[ -d "$HOME/.local/share/flatpak" ]]; then args+=(--ro-bind "$HOME/.local/share/flatpak" "$HOME/.local/share/flatpak"); fi
+
 fi
 if [[ $mode == check || $mode == start ]]; then
   # Share ONLY pasta's inner network. The session verifies its namespace before use.

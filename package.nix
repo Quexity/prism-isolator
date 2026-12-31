@@ -36,7 +36,7 @@ let
       adwaita-icon-theme hicolor-icon-theme gobject-introspection
     ] ++ map lib.getLib [
       libx11 libxcb libxfixes libxres libxtst
-      glib gtk3 pango gdk-pixbuf cairo at-spi2-core harfbuzz malcontent
+      flatpak glib gtk3 pango gdk-pixbuf cairo at-spi2-core harfbuzz malcontent
     ];
     pathsToLink = [ "/bin" "/lib" "/libexec" "/share" ];
     ignoreCollisions = true;
@@ -82,14 +82,14 @@ stdenvNoCC.mkDerivation {
     cp icon.png rendered/app/icon.png
     cd rendered
 
-    state='Path.home()/".local/state/${ns}"'
+    state='Path(os.environ["RI_NATIVE_STATE"])'
 
     substituteInPlace app/desktop \
       --replace-fail '#!/usr/bin/python3 -B' '#!${python}/bin/python3 -B' \
       --replace-fail 'os.execv("/usr/bin/python3",["python3","-B",str(base/"install.py"),"remove",*sys.argv[2:]])' \
                      'sys.exit("Installed with Nix: remove it from your configuration.")' \
       --replace-fail 'if "RI_BACKEND" not in os.environ:' 'if False:' \
-      --replace-fail 'open("desktop.lock","a")' 'open(Path.home()/".local/state/${ns}/desktop.lock","a")' \
+      --replace-fail 'open("desktop.lock","a")' 'open(target/"desktop.lock","a")' \
       --replace-fail 'Usage: ${ns}' 'Usage: ${name}'
     substituteInPlace app/isolate --replace-fail '#!/bin/bash' '#!${bashInteractive}/bin/bash'
 
@@ -102,9 +102,9 @@ stdenvNoCC.mkDerivation {
     substituteInPlace app/desktop \
       --replace-quiet 'Path(Path("state-path").read_text())' "$state"
     substituteInPlace app/src/sandbox \
-      --replace-quiet '$(cat state-path)' '$HOME/.local/state/${ns}'
+      --replace-quiet '$(cat state-path)' '$RI_NATIVE_STATE'
     substituteInPlace app/src/sandbox \
-      --replace-fail 'data=$(<state-path)' 'data=$HOME/.local/state/${ns}' \
+      --replace-fail 'data=$(<state-path)' 'data=$RI_NATIVE_STATE' \
       --replace-fail '--ro-bind /usr /usr' \
         '--ro-bind ${usr} /usr --ro-bind /nix/store /nix/store --setenv GI_TYPELIB_PATH /usr/lib/girepository-1.0 --setenv GDK_PIXBUF_MODULE_FILE ${librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache' \
       --replace-fail '--tmpfs /run --tmpfs /home' \
@@ -131,8 +131,7 @@ stdenvNoCC.mkDerivation {
       exit 1
     fi
 
-    # Dependencies are fixed at build time, so skip distro package probing
-    echo 'def check(choice): return choice, []' >> app/runtime.py
+    # Point the shared runtime checker at the immutable command, library and schema tree.
 
     substituteInPlace menu.desktop.in --replace-fail '"@COMMAND@"' '${name}'
   '';
@@ -143,6 +142,7 @@ stdenvNoCC.mkDerivation {
     app=$out/share/${name}
     mkdir -p $app
     cp -r app/. $app/
+    ln -s ${usr} $app/native-usr
     cp README.md $app/
     echo -n weston > $app/backend
     echo -n ${passt}/bin/pasta > $app/pasta-path
@@ -159,7 +159,7 @@ stdenvNoCC.mkDerivation {
     makeShellWrapper $out/share/${name}/desktop $out/bin/${name} \
       "''${gappsWrapperArgs[@]}" \
       --prefix PATH : ${usr}/bin \
-      --run 'umask 077; ${coreutils}/bin/mkdir -p "$HOME/.local/state/${ns}/logs"'
+      --run 'umask 077'
   '';
 
   passthru = { inherit usr; };

@@ -107,7 +107,8 @@ def graphical(action,present,command):
                         "update":"Update complete. Open Prism Isolator from your application menu.",
                         "remove":"The launcher and its menu entry have been removed."}[action]+"\n"+KEEP
                 #%special
-                if "Sober installed and verified on Flathub." in p.stdout:detail+="\nSober installed and verified on Flathub."
+                for line in p.stdout.splitlines():
+                    if line.startswith("Cordial "):detail+="\n"+line[:180]
                 #%end
                 if "Wayland installation retained" in p.stdout:
                     detail+="\nOptional X11 setup failed. Run --check in a terminal for details."

@@ -7,6 +7,12 @@ os.umask(0o077)
 base=Path(__file__).resolve().parent
 os.chdir(base)
 cmd=sys.argv[1] if len(sys.argv)>1 else "open"
+if (base/"native-usr").is_dir():
+    from runtime import native_state
+    target=native_state(Path.home())
+    os.environ["RI_NATIVE_STATE"]=str(target)
+    if cmd not in ("doctor","uninstall"):
+        (target/"logs").mkdir(parents=True,exist_ok=True,mode=0o700)
 interactive=cmd in ("open","menu-show","menu-stop","menu-demo")
 def message(text,question=False):
     print(text,file=sys.stderr,flush=True)
@@ -44,7 +50,7 @@ def check(full):
         else:
             from dependencies import sober_scope
             try: print("Flathub Sober",sober_scope())
-            except RuntimeError as e: errors.append(str(e))
+            except RuntimeError: print("Sober unavailable. Install the stable Flathub application manually to use it.")
         #%end
     if errors:
         message("Cannot start.\n"+"\n".join(errors)+"\nSee "+str(base/"README.md"))

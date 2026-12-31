@@ -92,6 +92,8 @@ else:
     from dashboard import Dashboard
     dashboard=Dashboard(bridge,tasks)
     #%special
+    import client_port
+    client_port.serve(dashboard)
     import presets
     from signin_requests import Requests
     try: login=Requests(tasks)

@@ -6,7 +6,7 @@ def run(src):
     sys.path.insert(0,str(src/"app"))
     import runtime as rt
     #%special
-    from dependencies import ensure
+    from dependencies import optional_client
     #%end
     parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.0.1-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
@@ -15,7 +15,10 @@ def run(src):
     parser.add_argument("--install-system",action="store_true",help="preview missing native packages and require typed confirmation")
     #%special
     parser.add_argument("--without-sober",action="store_true",help="install or update with Sober disabled")
-    parser.add_argument("--with-apps",action="store_true",help="compatibility flag, the Sober offer is automatic")
+    parser.add_argument("--with-apps",action="store_true",help="legacy alias for --offer-cordial, no automatic app installation")
+    offers=parser.add_mutually_exclusive_group()
+    offers.add_argument("--offer-cordial",action="store_true",help="offer the pinned optional client even after a previous skip")
+    offers.add_argument("--skip-cordial",action="store_true",help="skip and remember the optional client offer")
     #%end
     actions=parser.add_mutually_exclusive_group()
     actions.add_argument("--fresh",dest="action",action="store_const",const="fresh",help="install or replace managed program files, keeping data")
@@ -95,8 +98,8 @@ def run(src):
     state=project if (project/"isolate").is_file() else Path.home()/".local/state/revolution-isolated"
     if upgrade.present():state=Path((upgrade.base/"state-path").read_text())
     disabled=args.without_sober or (state/"catalog/sober-disabled").exists()
-    if disabled:print("Sober disabled. Other clients are manual imports.")
-    elif ensure(check=args.check or runtime_only)=="disabled":disabled=True
+    if disabled:print("Sober disabled.")
+    else:print("Sober is optional. Install stable org.vinegarhq.Sober manually from Flathub to use it.")
     #%end
     if runtime_only:
         print("Local Weston is available for the next launch. Run --upgrade separately to upgrade the application.")
@@ -115,6 +118,11 @@ def run(src):
     if replacing:
         upgrade.replace(src,cmd,env)
     else: sp.run(cmd,check=True,env=env)
+    #%special
+    sys.path.insert(0,str(src/"app/src"))
+    try:print(optional_client(state,args.offer_cordial or args.with_apps,args.skip_cordial))
+    except Exception:print("Cordial setup failed. Check the official download, runtime and import policy. Launcher retained.")
+    #%end
     if args.no_x11:
         print("Automatic X11 setup skipped. Existing runtimes kept.")
     else:

@@ -14,7 +14,7 @@ def find(d):
             if m: return m
 b=find(r)
 print("Revolution",r["provenance"]["version"],"private display",r["x11_display"],"backends",b)
-print("Private Sober adapters",r.get("sober_host",{}).get("launch_adapters",[]))
+print("Private launch adapters available",len(r.get("sober_host",{}).get("launch_adapters",[])))
 if (not b or b["input"]!="x11-xtest" or b["keyboard"]!="x11-xtest"
     or b["capture"]!="xcomposite" or r["x11_display"]!=":83" or r["wayland_display"]
     or r["uinput_write"] or r["input_read"]):

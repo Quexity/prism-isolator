@@ -6,6 +6,10 @@ case "$1" in
   https://dashboard.revolutionmacro.com/login\?clientCallback=*)
     exec /usr/bin/python3 -I -B "$XDG_RUNTIME_DIR/revo-open/return.py" "$1" 2>/dev/null;;
   roblox:*|roblox-player:*) ;; *) exit 1;; esac
+if [ -x "$XDG_RUNTIME_DIR/revo-open/dispatch" ]; then
+  case "$1" in *[!a-zA-Z0-9:/?=.-]*|*ticket*|*gameinfo*) exit 1;; esac
+  exec "$XDG_RUNTIME_DIR/revo-open/dispatch" "$1"
+fi
 exec /usr/bin/flatpak-spawn --host --clear-env --directory="$HOME" \
   --env=HOME="$HOME" --env=USER="$USER" --env=PATH=/usr/local/bin:/usr/bin:/bin \
   --env=XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" --env=DISPLAY=:83 \

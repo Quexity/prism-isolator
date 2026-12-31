@@ -46,13 +46,17 @@ if mode in ("status","stop"):
 if not managed: stop.unlink(missing_ok=True)
 if mode=="start":
     #%special
-    running=[] if (Path(Path("state-path").read_text())/"catalog/sober-disabled").exists() else sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines()
+    from client_menu import choice
+    client=choice(ss.options(sid)) if managed else "sober"
     #%end
     from catalog import Registry
     registry=Registry(Path(Path("state-path").read_text())/"catalog",
                       ss.options(sid) if managed else None, managed and sid!=ss.DEFAULT)
     #%special
-    if "org.vinegarhq.Sober" in running:
+    has_sober="sober" in registry.rows() and sp.run([sys.executable,"-B","dependencies.py","sober"],
+                       stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
+    os.environ["RI_CLIENT"]="none" if client=="sober" and not has_sober else client
+    if client=="sober" and has_sober and "org.vinegarhq.Sober" in sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines():
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
@@ -210,6 +214,11 @@ def gui():
     close_viewer.set_tooltip_text("Leave the session running in the background")
     footer.add(close_viewer)
     if mode=="start":
+        #%special
+        from client_menu import attach
+        update_client=attach(win,side,registry,client,has_sober,
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)))
+        #%end
         feedback=Apps(side,registry,send,notify)
     side.add(Gtk.Separator())
     clipbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
@@ -362,6 +371,7 @@ def gui():
             "Running  ·  Preview hidden" if collapsed else
             "Running  ·  Keyboard and pointer enabled" if control.get_active() else "Running  ·  Keyboard and pointer locked")
         #%special
+        if mode=="start":update_client()
         can_restart=bool(restart_key())
         fresh.set_visible(can_restart)
         fresh.set_sensitive(enabled)
