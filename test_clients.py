@@ -201,3 +201,43 @@ def check_class():
         assert change.call_count==2 and dash.match_saved is None
 check_class()
 print("PASS X11 private class, shell, owner, consent, backend and restore guards")
+
+import catalog
+with tempfile.TemporaryDirectory() as td:
+    root=Path(td)
+    registry=Registry(root/"catalog")
+    source=root/"New.flatpak"
+    source.write_bytes(b"synthetic unpinned bundle")
+    ref=f"app/{catalog.REV}/x86_64/master"
+    commit="c"*64
+    metadata=dict(ref=ref,commit=commit,runtime="org.gnome.Platform/x86_64/49",name="New",version="new")
+    confirmations=[]
+    def confirm(info):
+        confirmations.append(info["scope"])
+        return True
+    with patch.object(catalog,"isolated",side_effect=[catalog.json.dumps(metadata).encode(),b"wrong commit",catalog.json.dumps(metadata).encode(),commit.encode()]), \
+         patch("import_policy.install") as policy, \
+         patch.object(catalog.sp,"run",return_value=SimpleNamespace(returncode=0,stdout=commit)):
+        try:
+            registry.add(source,"flatpak",confirm)
+        except ValueError as error:
+            assert "commit verification" in str(error)
+        else:
+            raise AssertionError("Mismatched commit accepted")
+        key=registry.add(source,"flatpak",confirm)
+        assert policy.call_count==2 and all("Unverified Revolution" in s for s in confirmations)
+        with patch.object(tasks,"ROOT",registry.root):
+            row=registry.rows()[key]
+            cmd,_=tasks.private_command(key,row)
+            assert "--unshare=network" in cmd and "--no-session-bus" in cmd
+            for digest in catalog.TRUSTED:
+                with patch.object(tasks,"digest",return_value=digest), patch("tasks.Path.touch"):
+                    assert tasks.private_command(key,dict(row,hash=digest))[0]==["bash","/lab/launch","macro"]
+            (registry.root/key/"payload").write_bytes(b"changed")
+            try:
+                tasks.private_command(key,row)
+            except ValueError as error:
+                assert "changed" in str(error)
+            else:
+                raise AssertionError("Changed payload launched")
+print("PASS unpinned import, mismatched commit rejection, private launch and existing integrations")

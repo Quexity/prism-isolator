@@ -298,9 +298,11 @@ class Registry:
                     info["private_network"]=True
                     scope="Cordial experimental · allow network via the private session and GPU rendering. Each session keeps its own files. Without a keyring, Cordial may save sign-ins in plain text. No host sign-in link forwarding."
                 if ref.split("/")[1]==REV:
-                    require(info["hash"] in TRUSTED,"Unsupported Revolution bundle. The private helper requires an official hotfix5 or hotfix6 bundle with a matching SHA-256.")
-                    info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]
-                    scope+="\nRevolution integration uses the private session network, GPU and Sober data. Only accept an official trusted build."
+                    if ref==f"app/{REV}/x86_64/master" and info["hash"] in TRUSTED:
+                        info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]
+                        scope+="\nRevolution integration uses the private session network, GPU and Sober data."
+                    else:
+                        scope+="\nUnverified Revolution version. Opens as an ordinary offline private Flatpak. Revolution integrations are unavailable."
                 #%end
             elif kind=="deb":
                 command=["/tmp/package/"+info["entry"]]

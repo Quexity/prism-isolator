@@ -1,4 +1,4 @@
-# Prism Isolator 2.0.6-experimental
+# Prism Isolator 2.0.7-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,8 +6,8 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.0.6-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.0.6-experimental-Revolution.sh
+    bash Prism-Isolator-2.0.7-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.0.7-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -147,7 +147,7 @@ The private network uses the configured system DNS servers. A loopback stub is f
 ## Supported imports
 
 - **Flatpak** accepts x86_64 single-file application bundles with valid application metadata and an already installed matching runtime. On confirmation, Flatpak installs offline into a dedicated per-user store. The installed commit must match the bundle. No normal desktop entry, overrides or remotes are added to the usual store. Generic apps get a restricted X11 launch without network, desktop portals, host bus or direct GPU access. Apps that require them, including some GTK image loaders, can fail. System runtime lookup was tested. User-only runtime lookup is experimental. No flatpakref, runtime bundles or automatic dependency downloads.
-- **Optional Revolution** uses App library → Flatpak. Only the official x86_64 master bundles for v0.9d-hotfix5 and v0.9d-hotfix6 with the pinned SHA-256 are accepted by this build. Other versions need review before using the private Sober integration. Existing normal installations and private settings stay in place. Importing a verified copy reconnects the app to the existing private profile. Opening it first runs its private backend check. Do not enable autostart until you have reviewed its settings.
+- **Optional Revolution** uses App library → Flatpak. Other versions can be imported as ordinary offline private Flatpaks. The pinned official v0.9d-hotfix5 and v0.9d-hotfix6 bundles retain the private Revolution integrations. Existing normal installations and private settings stay in place. Importing a verified copy reconnects the app to the existing private profile. Opening it first runs its private backend check. Do not enable autostart until you have reviewed its settings.
 - **AppImage** requires an x86_64 type 2 ELF image with SquashFS and AppRun, plus unsquashfs from squashfs-tools. Opening extracts in memory and runs AppRun. There is no FUSE mount or execution of the outer runtime. Packages needing FUSE, GPU devices, writable installation paths or desktop services may fail.
 - **Debian** requires dpkg-deb. Only amd64 or all packages containing regular files and directories with a supported executable under usr/bin are accepted. No links, special files or maintainer scripts are used. Data is unpacked in a disposable directory on launch. No system installation, dependency resolution or root access. Programs with hardcoded install paths may fail.
 - **Python** uses system Python 3 in isolated mode. Standalone scripts and selected entries must parse and compile and be at most 4 MiB. For multiple files use **Folder**. It preserves relative paths, assets and empty directories, sets the working directory to /project and adds the entry directory and project root to the import path. Use absolute package imports or a small entry script. There is no pip, venv activation or dependency installation. Missing modules and common missing shared libraries appear in the status line.
