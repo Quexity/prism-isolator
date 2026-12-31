@@ -56,12 +56,12 @@ def download(path):
         if len(data)!=SIZE:raise ValueError("Unexpected bundle size")
         dest.write(data)
 
-def prompt():
+def prompt(graphical=False):
     from installer_ui import interactive,TITLE
     body=("Download Cordial 0.37.8 x86_64 (10.8 MB) from the official luohoa97/cordial GitHub release and verify its SHA-256 and commit? "
           "Register in your private app library for all sessions and allow outbound network access through the private session and GPU rendering. "
           "Each session keeps its own files. Without a keyring, Cordial may save sign-ins in plain text. No host bus, audio or profile access. This does not start Cordial, install a game or switch your client. Requires GNOME Platform 50.")
-    if interactive():
+    if not graphical and interactive():
         print(body)
         try:v=input("Optional Cordial setup [i = install, s = skip future offers, Enter = later] ").strip().lower()
         except EOFError:return "later"
@@ -81,7 +81,7 @@ def prompt():
     try:return {11:"skip",Gtk.ResponseType.OK:"install"}.get(d.run(),"later")
     finally:d.destroy()
 
-def optional_client(state,force=False,skip=False):
+def optional_client(state,force=False,skip=False,*,graphical=False):
     from pathlib import Path
     import tempfile
     from catalog import Registry,CORDIAL_REF,CORDIAL_COMMIT,CORDIAL_DIGEST,digest
@@ -95,7 +95,7 @@ def optional_client(state,force=False,skip=False):
     if (flag.exists() and not force):return "Cordial offers skipped."
     if any(v.get("ref")==CORDIAL_REF for v in list(reg.rows().values())+list(reg.archived().values())):
         return "Cordial registration retained. Use App library for access or Restore."
-    answer=prompt()
+    answer=prompt(graphical=True) if graphical else prompt()
     if answer=="skip":return optional_client(state,skip=True)
     if answer!="install":return "Cordial skipped. Use --offer-cordial on Update or import manually."
     if query("info","--show-ref",RUNTIME,optional=True)!=RUNTIME:

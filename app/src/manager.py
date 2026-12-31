@@ -352,5 +352,17 @@ def run():
         except BlockingIOError:
             (ss.POOL/"present").touch()
             return
+        #%special
+        if (ss.BASE/"native-usr").is_dir() and Gtk.init_check([])[0]:
+            from dependencies import optional_client
+            try:
+                status=optional_client(ss.STATE,graphical=True)
+            except Exception:
+                status="Cordial setup failed. Check the GNOME Platform runtime and account policy, then retry or import manually."
+            if status.startswith(("Cordial 0.37.8 verified","Cordial setup failed","Cordial skipped. Install")):
+                dialog=Gtk.MessageDialog(buttons=Gtk.ButtonsType.OK,text=status)
+                try:dialog.run()
+                finally:dialog.destroy()
+        #%end
         manager=Manager()
         Gtk.main()

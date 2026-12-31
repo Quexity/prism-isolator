@@ -1,4 +1,4 @@
-# Prism Isolator 2.0.7-experimental
+# Prism Isolator 2.0.8-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,14 +6,16 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.0.7-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.0.7-experimental-Revolution.sh
+    bash Prism-Isolator-2.0.8-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.0.8-experimental-Revolution.sh
 
 ## Optional clients
 
 Sober is the default for new and existing profiles. **App library → Enable Sober for all sessions** controls availability. Disabling preserves the installation, data and running windows. Stop and restart existing sessions to remove mounts and apply changes fully. Re-enable after installing stable Sober and restore its library entry if removed. Use `--without-sober` to persist a disabled preference.
 
 **Cordial experimental** is optional. Install fresh and Update offer [Cordial 0.37.8](https://github.com/luohoa97/cordial/releases/tag/v0.37.8) when missing. Install GNOME Platform 50 first. Choose **Download and approve** to permit private session outbound network and GPU rendering for this registered app. This checks the official x86_64 bundle SHA-256 `fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee`, deployment commit and normal user policy. No automatic game download. Later leaves the choice open. Skip future offers or `--skip-cordial` persists an opt-out. Retry with `--upgrade --offer-cordial`. A missing UI skips the offer. You can also import manually. Select the existing registration in App library to approve or revoke access in place. Close existing windows to end their access. Other imports stay offline.
+
+The native Nix Revolution package offers the same setup when you open the graphical manager after installing or updating. **Later** leaves the offer available next time. A previous skip or existing registration suppresses it. The Nix build itself performs no Cordial setup.
 
 **Cordial storage** stays in each session’s `profile/.var/app/io.github.luohoa97.Cordial/`. The pinned client can use only its data, config, cache and state directories there, including in offline mode. The app installation is shared, but each session needs its own game build. Changing clients, removing a library entry or revoking network access keeps those files. The previous sandbox’s temporary files disappear when the client exits. You may need one more download and sign-in per session after upgrading.
 
