@@ -84,7 +84,8 @@ def keyboard_layout():
             if result[0] and result[1]==Gdk.KEY_sterling: return "gb"
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
-proc=sp.Popen(["bash","src/sandbox",mode],env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
+# Keep the startup reservation in the trusted launcher until bwrap takes over.
+proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
 if mode=='start':log.start(proc)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))

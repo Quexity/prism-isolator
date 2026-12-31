@@ -163,7 +163,8 @@ class Tasks:
                 while chunk and not chunk.endswith(b"\n"):chunk=stream.readline(8192)
                 yield "[oversize line omitted]"
             else:yield chunk.decode(errors="replace")
-    def watch(self,key,p,name):
+    def watch(self,key,p,row):
+        name=row["name"]
         reason=""
         for line in self.lines(p.stdout):
             emit(key,line)
@@ -176,6 +177,12 @@ class Tasks:
             elif "Gtk:ERROR" in line: reason="GTK needs unavailable services or resources"
             elif "error:" in line and not reason: reason="Check runtime and package dependencies"
         status=p.wait()
+        #%special
+        from catalog import pinned_cordial
+        if status==3 and pinned_cordial(row):
+            reason="Profile already in use. Close the other instance using that profile and retry."
+            emit(key,reason)
+        #%end
         emit(key,f"Process exit {status} · {name}")
         if status!=0 and self.running.get(key)==p:
             self.report(name+" exited. "+(reason or "Check dependencies or package layout."))
@@ -199,7 +206,7 @@ class Tasks:
         #%end
         child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child
-        threading.Thread(target=self.watch,args=(key,child,row["name"]),daemon=True).start()
+        threading.Thread(target=self.watch,args=(key,child,row),daemon=True).start()
         until=time.monotonic()+(40 if key in self.classes else 15)
         while time.monotonic()<until:
             new=windows()-before

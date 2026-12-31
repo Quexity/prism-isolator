@@ -121,8 +121,11 @@ def create(name,sober=True):
 def busy(key):
     p=logs(key)/"viewer.lock"
     if not p.exists(): return False
-    with p.open("rb") as f:
-        try: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if p.is_symlink() or not p.is_file():raise ValueError("Unexpected session lock")
+    with p.open("r+b") as f:
+        try:
+            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            fcntl.lockf(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError: return True
     return False
 

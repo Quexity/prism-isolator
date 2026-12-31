@@ -37,8 +37,10 @@ def idle(state):
         for p in paths:
             if not os.path.lexists(p):continue
             if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(state.resolve()):refuse(p)
-            f=locks.enter_context(p.open("rb"))
-            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            f=locks.enter_context(p.open("r+b"))
+            try:
+                fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                if p.name=="viewer.lock":fcntl.lockf(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError:raise SystemExit("Close the manager and stop all sessions of this edition first. Nothing was stopped.")
         yield
 

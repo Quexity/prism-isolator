@@ -73,6 +73,10 @@ if [[ $mode == start ]]; then
   fi
   if [[ -n ${RI_SESSION_ID:-} ]]; then
     [[ -d $data/preferences-v1 && ! -L $data/preferences-v1 ]]
+    # Namespace PID 1 holds a POSIX read lock until teardown, independent
+    # of both the viewer flock and the network helper's descriptor policy.
+    [[ -f $data/logs/viewer.lock && ! -L $data/logs/viewer.lock ]]
+    args+=(--ro-bind "$data/logs/viewer.lock" /run/prism.lock --lock-file /run/prism.lock)
     args+=(--ro-bind "$data/preferences-v1" /ri-prefs)
   fi
   mkdir -p "$data/native-data"

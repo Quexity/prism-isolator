@@ -152,3 +152,13 @@ with tempfile.TemporaryDirectory() as td:
     opt.symlink_to(other/"cordial-play")
     assert tasks.place_args(public,key,prefs)==[public]
 print("PASS public place Play opt-in, cancellation, malformed links, linked and mismatched preferences")
+
+from io import BytesIO
+for digest,expected in [(CORDIAL_DIGEST,"Profile already in use"),("unverified","Missing file")]:
+    proc=SimpleNamespace(stdout=BytesIO(b"no-system-bus: No such file or directory\n"),wait=lambda:3)
+    watcher=tasks.Tasks.__new__(tasks.Tasks)
+    watcher.running={"test":proc}
+    with patch("tasks.emit"),patch.object(watcher,"report") as message:
+        watcher.watch("test",proc,dict(kind="flatpak",name="Client",ref=CORDIAL_REF,hash=digest,commit=CORDIAL_COMMIT))
+        assert expected in message.call_args.args[0]
+print("PASS pinned client exit code 3 takes precedence over bus warning")

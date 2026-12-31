@@ -1,8 +1,14 @@
-# Prism Isolator 2.0.4-experimental
+# Prism Isolator 2.0.5-experimental
 
 Private Linux x86_64 test build. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
-## Fullscreen for Cordial
+## Session ownership
+
+Both editions keep a session reservation during private sandbox teardown after a viewer crash. Starting the same profile and replacing the installation stay blocked while it is reserved. Close any older builds and their sessions before updating. An older orphan has no new reservation. If unsure, save your work and restart the computer before upgrading. Never delete a client lock file.
+
+The Revolution edition now reports a profile in use when the verified Cordial client exits with code 3, even if earlier system bus warnings mention a missing file. Revolution's client recognition limitation remains.
+
+## Fullscreen for Cordial (2.0.4)
 
 With **Session client** set to Cordial and **Auto-play public links** enabled, verified public-place requests now use Cordial’s [supported fullscreen option](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It targets the private display. The desktop viewer keeps its existing size. Manual launches, the default unchecked option and Sober are unchanged.
 
