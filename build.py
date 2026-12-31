@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parent
 NAME="Prism-Isolator-2.0.1-experimental"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
  "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
- "signin_requests.py","silent_audio","private-pipewire.conf","check_sound.py")}
+ "signin_requests.py")}
 def read(name):
     p=ROOT/name
     assert p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT)
@@ -101,7 +101,7 @@ def main():
     dest.mkdir(exist_ok=True,parents=True)
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
-    assert len(names)==len(src)==60 and SPECIAL<=set(names)
+    assert len(names)==len(src)==57 and SPECIAL<=set(names)
     if len(sys.argv)>2:
         raise SystemExit("Usage: python3 build.py OUTPUT")
     assert "MULTI_SESSION=True" in src["app/src/sessions.py"]
@@ -112,7 +112,7 @@ def main():
         path=NAME+("-Revolution" if specific else "")+".sh"
         output[path]=script(payload).replace(b"# Prism Isolator ",b"# Prism Isolator (Revolution edition) ",1) if specific else script(payload)
         subprocess.run(["bash","-n"],input=output[path],check=True)
-    extra=["test_stable.py","test_installer.py","test_start.py","test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md","prism.nix"]
+    extra=["test_stable.py","test_installer.py","test_start.py","test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md","prism.nix","flake.nix","flake.lock","package.nix"]
     output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra}|{NAME+'/icon.png':icon})
     output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
     output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()

@@ -112,7 +112,6 @@ if [[ -n ${SOBER_SCOPE:-} ]]; then printf '%s' "$SOBER_SCOPE" >"$XDG_RUNTIME_DIR
 export LAB_PRIVATE=1
 #%special
 if [[ $1 == start ]]; then python3 -B /lab/preset_portal.py 3>&- 4<&- & fi
-if [[ $1 == start || $1 == diagnose ]]; then source /lab/silent_audio; fi
 #%end
 case $1 in
   ui-test) bash /lab/ui-test;;

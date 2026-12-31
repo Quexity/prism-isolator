@@ -7,7 +7,7 @@
 , libx11, libxcb, libxfixes, libxres, libxtst
 , dbus, bubblewrap, flatpak, xdg-dbus-proxy, xdg-utils, passt, malcontent
 , marco, mate-desktop, mate-settings-daemon
-, pipewire, wireplumber, pulseaudio, alsa-lib, dpkg, squashfsTools
+, dpkg, squashfsTools
   # false builds the Standard edition, true the Revolution edition
 , revolution ? false
 }:
@@ -32,10 +32,10 @@ let
       xauth setxkbmap xdotool xdpyinfo xprop xset xsetroot mesa-demos wayland-utils
       dbus bubblewrap flatpak xdg-dbus-proxy xdg-utils passt
       marco mate-desktop mate-settings-daemon
-      pipewire wireplumber pulseaudio dpkg squashfsTools
+      dpkg squashfsTools
       adwaita-icon-theme hicolor-icon-theme gobject-introspection
     ] ++ map lib.getLib [
-      libx11 libxcb libxfixes libxres libxtst alsa-lib
+      libx11 libxcb libxfixes libxres libxtst
       glib gtk3 pango gdk-pixbuf cairo at-spi2-core harfbuzz malcontent
     ];
     pathsToLink = [ "/bin" "/lib" "/libexec" "/share" ];

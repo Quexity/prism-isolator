@@ -53,7 +53,7 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 **Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
 
-The Revolution edition also captures private audio server output, and available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
+The Revolution edition also captures available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
 ## Experimental sessions
 
@@ -66,7 +66,7 @@ This build enables all saved sessions, New session and Restore. Use the ID from 
 
 ## Sober relaunch
 
-Private Roblox protocol links use the same X11 authorization and audio selection as the initial Sober launch. The helper checks for an immediate launch error for up to 1.25 seconds and then returns if the process is still running. A successful dispatch does not guarantee a login, game connection or successful automatic rejoin. The launcher does not kill or restart Sober on its own.
+Private Roblox protocol links use the same X11 authorization as the initial Sober launch. The helper checks for an immediate launch error for up to 1.25 seconds and then returns if the process is still running. A successful dispatch does not guarantee a login, game connection or successful automatic rejoin. The launcher does not kill or restart Sober on its own.
 
 ## Choose and open apps
 
@@ -116,13 +116,9 @@ The bridge responds to shortcuts and buttons. It does not poll the desktop or ex
 
 Transfers support UTF-8 text up to 16 KiB with tabs and line breaks. Binary, oversized, stale and cross-client transfers can be refused. The X server must support X-Resource and XFixes. Paste replaces the private clipboard with a short-lived selection. Version 1.4.2 allows the same focused client up to 200 ms after the first text reply to finish its clipboard requests. This addresses a crash when pasting into Revolution’s Private Server Link field. Other apps inside the same X11 session are mutually trusted.
 
-## Silent Sober playback and recording
+## Sound and microphone access
 
-The Revolution edition gives Sober a private stereo output and a silent virtual microphone. Both are defaults in the session’s audio server. No host microphone, sound card or desktop audio socket is shared. The input generates silence independently of playback. This applies to launches from the viewer and from Revolution. Other imports do not get these audio sockets.
-
-The preferred backend uses PipeWire with its SPA audiotestsrc plugin, pw-dump, timeout and WirePlumber with the policy profile. The launcher checks the private sink, source and default routes before passing pipewire-0 and SDL_AUDIO_DRIVER=pipewire to Sober. Look for “Private PipeWire output ready · silent microphone ready” in the session log.
-
-If startup validation fails, it tries a private PulseAudio server with pactl, module-null-sink and module-null-source. PulseAudio also lists the private sink monitor. The independent null source is the default. If neither server is available, the session starts without sound. No system audio packages or global Flatpak overrides are added. Servers exit with the session. This addresses missing input devices. The upstream OpenSL ES abort during gameplay remains unverified. See [Sober audio troubleshooting](https://vinegarhq.org/Sober/Troubleshooting.html#my-audio-is-crackling--acting-weird).
+The private session runs without an audio server, microphone or sound output. The launcher does not share the host’s audio sockets or sound devices. An application may report that no audio device is available.
 
 ## Private display and startup repair
 
@@ -138,7 +134,7 @@ Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or
 
 If Marco aborts with a missing **org.mate.peripherals-mouse** schema, use `--local-schemas` on Debian-family systems and run `--check` again. This compiles only the required XML data under ~/.local/share/revolution-isolated-schemas and obtains missing XML through configured APT repositories. No MATE desktop or settings daemon is started. The alternative is to review the distro package preview. The installer and private session validate the available GLib schemas before starting Marco.
 
-The private network uses the configured system DNS servers. A loopback stub is forwarded only on DNS ports by pasta. No public fallback resolver is added. Host DNS must be working. The launcher checks for repeated KWin framebuffer errors during a short rendering test before opening apps. It retries using installed Weston when available. Otherwise install the optional Weston runtime with `--local-weston` on Debian or use native Weston. A positive direct-rendering report alone cannot establish a usable compositor. Cursor, PipeWire, X11 directory ownership and XKB warnings alone did not prevent the successful test runs.
+The private network uses the configured system DNS servers. A loopback stub is forwarded only on DNS ports by pasta. No public fallback resolver is added. Host DNS must be working. The launcher checks for repeated KWin framebuffer errors during a short rendering test before opening apps. It retries using installed Weston when available. Otherwise install the optional Weston runtime with `--local-weston` on Debian or use native Weston. A positive direct-rendering report alone cannot establish a usable compositor. Cursor, X11 directory ownership and XKB warnings alone did not prevent the successful test runs.
 
 ## Supported imports
 

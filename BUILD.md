@@ -10,10 +10,10 @@ For offline registration, window verification and key delivery tests, run `pytho
 
 Run `python3 -B test_installer.py` to exercise consent, active locks, changed files, rollback and removal with a synthetic installation in a temporary home. The test requires no display or access to user profiles.
 
-Run `python3 -B test_stable.py` for fail-closed policy responses, profile locking and simulated package decisions. The source ZIP contains the files in payload.txt, icon.png, prism.nix, the build script, edition-specific docs and offline tests. It excludes installed stores, test logs, packages and local paths. The PNG is added as app/icon.png to each installer. The SVG is the launcher icon. The embedded module can be printed without Python with `--nixos-module`.
+Run `python3 -B test_stable.py` for fail-closed policy responses, profile locking and simulated package decisions. The source ZIP contains the files in payload.txt, icon.png, prism.nix, flake.nix, flake.lock, package.nix, the build script, edition-specific docs and offline tests. It excludes installed stores, test logs, packages and local paths. The PNG is added as app/icon.png to each installer. The SVG is the launcher icon. The embedded module can be printed without Python with `--nixos-module`.
 
 ## Branches and promotion
 
 The reviewed **stable** branch is frozen between explicitly approved, tested promotions. Create **experimental** from the exact approved stable commit and record that base. Merge every subsequently approved stable change forward into experimental. Resolve conflicts there, preserve opt-in features and retest both variants. Never automatically merge experimental into stable. Promote individual reviewed changes only with approval. Do not rewrite history, change main, tags, releases, the default branch or repository name as part of this process.
 
-This branch descends from stable Beta 1 d43ae8d64277cb51c38ab46f234b711bc604bcc7. Build normally with python3 -B build.py dist. MULTI_SESSION=True is compiled in for this channel. The stable code path remains available for tests and stable fixes should be merged forward.
+This branch descends from stable 2.0.1 fbd6ede6f6132f98328e0ceae8a0a034f83e0670. Build normally with python3 -B build.py dist. MULTI_SESSION=True is compiled in for this channel. The stable code path remains available for tests and stable fixes should be merged forward.

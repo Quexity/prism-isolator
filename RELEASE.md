@@ -1,6 +1,8 @@
 # Prism Isolator 2.0.1-experimental
-Private test build based on stable Beta 1 d43ae8d64277cb51c38ab46f234b711bc604bcc7. Keep the installed stable edition untouched until you deliberately choose Update. These scripts share each edition's existing paths.
+Private test build based on stable 2.0.1 fbd6ede6f6132f98328e0ceae8a0a034f83e0670. Keep the installed stable edition untouched until you deliberately choose Update. These scripts share each edition's existing paths.
 
+- Inherits the approved square icon and removal of virtual audio. Host audio remains unavailable.
+- Includes the experimental native Nix package by @rbn0000 and its pinned flake inputs.
 - Multiple sessions and previously saved profiles are available again.
 - The Revolution edition offers a persistent Sober switch in App library. Skip the missing dependency with --without-sober or the interactive offer. Default remains enabled.
 - Manual import of the verified Cordial 0.37.8 x86_64 Flatpak allows the official client to use private session networking and graphics. No client or game files are bundled. See the edition README for scope and exact checksum.
