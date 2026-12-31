@@ -1,6 +1,6 @@
 # Prism Isolator 2.0.8-experimental
 
-Private Linux x86_64 test build. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
+Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
@@ -12,7 +12,7 @@ For **standalone X11**, prepare Cordial with an ordinary launch first. Select Co
 
 Only the Revolution edition offers this option. Standard receives the version bump. Wayland recognition is outside this experiment. No alternate Flatpak command responses or third-party compatibility scripts are used.
 
-In paired offline Xvfb tests, Revolution 0.9d-hotfix5 waited for Sober with recognition off. With recognition enabled it attached to the Cordial 0.37.8 runtime and began capture. One capture error triggered a successful retry. F3 stopped the macro, and clearing the checkbox restored the same window’s original class. These short tests cover attachment and capture startup only. They do not establish capture quality, movement, authenticated play, hotfix6 or reconnect. Earlier tests starting directly with a place on an unprepared profile saw runtime exits. Use an ordinary first launch before F1.
+In paired offline Xvfb tests, Revolution 0.9d-hotfix5 waited for Sober with recognition off. With recognition enabled it attached to the Cordial 0.37.8 runtime and began capture. One capture error triggered a successful retry. F3 stopped the macro, and clearing the checkbox restored the same window’s original class. These short tests cover attachment and capture startup only. The maintainer subsequently confirmed the X11 Cordial macro works in his installed 2.0.6 session. These tests do not establish sustained capture quality, hotfix6, multi-instance stability or reconnect. Earlier tests starting directly with a place on an unprepared profile saw runtime exits. Use an ordinary first launch before F1.
 
 ## Session ownership (2.0.5)
 
@@ -51,6 +51,6 @@ Cordial 0.37.8’s updater verified Roblox 2.751.0.1608 on KWin. After a full st
 
 ## Limits
 
-In earlier 2.0.1-experimental tests, synthetic requests from verified Revolution runtimes opened, gracefully closed and reopened real Cordial windows. Automatic reconnect, signed-in joins and client recognition by the live macro remain unverified. Sober’s offline startup requires a manifest and the macro requires downloaded walks. Cordial browser login needs an upstream request-bound return mechanism. No global URI handler or token bridge is installed.
+In earlier 2.0.1-experimental tests, synthetic requests from verified Revolution runtimes opened, gracefully closed and reopened real Cordial windows. Automatic reconnect and sustained multi-instance gameplay remain unverified; see the X11 macro recognition section for the newer results. Sober’s offline startup requires a manifest and the macro requires downloaded walks. Cordial browser login needs an upstream request-bound return mechanism. No global URI handler or token bridge is installed.
 
-The previous build’s pinned Nix packages built and their managers opened on a disposable X display. Native NixOS, GPU gameplay and actual NixOS host services were not tested.
+The pinned Nix flake evaluated and both 2.0.8 native packages built in an isolated Nix test store on Siduction. Both managers opened on a disposable X display; Revolution displayed the Cordial consent dialog and Standard did not. The prompt was dismissed without download. This is not a live NixOS host or actual Cordial installation test. Native NixOS services, GPU gameplay and the full setup transaction remain unverified.
