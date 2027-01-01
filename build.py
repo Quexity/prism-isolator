@@ -118,8 +118,8 @@ def main():
     extra += ["MANUAL.md","docs/NIX.md","docs/PUBLISHING.md","docs/TROUBLESHOOTING.md"]
     source={n:read(n).encode() for n in names+extra}
     source["icon.png"]=icon
-    preview="docs/images/session-manager.png"
-    source[preview]=(ROOT/preview).read_bytes()
+    for preview in ("docs/images/session-manager.png","docs/images/multi-account.png"):
+        source[preview]=(ROOT/preview).read_bytes()
     output[NAME+"-source.zip"]=pack({NAME+"/"+n:data for n,data in source.items()})
     output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
     output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()
