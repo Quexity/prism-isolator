@@ -8,7 +8,7 @@ The native Nix Revolution package now offers the same optional verified Cordial 
 
 ## Normal and Dev modes
 
-Stop the session and use its mode button in the manager. Existing sessions start in Dev. Normal requires standalone X11 at 1366 × 768 and requests Adwaita for private GTK apps. Revolution edition asks for consent to enable all three Cordial options for the approved selected client. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
+Stop the session and use its mode button in the manager. Existing sessions start in Dev. Normal requires standalone X11 at 1366 × 768 and requests Adwaita for private GTK apps. Revolution edition asks for consent to enable all three Cordial options for the approved selected client and to download and verify Roblox at session startup if that client’s private build store is empty. Setup runs once per start. Use the manual Prepare button to retry a failed download. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
 
 Cordial's game FPS setting remains in its Graphics settings. This version does not apply a game FPS cap or control Qt and other non-GTK themes.
 

@@ -408,3 +408,20 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not autoplay(prefs,key)
     assert not list(prefs.iterdir())
 print("PASS Normal Cordial consent applies only to the selected session client and keeps Dev settings")
+
+with tempfile.TemporaryDirectory() as td:
+    key="a"*32
+    entry=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,
+               private_network=True,auto=False)
+    with patch.dict(os.environ,XDG_RUNTIME_DIR=td,RI_CLIENT=key),patch("tasks.os.mkfifo",side_effect=OSError), \
+         patch("tasks.threading.Thread"),patch("tasks.Tasks.report"), \
+         patch("tasks.read_rows",return_value={key:entry}),patch("tasks.empty_cordial_store") as empty:
+        for normal,has_build,approved_client,expected in (("1",False,True,True),("1",True,True,False),
+                                                            ("0",False,True,False),("1",False,False,False)):
+            entry["private_network"]=approved_client
+            empty.return_value=not has_build
+            with patch.dict(os.environ,RI_NORMAL=normal):
+                q=tasks.Tasks().commands
+            if expected:assert q.get_nowait()==("prepare-cordial",key)
+            assert q.empty()
+print("PASS one Normal setup request per start, gated by empty store and client approval")

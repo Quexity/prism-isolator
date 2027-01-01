@@ -3,7 +3,7 @@ import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
 from diagnostics import emit
 #%special
-from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, approved_revolution
+from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, approved_revolution, approved
 #%generic from catalog import read_rows, digest, tree_hash, require, clean, box
 #%end
 ROOT=Path("/catalog")
@@ -124,7 +124,11 @@ class Tasks:
         for key,row in read_rows(ROOT).items():
             #%special
             if key=="sober" and os.getenv("SOBER_SCOPE")=="disabled":continue
-            if row.get("ref")==CORDIAL_REF and os.getenv("RI_CLIENT")!=key:continue
+            if row.get("ref")==CORDIAL_REF:
+                if os.getenv("RI_CLIENT")!=key:continue
+                if os.getenv("RI_NORMAL")=="1" and approved(row) and empty_cordial_store(Path.home()):
+                    self.request("prepare-cordial",key)
+                    continue
             #%end
             if row["auto"]: self.request("open",key)
         threading.Thread(target=self.loop,daemon=True).start()

@@ -116,7 +116,7 @@ class Row:
             if not normal:
                 detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
                 #%special
-                detail+=" When you select approved Cordial, Normal enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session."
+                detail+=" When you select approved Cordial, Normal enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session. On startup, Cordial may download and verify Roblox if its private build store is empty."
                 #%end
             if not self.manager.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
             with ss.transaction():
