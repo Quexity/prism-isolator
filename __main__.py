@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.9-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.10-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -134,11 +134,12 @@ def run(src):
         except RuntimeError as e:cordial_error=str(e)
         except Exception:cordial_error="Check the official download, GNOME Platform 50 and Flatpak account policy, then rerun Update."
     #%end
-    if args.no_x11:
-        print("Automatic X11 setup skipped. Existing runtimes kept.")
-    else:
-        from optional import setup_x11
-        setup_x11()
+    #%special
+    print("Standalone X11 is optional in Dev. Use --local-x11 for explicit per-user setup.")
+    #%generic if not args.no_x11:
+    #%generic     from optional import setup_x11
+    #%generic     setup_x11()
+    #%end
     #%special
     if cordial_error:sys.exit("Launcher installed, but Cordial setup is incomplete. "+cordial_error)
     #%end

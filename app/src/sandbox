@@ -57,9 +57,7 @@ compositor_bin=/usr/bin
 if [[ -d $PWD/native-usr/bin ]]; then compositor_bin=$PWD/native-usr/bin; fi
 if [[ $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
     [[ $geometry == 1366x768 ]] || exit 1
-    if [[ ${RI_PRIVATE_DISPLAY:-} == wayland ]] && xvfb=$(python3 -IB src/xvfb.py); then
-        args+=(--ro-bind "$xvfb" /private-Xvfb)
-    fi
+    [[ ${RI_PRIVATE_DISPLAY:-wayland} == wayland ]] || { echo "Normal requires private Wayland. Select X11 explicitly in Dev."; exit 2; }
     args+=(--setenv RI_NORMAL 1 --setenv RI_NORMAL_AUTOMATION "${RI_NORMAL_AUTOMATION:-0}" --setenv GTK_THEME Adwaita)
 elif [[ $mode == start && ${RI_DEV_THEME:-} =~ ^[A-Za-z0-9_-]{1,64}$ && -f /usr/share/themes/$RI_DEV_THEME/gtk-3.0/gtk.css ]]; then
     args+=(--setenv GTK_THEME "$RI_DEV_THEME")
@@ -69,7 +67,8 @@ case ${RI_PRIVATE_DISPLAY:-wayland} in
     if [[ $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
         if [[ -x $compositor_bin/kwin_wayland ]]; then backend=kwin
         elif [[ -x $compositor_bin/weston ]]; then backend=weston
-        else backend=local-weston; fi
+        elif [[ -x $HOME/.local/share/revolution-isolated-runtime/usr/bin/weston && -f $HOME/.local/share/revolution-isolated-runtime/.revolution-runtime ]]; then backend=local-weston
+        else echo "No private Wayland compositor available. Install KWin or Weston and run --check."; exit 72; fi
     fi;;
  x11)
     backend=xvfb
@@ -81,7 +80,7 @@ args+=(--setenv PRIVATE_BACKEND "$backend")
 if [[ -f $HOME/.local/share/revolution-isolated-schemas/gschemas.compiled ]]; then
   args+=(--ro-bind "$HOME/.local/share/revolution-isolated-schemas" /ri-schemas)
 fi
-if [[ $backend == kwin ]]; then
+if [[ $backend == kwin && $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
   if [[ -x $compositor_bin/weston ]]; then
     args+=(--setenv RI_FALLBACK weston)
   elif [[ -x $HOME/.local/share/revolution-isolated-runtime/usr/bin/weston && -f $HOME/.local/share/revolution-isolated-runtime/.revolution-runtime ]]; then

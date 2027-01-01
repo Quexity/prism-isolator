@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.9-experimental
+# Prism Isolator 2.2.10-experimental
+
+Normal uses private Wayland only, preferring KWin and retrying with available Weston. Revolution still runs on private Xwayland. If both Wayland paths fail validation, the session stops with diagnostics. Xvfb is optional and runs only when X11 is explicitly selected in Dev. Saved Dev display settings and profiles are preserved.
+
+## Previous experimental release 2.2.9
 
 This private test disables WebKitGTK’s DMA-BUF renderer only for the approved Revolution launcher on KWin or Weston with private Xwayland. Test whether Revolution’s window content renders correctly. Standalone X11 and other apps retain their existing settings. See [WebKit issue 280210](https://bugs.webkit.org/show_bug.cgi?id=280210).
 

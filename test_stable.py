@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as path:
             assert ss.normal_mode() and (root/"session-mode").read_text()=="normal"
             import resolution
             for key in ss.listing():
-                assert resolution.effective(ss.root(key)/"session-display",root)==("x11","1366x768")
+                assert resolution.effective(ss.root(key)/"session-display",root)==("wayland","1366x768")
             ss.set_mode("dev")
             assert not ss.normal_mode()
             assert old.read_text()=="normal" and alternate.read_text()=="dev"
@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as tmp:
     display.write_text("wayland 1920x1080")
     assert resolution.effective(display,prefs)==("wayland","1920x1080")
     (prefs/"session-mode").write_text("normal")
-    assert resolution.effective(display,prefs)==("x11","1366x768")
+    assert resolution.effective(display,prefs)==("wayland","1366x768")
     assert display.read_text()=="wayland 1920x1080"
     (prefs/"session-mode").write_text("dev")
     assert resolution.effective(display,prefs)==("wayland","1920x1080")
@@ -216,25 +216,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert resolution.theme(prefs)==""
 print("PASS Normal display enforcement and restoration of saved Dev display")
 
-with tempfile.TemporaryDirectory() as tmp:
-    drm=Path(tmp)
-    (drm/"renderD128").touch()
-    (drm/"renderD129").touch()
-    with patch("os.access",return_value=True):
-        for backend in ("kwin_wayland","weston"):
-            assert resolution.normal_display(lambda tool:tool in (backend,"Xwayland","glxgears"),drm=drm)[0]==("wayland","1366x768")
-        assert resolution.normal_display(lambda tool:tool in ("Xwayland","glxgears"),True,drm)[0]==("wayland","1366x768")
-        assert resolution.normal_display(lambda _:False,drm=drm)[0]==resolution.NORMAL
-    with patch("os.access",return_value=False):
-        assert resolution.normal_display(lambda _:True,drm=drm)[0]==resolution.NORMAL
-
 source=(base/"src/session").read_text()
 a=source.index("normal_start()")
 dispatch=source[a:source.index('if [[ ${XKB_DEFAULT_LAYOUT',a)]
 with tempfile.TemporaryDirectory() as tmp:
-    executable=Path(tmp)/"xvfb"
-    executable.touch(mode=0o700)
-    dispatch=dispatch.replace("/private-Xvfb",str(executable))
+    assert "/private-Xvfb" not in dispatch
     stub="""start_display() { echo "TRY $PRIVATE_BACKEND"; [[ $PRIVATE_BACKEND != "$BOOT_FAIL" ]]; }
 frame_probe() { [[ $PRIVATE_BACKEND != "$FRAME_FAIL" ]]; }
 stop_display() { echo CLEAN; }
@@ -243,9 +229,7 @@ stop_display() { echo CLEAN; }
         ("1","kwin","weston","","",["kwin"]),
         ("1","kwin","weston","kwin","",["kwin","weston"]),
         ("1","kwin","local-weston","","kwin",["kwin","local-weston"]),
-        ("1","kwin","weston","kwin","weston",["kwin","weston","xvfb"]),
-        ("1","weston","","weston","",["weston","xvfb"]),
-        ("1","xvfb","","","",["xvfb"]),
+
         ("0","weston","","","",["weston"]),
         ("0","xvfb","","","",["xvfb"]),
     ):
@@ -253,11 +237,17 @@ stop_display() { echo CLEAN; }
                  BOOT_FAIL=boot_fail,FRAME_FAIL=frame_fail)
         lines=sp.check_output(["bash","-ec",stub+dispatch],text=True,env=env).splitlines()
         assert [line[4:] for line in lines if line.startswith("TRY ")]==attempts,lines
-    executable.unlink()
-    env=dict(os.environ,RI_NORMAL="1",PRIVATE_BACKEND="kwin",RI_FALLBACK="",BOOT_FAIL="kwin",FRAME_FAIL="")
-    result=sp.run(["bash","-ec",stub+dispatch],text=True,env=env,capture_output=True)
-    assert result.returncode and "standalone X11 is unavailable" in result.stdout
-print("PASS Normal GPU candidates, frame failure and cleanup, Weston/Xvfb fallback and explicit Dev")
+    for backend,fallback,boot_fail,frame_fail,expected in (
+        ("kwin","weston","kwin","weston",["kwin","weston"]),
+        ("kwin","","kwin","",["kwin"]),
+        ("xvfb","","","",[]),
+    ):
+        env=dict(os.environ,RI_NORMAL="1",PRIVATE_BACKEND=backend,RI_FALLBACK=fallback,
+                 BOOT_FAIL=boot_fail,FRAME_FAIL=frame_fail)
+        result=sp.run(["bash","-ec",stub+dispatch],text=True,env=env,capture_output=True)
+        assert result.returncode and "private Wayland" in result.stdout
+        assert [line[4:] for line in result.stdout.splitlines() if line.startswith("TRY ")]==expected
+print("PASS Normal requires Wayland, retries Weston, and never starts Xvfb; explicit Dev X11 works")
 
 for distro,package in (("apt-get","kwin-wayland"),("dnf","kwin-wayland"),("pacman","kwin"),("zypper","kwin6")):
     assert rt.plan(distro,["kwin_wayland"])[-1]==package

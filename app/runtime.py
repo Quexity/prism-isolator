@@ -135,7 +135,7 @@ def check(choice):
     if host=="rpm-ostree" and not missing and platforms.deployment() is not None:
         print("Pending deployment detected. Review rpm-ostree status before rebooting. Rerun --check after boot.")
     if PINNED:
-        for tool in ("xdg-dbus-proxy","Xvfb"):
+        for tool in ("xdg-dbus-proxy",):
             if not installed(tool):missing.append(tool)
         if not Path("/run/dbus/system_bus_socket").is_socket():
             print("Optional Flatpak import needs the host system bus.")

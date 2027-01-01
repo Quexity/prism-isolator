@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.9-experimental manual
+# Prism Isolator 2.2.10-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.9-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.9-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.10-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.10-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -150,11 +150,11 @@ Choose **Resolution** on the session row in the manager. Normal uses **1366 × 7
 
 Use **Apply** before starting a stopped session. To change a running session, use **Restart…** and confirm the display type and resolution. Save work first. Cancel keeps the running apps and previous settings. Every profile keeps its own choice. The manager previews stay at 192 × 108.
 
-Normal tries GPU-backed private KWin/Xwayland first, then an available private Weston before falling back to standalone X11. Actual DRI3, direct rendering and a captured changing frame must pass before Prism starts apps on KWin or Weston. Standalone X11 lacks accelerated DRI3 and may not run clients that require it. Dev lets you choose the backend. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
+Normal tries GPU-backed private KWin/Xwayland first, then an available private Weston and stops with diagnostics if neither passes. Actual DRI3, direct rendering and a captured changing frame must pass before Prism starts apps on KWin or Weston. Standalone X11 lacks accelerated DRI3 and may not run clients that require it. Dev lets you choose the backend. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed startup keeps your selected Dev backend. The switch leaves your host login session unchanged.
 
 Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Live gameplay is unverified.
 
-Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
+Standalone **X11** is optional. Dev can use a native Xvfb or a validated private copy. On Debian-family systems without either, run the installer with --local-x11 to ask APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Normal does not require Xvfb. Existing copies are kept. Select X11 explicitly in Dev to use it. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
 
 If Marco aborts with a missing **org.mate.peripherals-mouse** schema, use `--local-schemas` on Debian-family systems and run `--check` again. This compiles only the required XML data under ~/.local/share/revolution-isolated-schemas and obtains missing XML through configured APT repositories. No MATE desktop or settings daemon is started. The alternative is to review the distro package preview. The installer and private session validate the available GLib schemas before starting Marco.
 

@@ -96,7 +96,7 @@ if cmd=="worker":
     record=failed.parent/RECORD
     try:
         ss.atomic(record,f"{os.getpid()} {identity(os.getpid())[1]} {reservation}")
-        check(mode=="start","xvfb" if mode=="start" and ss.normal_mode() else None)
+        check(mode=="start","auto" if mode=="start" and ss.normal_mode() else None)
         if mode=="start" and ss.MULTI_SESSION:
             from memory_trial import apply,preferences
             trial=preferences(ss.STATE)

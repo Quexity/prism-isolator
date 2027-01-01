@@ -109,23 +109,23 @@ PROBE
 }
 
 normal_start() {
-    if [[ $PRIVATE_BACKEND != xvfb ]]; then
-        local candidate
-        for candidate in "$PRIVATE_BACKEND" "${RI_FALLBACK:-}"; do
-            [[ -n $candidate ]] || continue
-            PRIVATE_BACKEND=$candidate
-            if start_display && frame_probe; then
-                echo "Normal backend active: private GPU $candidate and Xwayland"
-                return 0
-            fi
-            echo "Normal backend fallback: $candidate failed the private display, DRI3, renderer or frame check"
-            stop_display
-        done
-        PRIVATE_BACKEND=xvfb
-    fi
-    [[ -x /private-Xvfb ]] || { echo "No compatible private Wayland backend and standalone X11 is unavailable. See --check."; return 1; }
-    start_display || return 1
-    echo "Normal backend active: standalone X11 (no accelerated DRI3)"
+    case $PRIVATE_BACKEND in
+        kwin|weston|local-weston) ;;
+        *) echo "Normal requires private Wayland; standalone X11 is Dev only."; return 1;;
+    esac
+    local candidate
+    for candidate in "$PRIVATE_BACKEND" "${RI_FALLBACK:-}"; do
+        case $candidate in kwin|weston|local-weston) ;; *) continue;; esac
+        PRIVATE_BACKEND=$candidate
+        if start_display && frame_probe; then
+            echo "Normal backend active: private GPU $candidate and Xwayland"
+            return 0
+        fi
+        echo "Normal backend rejected: $candidate failed the private display, DRI3, renderer or frame check"
+        stop_display
+    done
+    echo "No compatible private Wayland backend passed startup. Check diagnostics and run --check."
+    return 1
 }
 
 if [[ ${RI_NORMAL:-0} == 1 ]]; then
@@ -140,11 +140,7 @@ else
         wait "$smoke" 2>/dev/null || true
         if [[ -f /tmp/ri-gl-fault ]]; then
             echo "KWin framebuffer incompatible. No private apps launched."
-            [[ -n ${RI_FALLBACK:-} ]] || { echo "Install Weston or run the installer --local-weston and retry."; exit 72; }
-            echo "Retrying Wayland with $RI_FALLBACK"
-            stop_display
-            PRIVATE_BACKEND=$RI_FALLBACK
-            start_display
+            exit 72
         fi
     fi
 fi

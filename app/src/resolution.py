@@ -23,20 +23,7 @@ def load(path):
     except (OSError,ValueError): pass
     return "wayland",DEFAULT
 
-NORMAL=("x11","1366x768")
-
-def normal_display(has,local_weston=False,drm=None):
-    """Select a candidate, then verify actual acceleration inside the sandbox."""
-    from pathlib import Path
-    import os
-    if not (has("kwin_wayland") or has("weston") or local_weston):
-        return NORMAL,"X11 fallback: no private Wayland compositor is available"
-    if not has("Xwayland") or not has("glxgears"):
-        return NORMAL,"X11 fallback: Xwayland or the frame check is unavailable"
-    devices=(drm or Path("/dev/dri")).glob("renderD*")
-    if not any(os.access(device,os.R_OK|os.W_OK) for device in devices):
-        return NORMAL,"X11 fallback: no readable GPU render node"
-    return ("wayland",NORMAL[1]),"trying private accelerated Wayland before standalone X11"
+NORMAL=("wayland","1366x768")
 
 def normal(prefs,default=False):
     try:
