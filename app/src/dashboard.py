@@ -70,8 +70,8 @@ class Dashboard:
             return [t.decode("ascii","ignore") for t in c.string_at(p,n.value).split(b"\0")[:2] if t]
         finally:
             if p:self.x.XFree(p)
-    def catalogue(self):
-        rows=read_rows(Path("/catalog"))
+    def catalogue(self, rows=None):
+        if rows is None:rows=read_rows(Path("/catalog"))
         #%special
         aliases={"sober":"sober","org.vinegarhq.sober":"sober"}
         #%generic aliases={}
@@ -135,23 +135,25 @@ class Dashboard:
             self.cache[w]=pixels
         return self.cache[w]
     #%special
-    def app_icon(self,key):
-        if key in self.bundled:return self.bundled[key]
+    def app_icon(self,key,row):
+        if not row or not approved_revolution(row):return b""
+        commit=row.get("commit")
+        if not isinstance(commit,str) or not re.fullmatch("[a-f0-9]{64}",commit):return b""
+        identity=(key,commit)
+        if identity in self.bundled:return self.bundled[identity]
         result=b""
         try:
             root=Path("/catalog")
-            row=read_rows(root)[key]
             # The pinned bundle has a PNG icon even when its window has none.
             # Decode inside the guest, send only the same fixed-size raw pixels.
-            if approved_revolution(row):
-                store=root/key/"store"
-                icon=(store/row["ref"]/row["commit"]/"files/share/icons/hicolor/128x128/apps"/(REV+".png")).resolve(strict=True)
-                if icon.is_relative_to(store) and icon.is_file() and icon.stat().st_size<=2**20:
-                    with Image.open(icon,formats=["PNG"]) as img:
-                        if img.size in ((128,128),(256,256)):
-                            result=img.convert("RGBA").resize((24,24),Image.Resampling.LANCZOS).tobytes()
+            store=root/key/"store"
+            icon=(store/row["ref"]/commit/"files/share/icons/hicolor/128x128/apps"/(REV+".png")).resolve(strict=True)
+            if icon.is_relative_to(store) and icon.is_file() and icon.stat().st_size<=2**20:
+                with Image.open(icon,formats=["PNG"]) as img:
+                    if img.size in ((128,128),(256,256)):
+                        result=img.convert("RGBA").resize((24,24),Image.Resampling.LANCZOS).tobytes()
         except (OSError,ValueError,KeyError,RuntimeError):pass
-        self.bundled[key]=result
+        self.bundled[identity]=result
         return result
     #%end
     #%special
@@ -249,19 +251,26 @@ class Dashboard:
         #%end
         records=[]
         active=set()
-        aliases=self.catalogue()
-        #%special
-        for k in set(aliases.values()):self.app_icon(k)
-        #%end
+        rows=read_rows(Path("/catalog"))
+        aliases=self.catalogue(rows)
+        visible=[]
         with self.b.locked():
             self.groups,self.owners=self.discover(aliases)
             for key,ids in self.groups.items():
                 active.update(ids)
                 icon=self.icon(ids[0]) if ids else b""
-                icon=icon or self.bundled.get(key,b"")
                 can_close=any(self.atom("WM_DELETE_WINDOW") in self.prop(w,"WM_PROTOCOLS") for w in ids)
-                flags=bool(ids) | (2 if can_close else 0) | (4 if icon else 0)
-                records.append(key.encode().ljust(32,b"\0")+bytes([flags])+icon)
+                visible.append((key,bool(ids),can_close,icon))
+        for key,mapped,can_close,icon in visible[:256]:
+            #%special
+            if not icon:icon=self.app_icon(key,rows.get(key))
+            #%end
+            flags=mapped | (2 if can_close else 0) | (4 if icon else 0)
+            records.append(key.encode().ljust(32,b"\0")+bytes([flags])+icon)
+        #%special
+        active_keys={key for key,mapped,can_close,icon in visible[:256]}
+        self.bundled={identity:icon for identity,icon in self.bundled.items() if identity[0] in active_keys}
+        #%end
         self.cache={w:v for w,v in self.cache.items() if w in active}
         payload=b"".join(records[:256])
         if payload!=self.last:

@@ -123,3 +123,37 @@ assert state["refresh"]() and sent==["frame"]
 window.iconified=preview.waiting=state["pending"]=False
 assert state["refresh"]() and sent==["frame","frame"] and updates==[1]
 print("PASS 240 invisible ticks skip widget work; hidden thumbnail and visible refresh still request frames")
+
+# Exercise the in-session snapshot with many catalogue entries and one window.
+import io
+catalogue={f"{i:032x}":dict(kind="flatpak",ref=f"app/com.example.App{i}/x86_64/stable") for i in range(32)}
+active_key=next(iter(catalogue))
+snapshot=ui.Dashboard.__new__(ui.Dashboard)
+snapshot.b=SimpleNamespace(locked=nullcontext)
+snapshot.discover=Mock(return_value=({active_key:[42]},{42:(123,99)}))
+snapshot.prop=Mock(return_value=[3])
+snapshot.atom=Mock(return_value=3)
+snapshot.icon=Mock(return_value=b"x"*2304)
+snapshot.cache={}
+snapshot.bundled={}
+snapshot.pending=None
+snapshot.last=None
+snapshot.next=0
+with patch.object(ui,"read_rows",return_value=catalogue) as reads,patch.object(snapshot,"app_icon",return_value=b"y"*2304) as fallback:
+    output=io.BytesIO()
+    snapshot.snapshot(output)
+    reads.assert_called_once()
+    fallback.assert_not_called()
+    assert output.getvalue()[256:]==active_key.encode()+b"\x07"+b"x"*2304
+    snapshot.icon.return_value=b""
+    snapshot.next=0
+    output=io.BytesIO()
+    snapshot.snapshot(output)
+    fallback.assert_called_once_with(active_key,catalogue[active_key])
+    assert output.getvalue()[256:]==active_key.encode()+b"\x07"+b"y"*2304
+    assert reads.call_count==2
+    snapshot.next=0
+    snapshot.discover.return_value=({}, {})
+    snapshot.snapshot(io.BytesIO())
+    assert fallback.call_count==1 and not snapshot.bundled
+print("PASS session snapshot reads once, sends matching icon bytes and skips unopened apps")

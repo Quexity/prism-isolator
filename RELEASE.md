@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.11-experimental
+# Prism Isolator 2.1.12-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -7,6 +7,8 @@ Newer Revolution Flatpaks can be imported and opened in the ordinary offline pri
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
 
 The viewer skips a redundant full-frame copy when X11 capture already returns RGB.
+
+The private session sidebar reads the app catalogue once per snapshot and loads fallback icons only for open windows that need them.
 
 ## Hidden viewer efficiency
 
