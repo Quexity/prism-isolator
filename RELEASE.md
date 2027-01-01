@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.24-experimental
+# Prism Isolator 2.1.25-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -26,6 +26,8 @@ Each session card has **Startup configuration**. It can open one approved Revolu
 Session cards sample RAM about every ten seconds. A verified trial scope shows a working-set estimate (charged memory minus inactive file cache) and actual swap. Other sessions show proportional resident memory (PSS) for the verified worker and its descendants, including the private compositor. Estimates exclude GPU VRAM and can differ by method. Incomplete or unreadable samples appear as unavailable.
 
 The Revolution manager has optional **Discord bot** controls for one authorized user in one server. Settings accepts a bot token in a masked field, with optional desktop keyring storage for reconnecting on future launches. The manager handles session start, stop, restart, startup configuration and opt-in full-resolution private screenshots. Remote actions stop when the manager closes. See the Discord setup guide in the README.
+
+The optional Discord bot now supports **/status**. It sends private session cards with state, available RAM and trial swap readings, plus small previews when screenshot sharing is enabled.
 
 ## Private session memory trial
 

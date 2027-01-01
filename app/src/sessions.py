@@ -189,12 +189,15 @@ def endpoint(key):
     digest=hashlib.sha256(os.fsencode(root(key).resolve())).hexdigest()[:24]
     return str(runtime/("ri-"+digest+".sock"))
 
-def thumbnail(key):
+def thumbnail(key,worker_identity=None):
     # A fresh connection asks only for one raw image. No network or files.
     n=SIZE[0]*SIZE[1]*3
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(3)
         s.connect(endpoint(key))
+        #%special
+        if worker_identity is not None:verify_viewer(s,key,worker_identity)
+        #%end
         data=bytearray()
         while len(data)<n:
             chunk=s.recv(n-len(data))
@@ -229,11 +232,20 @@ class Preview:
                 except OSError: pass
 
 #%special
+def verify_viewer(connection,key,identity):
+    import struct
+    from ownership import belongs
+    from types import SimpleNamespace
+    from session_memory import worker
+    pid,uid,_=struct.unpack("3i",connection.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+    if (uid!=os.getuid() or worker(logs(key))!=identity or
+            not belongs(pid,SimpleNamespace(pid=identity[0],poll=lambda:None))):
+        raise ValueError("Private viewer ownership could not be verified.")
+
+
 def screenshot(key,identity):
     import struct,time
-    from ownership import belongs
     from resolution import PRESETS
-    from types import SimpleNamespace
     from session_memory import worker
     directory=logs(key)
     deadline=time.monotonic()+5
@@ -250,10 +262,7 @@ def screenshot(key,identity):
             return bytes(data)
         connection.settimeout(2)
         connection.connect(endpoint(key)+".full")
-        pid,uid,_=struct.unpack("3i",connection.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-        if (uid!=os.getuid() or worker(directory)!=identity or
-                not belongs(pid,SimpleNamespace(pid=identity[0],poll=lambda:None))):
-            raise ValueError("Private viewer ownership could not be verified.")
+        verify_viewer(connection,key,identity)
         width,height=struct.unpack("!HH",receive(4))
         if (width,height) not in PRESETS.values():raise ValueError("Invalid private capture dimensions.")
         image=receive(width*height*3)

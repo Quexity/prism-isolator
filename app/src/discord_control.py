@@ -146,6 +146,39 @@ class Control:
         dest.seek(0)
         return dest
 
+    def status_rows(self):
+        from session_memory import worker
+        rows=[]
+        for key,name in ss.listing().items():
+            row=self.manager.rows.get(key)
+            running=ss.busy(key)
+            ready=running and (ss.logs(key)/"ready").exists()
+            state="Active" if ready else "Starting" if running else "Stopped"
+            details="RAM unavailable"
+            identity=None
+            if ready and row:
+                if row.memory_token()==row.memory_generation and row.memory_generation is not None:
+                    details=row.usage.get_text() or details
+                if self.screenshots:
+                    try:identity=worker(row.path)
+                    except (OSError,ValueError):pass
+            rows.append((key,name,state,details,identity))
+        return rows
+
+    def status_preview(self,key,identity):
+        if not identity or not self.screenshots or self.stopped.is_set():return None
+        from session_memory import worker
+        from PIL import Image
+        directory=ss.logs(key)
+        try:
+            pixels=ss.thumbnail(key,worker_identity=identity)
+            if not pixels or not ss.busy(key) or worker(directory)!=identity:return None
+            image=io.BytesIO()
+            Image.frombytes("RGB",ss.SIZE,pixels).save(image,format="PNG")
+            image.seek(0)
+            return image
+        except (OSError,ValueError):return None
+
     def client(self,discord):
         control=self
         guild=discord.Object(id=self.guild)
@@ -209,6 +242,51 @@ class Control:
             keys.callback=select
             view.add_item(keys)
             return embed(),view
+
+        async def status(interaction:discord.Interaction):
+            if not self.allows(interaction):
+                await interaction.response.send_message("Not authorized.",ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True,thinking=True)
+            now=time.monotonic()
+            if "status" in self.inflight or now-self.last.get("status",-100)<10:
+                await reply(interaction,"The status report is rate limited. Try again in a moment.")
+                return
+            self.inflight.add("status")
+            self.last["status"]=now
+            try:
+                rows=await self.local(interaction,self.status_rows)
+                if not rows:
+                    await reply(interaction,"No sessions are configured.")
+                    return
+                for start in range(0,len(rows),4):
+                    if not self.allows(interaction):return
+                    batch=rows[start:start+4]
+                    previews=await asyncio.gather(*(
+                        asyncio.to_thread(self.status_preview,key,identity)
+                        for key,_,_,_,identity in batch))
+                    if not self.allows(interaction):return
+                    latest={item[0]:item for item in await self.local(interaction,self.status_rows)}
+                    embeds,files=[],[]
+                    for i,((key,_,_,_,identity),png) in enumerate(zip(batch,previews)):
+                        if key not in latest:continue
+                        _,name,state,details,current=latest[key]
+                        description=state+("\n"+details if state!="Stopped" else "")
+                        embed=discord.Embed(title=name,description=description)
+                        if png and current==identity and state=="Active":
+                            filename=f"session-{i+1}.png"
+                            files.append(discord.File(png,filename=filename))
+                            embed.set_thumbnail(url="attachment://"+filename)
+                        embeds.append(embed)
+                    if embeds and self.allows(interaction):
+                        await interaction.followup.send(embeds=embeds,files=files,ephemeral=True)
+            except (ValueError,OSError,TimeoutError):
+                await reply(interaction,"Session status could not be refreshed.")
+            finally:
+                self.inflight.discard("status")
+
+        tree.add_command(app.Command(name="status",description="List Prism sessions and current resource estimates.",
+                                     callback=status),guild=guild)
 
         def register(name,description):
             async def command(interaction:discord.Interaction,session:str):
