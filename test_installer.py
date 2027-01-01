@@ -85,7 +85,7 @@ for action,exists in (("--fresh",False),("--upgrade",True)):
         try:setup.run(project)
         except ProbeReached:pass
         else:raise AssertionError("Installer did not reach runtime check")
-        offer.assert_called_once_with(project/"app",False)
+        offer.assert_called_once_with(project/"app",False,u.base if exists else None)
 
 assert rt.plan("apt-get",["discord-module","discord-keyring-tool"])[-2:]==["libsecret-tools","python3-discord"]
 with patch.object(rt.platforms,"preview",side_effect=lambda packages:packages):
@@ -104,6 +104,7 @@ for manager,available,secret,check_only,expected in (
           patch.object(ds.shutil,"which",return_value="/usr/bin/secret-tool" if secret else None),
           patch.object(ds,"apt_has_discord",return_value=True),
           patch.object(rt,"system",return_value=False) as system,
+          patch.object(ds,"stage_private",return_value=False),
           redirect_stdout(StringIO())):
         ds.offer(project/"app",check_only)
         if expected:system.assert_called_once_with(expected,optional=True)
@@ -122,3 +123,16 @@ for origin,major,accepted in (("/usr/lib/python3/dist-packages/discord/__init__.
         except ImportError:assert not accepted
         else:assert accepted
 print("PASS fresh/update Discord setup, package plans, unconfirmed and unsupported paths, and trusted 2.x import guard")
+
+with tempfile.TemporaryDirectory() as tmp:
+    top=Path(tmp)
+    (top/"vendor").symlink_to(project/"vendor")
+    app=top/"app"
+    app.mkdir()
+    with patch.object(ds,"consent",return_value=False):
+        assert not ds.stage_private(app,None)
+    assert not (app/ds.LOCAL).exists()
+    with patch.object(ds,"manager_can_import",return_value=False), patch.object(ds,"consent",return_value=True):
+        assert not ds.stage_private(app,None)
+    assert not list(app.iterdir())
+print("PASS private Discord consent refusal and failed import stage rollback")

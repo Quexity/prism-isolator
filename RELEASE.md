@@ -1,6 +1,6 @@
 # Prism Isolator 2.2.11-experimental
 
-The Revolution installer offers system Discord dependencies for fresh installs and updates where supported. On Debian and Ubuntu, APT must offer discord.py 2.x. The installer also offers the desktop keyring command on supported systems. Mutable systems require package approval in a terminal. The bot stays optional, and no bot or account settings are enabled by installation. The native Revolution Nix package already includes Discord support.
+The Revolution installer prefers native Discord support. When the manager cannot load a compatible system copy, fresh installs and updates can use a bundled, verified dependency set on supported x86-64 glibc Linux. This option asks for approval and needs no package download or administrator access. Its files stay in Prism’s managed directory. No bot connects during setup. A failed or declined optional setup leaves sessions usable. The native Revolution Nix package keeps its existing Discord support.
 
 ## Previous stable release 2.2.10
 

@@ -82,7 +82,7 @@ def run(src):
     #%special
     if not runtime_only:
         from discord_support import offer
-        offer(src/"app",args.check)
+        offer(src/"app",args.check,upgrade.base if replacing else None)
     #%end
     if args.local_weston and not args.check and not rt.LOCAL.exists(): rt.provision_local()
     if not runtime_only and args.backend in (None,"auto") and not args.local_weston:

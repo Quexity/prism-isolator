@@ -67,11 +67,18 @@ def checked():
                     or hashlib.sha256(p.read_bytes()).hexdigest()!=value):refuse(p)
         state=Path((base/"state-path").read_text())
         if not state.is_absolute() or state.resolve().is_relative_to(base.resolve()):refuse(base/"state-path")
+        #%special
+        deps_dirs={str(parent) for name in files if name.startswith("discord-local/")
+                   for parent in Path(name).parents}
+        #%end
         for p in base.rglob("*"):
             rel=str(p.relative_to(base))
             if rel in files or rel in ("installed.json","desktop.lock"):continue
             if rel=="logs" and p.is_symlink() and p.readlink()==state/"logs":continue
             if rel=="src" and not p.is_symlink() and p.is_dir():continue
+            #%special
+            if rel in deps_dirs and not p.is_symlink() and p.is_dir():continue
+            #%end
             if rel in ("hide-request","show-request") and not p.is_symlink() and p.is_file() and not p.stat().st_size:continue
             refuse(p)
         backend=(base/"backend").read_text().strip()

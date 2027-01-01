@@ -107,8 +107,20 @@ def main():
     assert "MULTI_SESSION=True" in src["app/src/sessions.py"]
     icon=(ROOT/"icon.png").read_bytes()
     output={}
+    wheel_root=ROOT/"vendor/discord"
+    import json
+    wheel_pins=json.loads((wheel_root/"wheels.json").read_text())
+    wheels={"vendor/discord/wheels.json":(wheel_root/"wheels.json").read_bytes()}
+    for filename, pin in wheel_pins.items():
+        assert Path(filename).name==filename
+        blob=(wheel_root/filename).read_bytes()
+        assert hashlib.sha256(blob).hexdigest()==pin["sha256"]
+        wheels["vendor/discord/"+filename]=blob
     for specific in (False,True):
-        payload=pack({n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL}|{'app/icon.png':icon})
+        files={n:render(n,t,specific) for n,t in src.items() if specific or n not in SPECIAL}
+        files["app/icon.png"]=icon
+        if specific: files.update(wheels)
+        payload=pack(files)
         path=NAME+("-Revolution" if specific else "")+".sh"
         output[path]=script(payload).replace(b"# Prism Isolator ",b"# Prism Isolator (Revolution edition) ",1) if specific else script(payload)
         subprocess.run(["bash","-n"],input=output[path],check=True)
@@ -116,6 +128,7 @@ def main():
     extra += ["MANUAL.md","docs/NIX.md","docs/PUBLISHING.md","docs/TROUBLESHOOTING.md","docs/DISCORD.md"]
     source={n:read(n).encode() for n in names+extra}
     source["icon.png"]=icon
+    source.update(wheels)
     for preview in ("docs/images/session-manager.png","docs/images/multi-account.png",
                     "docs/images/discord-guild-install.png","docs/images/discord-prism-bot.png"):
         source[preview]=(ROOT/preview).read_bytes()
