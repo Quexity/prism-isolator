@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.22-experimental
+# Prism Isolator 2.1.23-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -22,6 +22,8 @@ Revolution toolbar F-keys now send two complete taps, 400 ms apart, when Revolut
 After a successful Install fresh or Update from the interactive installer menu, Prism opens its manager automatically. Scripted installs and updates leave opening the manager to the caller.
 
 Each session card has **Startup configuration**. It can open one approved Revolution app and optionally send a selected F-key once when client setup and private window checks pass. Both options default to off. The manager can cancel pending startup. Prism does not retry a start key when Revolution's state is ambiguous.
+
+Session cards sample RAM about every ten seconds. A verified trial scope shows a working-set estimate (charged memory minus inactive file cache) and actual swap. Other sessions show proportional resident memory (PSS) for the verified worker and its descendants, including the private compositor. Estimates exclude GPU VRAM and can differ by method. Incomplete or unreadable samples appear as unavailable.
 
 ## Private session memory trial
 

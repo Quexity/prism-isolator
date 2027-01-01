@@ -96,7 +96,10 @@ if cmd=="worker":
     os.set_inheritable(reservation,False)
     env=dict(os.environ,RI_SESSION_ID=key,RI_RESERVED=str(reservation),RI_VIEW=sys.argv[4])
     failed=ss.logs(key)/"failed"
+    from session_memory import RECORD,identity
+    record=failed.parent/RECORD
     try:
+        ss.atomic(record,f"{os.getpid()} {identity(os.getpid())[1]} {reservation}")
         check(mode=="start")
         if mode=="start" and ss.MULTI_SESSION:
             from memory_trial import apply,preferences
@@ -115,6 +118,7 @@ if cmd=="worker":
         failed.touch()
         raise
     finally:
+        record.unlink(missing_ok=True)
         (ss.logs(key)/"private-memory-scope").unlink(missing_ok=True)
 elif cmd in ("start","demo","menu-demo"):
     try:ss.start(key,True,"start" if cmd=="start" else "demo")

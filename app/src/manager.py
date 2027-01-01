@@ -22,6 +22,9 @@ class Row:
         self.manager,self.key,self.name=manager,key,name
         self.next_frame=0
         self.pending=False
+        self.memory_pending=False
+        self.next_memory=0.
+        self.memory_generation=None
         self.ready=False
         self.path=ss.logs(key)
         self.box=Gtk.Box(spacing=20,margin=16)
@@ -54,6 +57,9 @@ class Row:
         self.memory=label("",True)
         self.memory.set_no_show_all(True)
         body.add(self.memory)
+        self.usage=label("",True)
+        self.usage.set_no_show_all(True)
+        body.add(self.usage)
         actions=Gtk.Box(spacing=8)
         body.add(actions)
         #%special
@@ -281,6 +287,34 @@ class Row:
             pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,*ss.SIZE,ss.SIZE[0]*3)
             self.image.set_from_pixbuf(pix)
         return False
+    def usage_result(self,generation,data):
+        self.memory_pending=False
+        if self.manager.rows.get(self.key) is not self or self.memory_token()!=generation:
+            return False
+        if data is None:
+            self.usage.set_text("Session memory unavailable")
+            self.usage.set_tooltip_text("The complete private process tree or scope could not be verified.")
+            return False
+        total,kind,charged,swap=data
+        fmt=lambda amount:f"{amount/1024**2:,.0f} MiB"
+        text=f"RAM estimate · {fmt(total)} ({kind})"
+        if swap is not None:text+=f"   ·   Swap {fmt(swap)}"
+        detail=("Cgroup memory minus inactive file cache. Charged memory: "+fmt(charged)
+                if charged is not None else "Proportional resident memory of the verified session process tree.")
+        self.usage.set_text(text)
+        self.usage.set_tooltip_text(detail+" GPU VRAM is excluded.")
+        return False
+
+    def memory_token(self):
+        try:
+            info=(self.path/"memory-worker").stat()
+            return info.st_ino,info.st_mtime_ns
+        except OSError:return None
+
+    def sample_usage(self,generation):
+        from session_memory import measure
+        GLib.idle_add(self.usage_result,generation,measure(self.path))
+
     def update(self):
         running=ss.busy(self.key)
         try: memory=(self.path/"memory-status").read_text() if running else ""
@@ -289,6 +323,17 @@ class Row:
         self.memory.set_visible(bool(memory))
         visible=running and (self.path/"visible").exists()
         self.ready=running and (self.path/"ready").exists()
+        generation=self.memory_token() if self.ready else None
+        if generation!=self.memory_generation:
+            self.memory_generation=generation
+            self.next_memory=0.
+            self.usage.set_text("Measuring session memory…" if generation else "Session memory unavailable")
+        self.usage.set_visible(self.ready)
+        if self.ready and not generation:self.usage.set_text("Session memory unavailable")
+        if generation and not self.memory_pending and time.monotonic()>=self.next_memory:
+            self.next_memory=time.monotonic()+10
+            self.memory_pending=True
+            threading.Thread(target=self.sample_usage,args=(generation,),daemon=True).start()
         stopped=running and (self.path/"stop-request").exists()
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
