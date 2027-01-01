@@ -4,13 +4,11 @@ from gi.repository import Gtk,GLib
 from catalog import SPEC,describe
 from app_icons import picker,append_icon
 
-def manage(parent):
+def library(win):
     import sessions as ss
     from catalog import Registry
-    win=Gtk.Dialog(title="App library",transient_for=parent,modal=True)
-    win.set_default_size(650,-1)
-    done=win.add_button("Done",Gtk.ResponseType.CLOSE)
-    body=win.get_content_area()
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    importing=False
     body.set_border_width(18)
     body.set_spacing(12)
     from sidebar import heading
@@ -21,8 +19,6 @@ def manage(parent):
     body.add(heading("Session preferences"))
     body.add(Gtk.Label(label="Edit names, launch options and startup for one session. Remove unregisters an app everywhere.",xalign=0,wrap=True,max_width_chars=73))
     selector=Gtk.ComboBoxText()
-    for k,name in ss.listing().items():selector.append(k,name)
-    selector.set_active_id(ss.DEFAULT)
     body.add(selector)
     bar=Gtk.Box(spacing=6)
     body.add(bar)
@@ -35,15 +31,16 @@ def manage(parent):
         #%end
         return rows
     #%special
-    if ss.normal_mode():
-        body.add(Gtk.Label(label="Normal uses approved Cordial. Import or approve it here, then restart the session.",xalign=0,wrap=True))
+    normal_notice=Gtk.Label(label="Normal uses approved Cordial. Import or approve it here, then restart the session.",xalign=0,wrap=True)
+    normal_notice.set_no_show_all(True)
+    body.add(normal_notice)
     #%end
     def select(widget):
         key=widget.get_active_id()
         registry.prefs=ss.options(key)
         registry.fresh=key!=ss.DEFAULT
         reload(choose.get_active_id())
-    selector.connect("changed",select)
+    selector_handler=selector.connect("changed",select)
     def dialog(title,ok):
         d=Gtk.Dialog(title=title,transient_for=win,modal=True)
         d.add_button("Cancel",Gtk.ResponseType.CANCEL)
@@ -156,7 +153,8 @@ def manage(parent):
             with button.handler_block(handler):button.set_active(not enabled)
             error(e)
     handler=toggle.connect("toggled",switch_sober)
-    if not ss.normal_mode():body.add(toggle)
+    toggle.set_no_show_all(True)
+    body.add(toggle)
     def permissions():
         from catalog import CORDIAL_REF
         key=choose.get_active_id()
@@ -236,6 +234,8 @@ def manage(parent):
         if isinstance(reply[0],Exception): raise reply[0]
         return reply[0]
     def upload(kind):
+        nonlocal importing
+        if importing:return
         folder=kind=="folder"
         picker=Gtk.FileChooserDialog(title="Select a Python project" if folder else "Select local file",
             transient_for=win,action=Gtk.FileChooserAction.SELECT_FOLDER if folder else Gtk.FileChooserAction.OPEN)
@@ -250,13 +250,14 @@ def manage(parent):
             path=picker.get_filename()
         finally: picker.destroy()
         if not path: return
-        done.set_sensitive(False)
+        importing=True
         selector.set_sensitive(False)
         uploads.set_sensitive(False)
         bar.set_sensitive(False)
         report.set_text("Reviewing local files…")
         def finish(result):
-            done.set_sensitive(True)
+            nonlocal importing
+            importing=False
             selector.set_sensitive(True)
             uploads.set_sensitive(True)
             bar.set_sensitive(True)
@@ -281,10 +282,18 @@ def manage(parent):
         remove_button.set_sensitive(bool(choose.get_active_id()))
     choose.connect("changed",sensitivity)
     sensitivity()
-    win.connect("delete-event",lambda *_:not done.get_sensitive())
-    win.show_all()
-    try:
-        while True:
-            win.run()
-            if done.get_sensitive():break
-    finally:win.destroy()
+    def refresh():
+        if importing:return
+        chosen=selector.get_active_id()
+        with selector.handler_block(selector_handler):
+            selector.remove_all()
+            for key,name in ss.listing().items():selector.append(key,name)
+            if not chosen or not selector.set_active_id(chosen):selector.set_active_id(ss.DEFAULT)
+        #%special
+        normal_notice.set_visible(ss.normal_mode())
+        toggle.set_visible(not ss.normal_mode())
+        with toggle.handler_block(handler):
+            toggle.set_active(not (registry.root/"sober-disabled").exists())
+        #%end
+        select(selector)
+    return body,refresh,lambda:importing

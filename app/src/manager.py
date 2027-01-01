@@ -420,6 +420,10 @@ class Manager:
         self.discord_generation=0
         self.discord_keyring_lock=threading.Lock()
         self.discord_note="Disconnected"
+        self.discord_busy=False
+        self.closing=False
+        self.bot_active=False
+        self.bot_editor=None
         #%end
         win=self.win=Gtk.Window(title="Prism Isolator")
         win.set_default_size(900,605 if ss.MULTI_SESSION else 405)
@@ -433,37 +437,39 @@ class Manager:
         heading.set_markup("<big><b>Prism Isolator</b></big>")
         head.pack_start(heading,True,True,0)
         if ss.MULTI_SESSION:head.pack_end(button("New session",self.create,"suggested-action"),False,False,0)
-        if ss.MULTI_SESSION:
-            settings=Gtk.MenuButton(label="Settings")
-            popover=Gtk.Popover.new(settings)
-            box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,margin=12)
-            self.mode_item=button("Change mode…",self.switch_mode)
-            box.add(self.mode_item)
-            box.add(button("Session memory trial…",self.memory_settings))
-            #%special
-            self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0)
-            box.add(self.official_status)
-            self.official_button=button("Official Revolution update policy…",self.switch_official_updates)
-            box.add(self.official_button)
-            box.add(button("Discord bot…",self.discord_settings))
-            #%end
-            popover.add(box)
-            box.show_all()
-            settings.set_popover(popover)
-            head.pack_end(settings,False,False,0)
-        self.library=button("App library",self.manage)
-        self.library.set_image(Gtk.Image.new_from_icon_name("view-grid-symbolic",Gtk.IconSize.BUTTON))
-        self.library.set_always_show_image(True)
-        self.library.set_tooltip_text("Import, edit or remove apps shared by your sessions")
-        head.pack_end(self.library,False,False,0)
         self.restore_button=button("Restore…",self.restore)
         if ss.MULTI_SESSION:head.pack_end(self.restore_button,False,False,0)
+        tabs=self.tabs=Gtk.Notebook()
         content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,margin=18)
+        tabs.append_page(content,Gtk.Label(label="Sessions"))
+        #%special
+        self.bot_page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add_tab(self.bot_page,"Bot")
+        #%end
+        settings=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=18)
+        self.add_tab(settings,"Settings")
+        if ss.MULTI_SESSION:
+            self.mode_item=button("Change mode…",self.switch_mode)
+            for item in (self.mode_item,button("Session memory trial…",self.memory_settings)):
+                item.set_halign(Gtk.Align.START)
+                settings.add(item)
+        #%special
+        self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0,wrap=True)
+        settings.add(self.official_status)
+        self.official_button=button("Official Revolution update policy…",self.switch_official_updates)
+        self.official_button.set_halign(Gtk.Align.START)
+        settings.add(self.official_button)
+        #%end
+        from collection import library
+        panel,self.refresh_library,self.library_busy=library(win)
+        self.library_page=self.add_tab(panel,"App library")
+        tabs.connect("switch-page",self.switch_tab)
+        win.connect("delete-event",self.close_window)
         #%special
         overlay=Gtk.Overlay()
-        overlay.add(content)
+        overlay.add(tabs)
         win.add(overlay)
-        self.content=content
+        self.content=tabs
         self.install_overlay=Gtk.EventBox()
         self.install_overlay.set_no_show_all(True)
         provider=Gtk.CssProvider()
@@ -479,7 +485,7 @@ class Manager:
         self.install_overlay.add(panel)
         panel.show_all()
         overlay.add_overlay(self.install_overlay)
-        #%generic win.add(content)
+        #%generic win.add(tabs)
         #%end
         content.pack_start(head,False,False,0)
         self.summary=label("")
@@ -502,19 +508,60 @@ class Manager:
         self.discord_setup("lookup")
         #%end
         GLib.timeout_add(650,self.refresh)
+    def add_tab(self,body,title):
+        scroller=Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        scroller.add(body)
+        self.tabs.append_page(scroller,Gtk.Label(label=title))
+        return self.tabs.page_num(scroller)
+
+    def switch_tab(self,notebook,page,index):
+        #%special
+        if index==1:
+            if not self.bot_active:
+                self.bot_active=True
+                self.build_bot_tab()
+        elif self.bot_active:
+            if not self.apply_bot():
+                def restore():
+                    self.tabs.set_current_page(1)
+                    return False
+                GLib.idle_add(restore)
+            else:
+                self.bot_active=False
+                self.clear_bot_tab()
+        #%end
+        if index==self.library_page:self.refresh_library()
+
+    def close_window(self,*_):
+        if self.library_busy():return True
+        #%special
+        if self.bot_active and not self.apply_bot():return True
+        if self.discord_busy:
+            self.closing=True
+            return True
+        #%end
+        return False
+
     #%special
-    def discord_settings(self):
-        from discord_control import Settings,user_ids
+    def clear_bot_tab(self):
+        if self.bot_editor:self.bot_editor[1].set_text("")
+        self.bot_editor=None
+        for child in self.bot_page.get_children():child.destroy()
+
+    def build_bot_tab(self):
+        self.clear_bot_tab()
         normal=ss.normal_mode()
         saved=self.discord_saved
-        dialog=Gtk.Dialog(title="Discord bot",transient_for=self.win,modal=True)
-        dialog.add_button("Close",Gtk.ResponseType.CANCEL)
-        dialog.set_default_response(Gtk.ResponseType.CANCEL)
-        body=dialog.get_content_area()
-        body.set_border_width(18)
-        body.set_spacing(8)
+        body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,margin=18)
+        self.bot_page.add(body)
+        if self.discord_busy:
+            body.add(label(self.discord_note))
+            body.show_all()
+            return
         previous=self.discord_control
-        body.add(label(previous.status if previous else self.discord_note))
+        self.bot_status=label(previous.status if previous else self.discord_note)
+        body.add(self.bot_status)
         body.add(label("Authorized bot users"))
         users=Gtk.TextView(wrap_mode=Gtk.WrapMode.CHAR)
         users.get_accessible().set_name("Authorized bot users")
@@ -538,8 +585,8 @@ class Manager:
         remember.set_active((ss.STATE/"discord-keyring").is_file())
         if not normal:
             for option in (capture,public,remember):body.add(option)
-        notice=("Closing with a token enables the bot and allows the listed users to control sessions from any server this bot joins. "
-                "Clear the token and close to disconnect and forget it. Direct messages are disabled. Only the person who requested a panel can use its controls.")
+        notice=("Leaving this tab or closing the manager applies these settings and allows the listed users to control sessions from any server this bot joins. "
+                "Clear the token to disconnect and forget it. Direct messages are disabled. Only the person who requested a panel can use its controls.")
         if normal:
             notice+=(" Normal posts results and screenshots in the channel for everyone with access to see. "
                      "The bot token is saved in the local desktop keyring and Prism reconnects when the manager opens.")
@@ -547,31 +594,39 @@ class Manager:
             notice+=(" Public results and enabled screenshots can contain private session details. "
                      "Leave keyring saving off for a memory-only connection.")
         body.add(Gtk.Label(label=notice,wrap=True,max_width_chars=55,xalign=0))
-        dialog.show_all()
+        self.bot_error=Gtk.Label(xalign=0,wrap=True)
+        self.bot_error.get_style_context().add_class("error")
+        body.add(self.bot_error)
+        self.bot_editor=(users,token,capture,public,remember)
+        body.show_all()
+
+    def apply_bot(self):
+        from discord_control import Settings,user_ids,validate_token
+        if self.bot_editor is None:return True
+        users,token,capture,public,remember=self.bot_editor
+        secret=token.get_text().strip()
+        saved=self.discord_saved
+        previous=self.discord_control
+        if not secret:
+            if saved or previous:self.discord_setup("clear")
+            return True
         try:
-            while dialog.run() in (Gtk.ResponseType.CANCEL,Gtk.ResponseType.DELETE_EVENT):
-                secret=token.get_text().strip()
-                if not secret:
-                    if saved or previous:self.discord_setup("clear")
-                    break
-                try:
-                    from discord_control import validate_token
-                    validate_token(secret)
-                    buffer=users.get_buffer()
-                    ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
-                except ValueError as exc:
-                    self.error(exc)
-                    continue
-                settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
-                                  "normal" if normal else "dev",secret)
-                persist=normal or remember.get_active()
-                if not (previous and not previous.stopped.is_set() and settings==saved and
-                        persist==(ss.STATE/"discord-keyring").is_file()):
-                    self.discord_setup("store" if persist else "memory",settings)
-                break
-        finally:
-            token.set_text("")
-            dialog.destroy()
+            validate_token(secret)
+            buffer=users.get_buffer()
+            ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
+        except ValueError as exc:
+            self.bot_error.set_text(str(exc))
+            token.grab_focus()
+            return False
+        self.bot_error.set_text("")
+        normal=ss.normal_mode()
+        settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
+                          "normal" if normal else "dev",secret)
+        persist=normal or remember.get_active()
+        if not (previous and not previous.stopped.is_set() and settings==saved and
+                persist==(ss.STATE/"discord-keyring").is_file()):
+            self.discord_setup("store" if persist else "memory",settings)
+        return True
 
     def discord_setup(self,action,settings=None):
         from discord_control import Control,keyring
@@ -580,21 +635,31 @@ class Manager:
         generation=self.discord_generation
         if action=="clear":self.discord_saved=None
         if action=="lookup" and not (ss.STATE/"discord-keyring").is_file():return
+        self.discord_busy=True
         self.discord_note="Preparing Discord connection…" if action!="clear" else "Disconnecting…"
         def ready(values,error):
             if generation!=self.discord_generation:return False
+            self.discord_busy=False
             self.discord_note=error or "Disconnected"
+            if self.closing:
+                self.closing=False
+                if not error:
+                    self.win.destroy()
+                    return False
+                self.error(error)
             if values:
                 self.discord_saved=values
                 mode="normal" if ss.normal_mode() else "dev"
                 if values.mode!=mode:
-                    self.discord_note="Review the server access and visibility changes, then close with the token still present."
+                    self.discord_note="Review server access and visibility, then leave the tab with the token still present."
+                    if self.bot_active:self.build_bot_tab()
                     return False
                 control=Control(self,GLib.idle_add,values.users,values.screenshots,values.public)
                 try:control.launch(values.token)
                 except ImportError:
                     self.discord_note="Discord controls need discord.py 2.x for the manager’s Python. See the README."
                 else:self.discord_control=control
+            if self.bot_active:self.build_bot_tab()
             return False
         def work():
             values=None
@@ -733,14 +798,10 @@ class Manager:
             if self.discord_saved or self.discord_control:
                 self.close_discord()
                 self.discord_control=None
-                self.discord_note="Mode changed. Review the Discord settings, then close with the token still present."
+                self.discord_busy=False
+                self.discord_note="Mode changed. Review the Bot tab before reconnecting."
             #%end
             self.refresh()
-        except Exception as e:self.error(e)
-    def manage(self):
-        try:
-            from collection import manage
-            manage(self.win)
         except Exception as e:self.error(e)
     def error(self,e):
         d=Gtk.MessageDialog(transient_for=self.win,modal=True,message_type=Gtk.MessageType.ERROR,
@@ -810,6 +871,10 @@ class Manager:
                 except Exception as e: self.error(e)
         finally: d.destroy()
     def refresh(self):
+        #%special
+        if self.bot_active and self.bot_editor and not self.discord_busy and self.discord_control:
+            self.bot_status.set_text(self.discord_control.status)
+        #%end
         if ss.MULTI_SESSION:self.mode_item.set_label("Mode · "+("Normal" if ss.normal_mode() else "Dev")+"…")
         marker=ss.POOL/"present"
         if marker.exists():
