@@ -572,9 +572,11 @@ with tempfile.TemporaryDirectory() as td:
         if revoke:set_official_updates(reg,False)
         if race:sessions.busy.return_value=True
         yield item,data
+    phases=[]
     def run(tag,symbol):
+        phases.clear()
         records.update(digest=symbol*64,commit="c"*64)
-        return update_official(reg,tag,records["digest"],sessions)
+        return update_official(reg,tag,records["digest"],sessions,phases.append)
     def rejected(tag,symbol):
         try:run(tag,symbol)
         except (ValueError,OSError):pass
@@ -587,6 +589,7 @@ with tempfile.TemporaryDirectory() as td:
         set_official_updates(reg,True)
         sessions.busy.return_value=True
         assert "deferred" in run("v0.9d-hotfix7","a")
+        assert phases==[]
         download.assert_not_called()
         sessions.busy.return_value=False
         with (reg.root/".official-check.lock").open("a") as lock:
@@ -596,14 +599,17 @@ with tempfile.TemporaryDirectory() as td:
         wrong_arch=True
         rejected("v0.9d-hotfix7","a")
         assert not rows()
+        assert len(phases)==2
         wrong_arch=False
         assert run("v0.9d-hotfix7","a").endswith("ready")
+        assert len(phases)==3
         key,row=next(iter(rows().items()))
         prior=catalog.deployment(reg.root,key,row)
         assert catalog.approved_revolution(row) and prior.is_dir()
         download.reset_mock()
         assert run("v0.9d-hotfix7","a").endswith("ready")
         download.assert_not_called()
+        assert phases==[]
         custom=dict(row,name="Renamed",args=["fixture"],auto=True)
         reg.update_settings(key,custom)
         settings=root/"prefs"

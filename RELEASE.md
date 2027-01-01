@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.16-experimental
+# Prism Isolator 2.1.17-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -12,6 +12,8 @@ The private session sidebar reads the app catalogue once per snapshot and loads 
 Normal uses approved Cordial for every session. If Cordial is unavailable, import or approve it in App library, then restart. Sober stays available in Dev with its saved data and preferences.
 
 The viewer’s **Open app** tab shows registered apps as icons. Hover to see an app’s name. In Normal, Ctrl+C and Ctrl+V sync desktop text while Control is on and a private app has focus. Dev retains the clipboard preference and manual buttons.
+
+The manager shows **Installing Revo** during download, private Flatpak verification and installation. Progress is indeterminate. Release checks, no-ops and updates deferred because sessions are busy leave the manager visible.
 
 ## Assisted installation
 

@@ -220,7 +220,7 @@ def official_target(rows,tag,digest):
             "Existing Revolution version or approval cannot be safely replaced.")
     return key,row
 
-def update_official(registry,tag,digest,ss):
+def update_official(registry,tag,digest,ss,phase=lambda _:None):
     """Publish one generation by switching its catalogue row atomically."""
     from pathlib import Path
     import fcntl,tempfile,uuid,shutil
@@ -236,6 +236,7 @@ def update_official(registry,tag,digest,ss):
                 if old.get("official_tag")==tag:return "Official Revolution "+tag+" is ready"
             if any(ss.busy(k) for k in ss.listing()):
                 return "Official Revolution update deferred. Stop sessions, then reopen the manager."
+        phase("Downloading the official Flatpak…")
         with tempfile.TemporaryDirectory(dir=registry.root,prefix=".official-download-") as work:
             path=Path(work)/RELEASE_BUNDLE
             sp.run([sys.executable,"-IB",__file__,"--download-release",tag,digest,str(path)],
@@ -243,6 +244,7 @@ def update_official(registry,tag,digest,ss):
             def confirmed(info):
                 return (info.get("ref")==REV_REF and info.get("arch")=="x86_64"
                         and info.get("hash")==digest)
+            phase("Verifying and staging the private Flatpak…")
             with registry.stage(path,"flatpak",confirmed,replace=True) as staged:
                 require(staged is not None,"Official bundle identity did not match")
                 item,info=staged
@@ -256,6 +258,7 @@ def update_official(registry,tag,digest,ss):
                             "Revolution registration changed during verification")
                     if current:
                         require(approved_revolution(current),"Revolution integration approval changed during verification.")
+                    phase("Installing the verified release…")
                     generation=uuid.uuid4().hex
                     location=registry.root/(".official-"+generation)
                     # The old row and deployment remain valid until apps.json is replaced.
@@ -273,7 +276,7 @@ def update_official(registry,tag,digest,ss):
                         raise
         return "Official Revolution "+tag+" verified and ready"
 
-def official_release_status(registry,ss=None):
+def official_release_status(registry,ss=None,phase=lambda _:None):
     """Called in a daemon thread. The subprocess timeout bounds the whole request."""
     import json
     try:
@@ -283,7 +286,7 @@ def official_release_status(registry,ss=None):
     except (OSError,ValueError,sp.SubprocessError):
         return "Official Revolution release check unavailable"
     if ss is not None and official_updates(registry):
-        try:return update_official(registry,tag,digest,ss)
+        try:return update_official(registry,tag,digest,ss,phase)
         except (OSError,ValueError,RuntimeError,sp.SubprocessError):
             return "Official Revolution setup paused or failed. Existing registration kept."
     from catalog import REV_REF

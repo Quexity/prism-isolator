@@ -293,7 +293,28 @@ class Manager:
         self.restore_button=button("Restore…",self.restore)
         if ss.MULTI_SESSION:head.pack_end(self.restore_button,False,False,0)
         content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,margin=18)
-        win.add(content)
+        #%special
+        overlay=Gtk.Overlay()
+        overlay.add(content)
+        win.add(overlay)
+        self.content=content
+        self.install_overlay=Gtk.EventBox()
+        self.install_overlay.set_no_show_all(True)
+        provider=Gtk.CssProvider()
+        provider.load_from_data(b"eventbox { background-color: #55585e; color: white; }")
+        self.install_overlay.get_style_context().add_provider(provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        panel=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,
+                      halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+        panel.add(Gtk.Label(label="Installing Revo"))
+        self.install_phase=Gtk.Label()
+        panel.add(self.install_phase)
+        self.install_spinner=Gtk.Spinner()
+        panel.add(self.install_spinner)
+        self.install_overlay.add(panel)
+        panel.show_all()
+        overlay.add_overlay(self.install_overlay)
+        #%generic win.add(content)
+        #%end
         content.pack_start(head,False,False,0)
         self.summary=label("")
         content.pack_start(self.summary,False,False,0)
@@ -333,20 +354,38 @@ class Manager:
         if allow:self.check_official_updates()
         else:self.official_status.set_text("Automatic Revolution updates are off")
 
+    def show_official_install(self,phase):
+        if phase:
+            self.install_phase.set_text(phase)
+            self.content.set_sensitive(False)
+            self.install_spinner.start()
+            self.install_overlay.show()
+        else:
+            self.install_overlay.hide()
+            self.install_spinner.stop()
+            self.content.set_sensitive(True)
+        return False
+
     def check_official_updates(self):
         if not ss.MULTI_SESSION or getattr(self,"official_check_running",False):return
         self.official_check_running=True
         self.official_status.set_text("Checking official Revolution release…")
         def done(status):
+            self.show_official_install(None)
             self.official_check_running=False
             self.official_status.set_text(status)
             return False
         def work():
             from dependencies import official_release_status
             from catalog import Registry
-            try:status=official_release_status(Registry(ss.STATE/"catalog"),ss)
-            except (OSError,ValueError,RuntimeError):status="Official Revolution setup unavailable"
-            GLib.idle_add(done,status)
+            status="Official Revolution setup unavailable"
+            try:
+                status=official_release_status(Registry(ss.STATE/"catalog"),ss,
+                                               lambda phase:GLib.idle_add(self.show_official_install,phase))
+            except (OSError,ValueError,RuntimeError):
+                pass
+            finally:
+                GLib.idle_add(done,status)
         threading.Thread(target=work,daemon=True).start()
 
     #%end
