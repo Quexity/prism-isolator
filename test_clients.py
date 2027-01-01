@@ -494,3 +494,24 @@ with patch("tasks.sp.Popen",return_value=fake),patch("tasks.threading.Thread"):
     else:raise AssertionError("setup timeout swallowed")
     process.kill.assert_called_once()
 print("PASS real setup phase stream and updater timeout cancellation")
+
+from dependencies import release_asset, official_release_status, RELEASE_REPO, RELEASE_BUNDLE
+tag="v0.9d-hotfix7"
+origin="https://github.com/"+RELEASE_REPO
+asset=dict(name=RELEASE_BUNDLE,state="uploaded",digest="sha256:"+"a"*64,
+           browser_download_url=origin+"/releases/download/"+tag+"/"+RELEASE_BUNDLE)
+release=dict(tag_name=tag,html_url=origin+"/releases/tag/"+tag,draft=False,prerelease=False,assets=[asset])
+assert release_asset(release)==(tag,"a"*64)
+for bad in (dict(release,prerelease=True),dict(release,draft=True),dict(release,html_url="https://example.invalid"),
+            dict(release,tag_name="../bad"),dict(release,assets=[asset,asset]),
+            dict(release,assets=[dict(asset,digest=None)]),dict(release,assets=[dict(asset,state="new")]),
+            dict(release,assets=[dict(asset,browser_download_url=asset["browser_download_url"]+"?extra")])):
+    try:release_asset(bad)
+    except ValueError:pass
+    else:raise AssertionError("Accepted non-official metadata")
+reg=SimpleNamespace(rows=lambda:{"fixture":dict(ref=catalog.REV_REF,hash="a"*64)})
+with patch("subprocess.run",return_value=SimpleNamespace(stdout=catalog.json.dumps([tag,"a"*64]).encode())):
+    assert official_release_status(reg).endswith("is registered")
+with patch("subprocess.run",side_effect=OSError):
+    assert official_release_status(reg).endswith("check unavailable")
+print("PASS official release metadata and safe network failure")

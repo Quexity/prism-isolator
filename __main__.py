@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import optional_client
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.13-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.14-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -79,7 +79,7 @@ def run(src):
             else:upgrade.vacant()
     if args.local_weston and not args.check and not rt.LOCAL.exists(): rt.provision_local()
     selected,missing=rt.check(mode)
-    if missing and args.install_system and not args.check:
+    if missing and not args.check and (args.install_system or not runtime_only) and rt.manager() not in (None,"nixos"):
         if selected=="local-weston" and "weston" in missing: raise SystemExit("Use --local-weston for a local runtime.")
         rt.system(missing)
         selected,missing=rt.check(mode)
@@ -120,7 +120,7 @@ def run(src):
     else: sp.run(cmd,check=True,env=env)
     #%special
     sys.path.insert(0,str(src/"app/src"))
-    try:print(optional_client(state,args.offer_cordial or args.with_apps,args.skip_cordial))
+    try:print(optional_client(state,True,args.skip_cordial))
     except Exception:print("Cordial setup failed. Check the official download, runtime and import policy. Launcher retained.")
     #%end
     if args.no_x11:

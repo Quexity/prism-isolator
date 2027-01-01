@@ -246,3 +246,8 @@ for normal,backend,fail,expected in (("1","kwin","1","xvfb"),("0","xvfb","0","xv
     assert result.splitlines()[-1]==expected
     if backend=="kwin":assert "Normal backend fallback" in result
 print("PASS conservative Normal GPU selection and standalone X11 retry")
+
+for distro in ("apt-get","dnf","pacman","zypper"):
+    assert {"malcontent","accountsservice","xdg-dbus-proxy"} <= set(
+        rt.plan(distro,["malcontent","accountsservice","xdg-dbus-proxy"]))
+print("PASS native prerequisite package plans")

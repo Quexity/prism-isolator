@@ -278,6 +278,8 @@ class Manager:
             #%special
             self.automation_item=button("Review Cordial automation…",self.switch_automation)
             box.add(self.automation_item)
+            self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0)
+            box.add(self.official_status)
             #%end
             popover.add(box)
             box.show_all()
@@ -464,4 +466,13 @@ def run():
                 finally:dialog.destroy()
         #%end
         manager=Manager()
+        #%special
+        if ss.MULTI_SESSION:
+            def check_official_release():
+                from dependencies import official_release_status
+                from catalog import Registry
+                result=official_release_status(Registry(ss.STATE/"catalog"))
+                GLib.idle_add(manager.official_status.set_text,result)
+            threading.Thread(target=check_official_release,daemon=True).start()
+        #%end
         Gtk.main()

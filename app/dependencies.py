@@ -109,6 +109,62 @@ def optional_client(state,force=False,skip=False,*,graphical=False):
         if not key:raise ValueError("Unexpected metadata")
     return "Cordial 0.37.8 verified and added. Select it in the viewer."
 
+RELEASE_REPO="nosyliam/revolution-macro"
+RELEASE_API="https://api.github.com/repos/"+RELEASE_REPO+"/releases/latest"
+RELEASE_BUNDLE="RevolutionMacro.flatpak"
+
+def release_asset(release):
+    """Validate metadata for display only. It never authorizes a deployment."""
+    import re
+    if not isinstance(release,dict) or release.get("draft") is not False or release.get("prerelease") is not False:
+        raise ValueError("Not a stable published release")
+    tag=release.get("tag_name","")
+    if not isinstance(tag,str) or not re.fullmatch(r"v[0-9][a-zA-Z0-9._-]{0,63}",tag):
+        raise ValueError("Invalid release tag")
+    repo="https://github.com/"+RELEASE_REPO
+    if release.get("html_url")!=repo+"/releases/tag/"+tag:
+        raise ValueError("Unexpected release repository")
+    candidates=[a for a in release.get("assets",[]) if isinstance(a,dict) and a.get("name")==RELEASE_BUNDLE]
+    if len(candidates)!=1:raise ValueError("No unique Flatpak asset")
+    asset=candidates[0]
+    if asset.get("state")!="uploaded" or asset.get("browser_download_url")!=repo+"/releases/download/"+tag+"/"+RELEASE_BUNDLE:
+        raise ValueError("Unexpected Flatpak asset")
+    digest=asset.get("digest")
+    if not isinstance(digest,str) or not re.fullmatch(r"sha256:[a-f0-9]{64}",digest):
+        raise ValueError("Official digest unavailable")
+    return tag,digest[7:]
+
+def official_release():
+    import json
+    import urllib.request as http
+    class NoRedirect(http.HTTPRedirectHandler):
+        def redirect_request(self,*args):return None
+    request=http.Request(RELEASE_API,headers={"Accept":"application/vnd.github+json","User-Agent":"Prism-Isolator"})
+    with http.build_opener(NoRedirect()).open(request,timeout=5) as response:
+        data=response.read(1048577)
+    if len(data)>1048576:raise ValueError("Oversized GitHub response")
+    return release_asset(json.loads(data))
+
+def official_release_status(registry):
+    """Called in a daemon thread. The subprocess timeout bounds the whole request."""
+    import json,subprocess,sys
+    try:
+        result=subprocess.run([sys.executable,"-IB",__file__,"--official-release"],stdin=subprocess.DEVNULL,
+                              capture_output=True,timeout=8,check=True)
+        tag,digest=json.loads(result.stdout)
+        from catalog import REV_REF
+        if any(row.get("ref")==REV_REF and row.get("hash")==digest for row in registry.rows().values()):
+            return "Official Revolution "+tag+" is registered"
+        return "Official Revolution "+tag+" · manual import"
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return "Official Revolution release check unavailable"
+
 if __name__=="__main__":
+    import sys
+    if sys.argv[1:]==["--official-release"]:
+        import json
+        try:print(json.dumps(official_release()))
+        except (OSError,ValueError,TypeError):sys.exit(1)
+        sys.exit()
     try:print(sober_scope())
     except RuntimeError:print("disabled")

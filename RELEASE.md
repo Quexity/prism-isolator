@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.13-experimental
+# Prism Isolator 2.1.14-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -11,6 +11,14 @@ The viewer skips a redundant full-frame copy when X11 capture already returns RG
 The private session sidebar reads the app catalogue once per snapshot and loads fallback icons only for open windows that need them.
 
 Normal uses approved Cordial for every session. If Cordial is unavailable, import or approve it in App library, then restart. Sober stays available in Dev with its saved data and preferences.
+
+## Assisted installation
+
+Install and Update offer missing native packages through the existing approval flow. Mutable systems require a terminal for sudo. Fedora Atomic previews the next deployment and requires manual reboot. NixOS uses the declarative module. The installer never changes packages for `--check`.
+
+The Revolution installer offers verified Cordial when it is missing. Existing registrations are retained, including ones you archived or revoked. Use `--skip-cordial` to skip this install. Native Nix retains its graphical first-launch offer.
+
+Manager Settings checks the official Revolution GitHub release once per manager start, in the background. It shows whether the matching digest is registered or manual import is needed. This version does not download or approve Revolution updates automatically. Keep using App library for imports and permission approval.
 
 ## Hidden viewer efficiency
 

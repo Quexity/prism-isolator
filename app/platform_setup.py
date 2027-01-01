@@ -98,14 +98,17 @@ def missing_app_filter():
     names={interface.get("name") for interface in node.findall("interface")}
     return "org.freedesktop.Accounts.User" in names and APP_FILTER not in names
 
+def accounts_service_available():
+    return any(Path(p,"dbus-1/system-services/org.freedesktop.Accounts.service").is_file()
+               for p in ("/usr/share","/run/current-system/sw/share"))
+
 def import_readiness(library):
     import shutil
     issues=[]
     if not Path("/run/dbus/system_bus_socket").is_socket():issues.append("system D-Bus")
     if not shutil.which("xdg-dbus-proxy",path="/usr/bin:/bin"):issues.append("xdg-dbus-proxy")
     if not library("libmalcontent-0.so.0"):issues.append("libmalcontent-0")
-    if not any(Path(p,"dbus-1/system-services/org.freedesktop.Accounts.service").is_file()
-               for p in ("/usr/share","/run/current-system/sw/share")):
+    if not accounts_service_available():
         issues.append("AccountsService activation file (check the system service)")
     if missing_app_filter():issues.append("malcontent (AccountsService AppFilter interface)")
     if issues:print("Optional Flatpak bundle import needs:",", ".join(issues))
