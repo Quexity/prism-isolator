@@ -27,7 +27,8 @@ class Row:
         self.memory_generation=None
         self.ready=False
         self.path=ss.logs(key)
-        self.box=Gtk.Box(spacing=20,margin=16)
+        self.box=Gtk.Box(spacing=16,margin=8)
+        self.box.get_style_context().add_class("session-card")
         self.image=Gtk.Image()
         self.image.set_size_request(*ss.SIZE)
         self.image.set_from_icon_name("video-display-symbolic",Gtk.IconSize.DIALOG)
@@ -52,8 +53,13 @@ class Row:
         self.copy.set_tooltip_text("Copy recent filtered errors for this session. Review for private details before sharing.")
         header.pack_end(self.copy,False,False,0)
         body.add(header)
+        status_line=Gtk.Box(spacing=8)
+        self.badge=Gtk.Label()
+        self.badge.get_style_context().add_class("status-badge")
+        status_line.pack_start(self.badge,False,False,0)
         self.status=label("",True)
-        body.add(self.status)
+        status_line.pack_start(self.status,True,True,0)
+        body.add(status_line)
         self.memory=label("",True)
         self.memory.set_no_show_all(True)
         body.add(self.memory)
@@ -395,7 +401,12 @@ class Row:
             self.choice()
             msg=("Restarting…" if running and (self.path/"restart-request").exists() else "Stopping…" if stopped else "Running" if self.ready else "Starting…" if running else
                  "Start failed · check logs" if failed else "Stopped")
-            self.status.set_text(msg+"   ·   "+backend+"   ·   "+resolution.title(selected[1])+("   ·   Viewer open" if visible else "   ·   In background" if self.ready else ""))
+            self.badge.set_text(msg)
+            badge_style=self.badge.get_style_context()
+            for name in ("running","pending","failed"):badge_style.remove_class(name)
+            if failed:badge_style.add_class("failed")
+            elif running:badge_style.add_class("running" if self.ready and not self.changing else "pending")
+            self.status.set_text(backend+"   ·   "+resolution.title(selected[1])+("   ·   Viewer open" if visible else "   ·   In background" if self.ready else ""))
             self.status.set_tooltip_text(str(self.path))
             self.power.set_label("Stop…" if running else "Start")
             self.power.set_sensitive(not stopped and not (running and (self.path/"restart-request").exists()))
@@ -432,6 +443,8 @@ class Manager:
         self.bot_editor=None
         #%end
         win=self.win=Gtk.Window(title="Prism Isolator")
+        from appearance import Appearance
+        self.appearance=Appearance(win,ss.STATE)
         win.set_default_size(900,605 if ss.MULTI_SESSION else 405)
         win.connect("destroy",lambda *_:Gtk.main_quit())
         head=Gtk.Box(spacing=10)
@@ -454,17 +467,20 @@ class Manager:
         #%end
         settings=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=18)
         self.add_tab(settings,"Settings")
+        settings.add(self.appearance_panel())
         if ss.MULTI_SESSION:
+            sessions_settings=self.settings_group(settings,"Sessions")
             self.mode_item=button("Change mode…",self.switch_mode)
             for item in (self.mode_item,button("Session memory trial…",self.memory_settings)):
                 item.set_halign(Gtk.Align.START)
-                settings.add(item)
+                sessions_settings.add(item)
         #%special
+        updates=self.settings_group(settings,"Official app updates")
         self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0,wrap=True)
-        settings.add(self.official_status)
+        updates.add(self.official_status)
         self.official_button=button("Official Revolution update policy…",self.switch_official_updates)
         self.official_button.set_halign(Gtk.Align.START)
-        settings.add(self.official_button)
+        updates.add(self.official_button)
         #%end
         from collection import library
         panel,self.refresh_library,self.library_busy=library(win)
@@ -514,6 +530,51 @@ class Manager:
         self.discord_setup("lookup")
         #%end
         GLib.timeout_add(650,self.refresh)
+    def settings_group(self,parent,title):
+        group=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
+        group.get_style_context().add_class("settings-group")
+        heading=label("")
+        heading.set_markup("<b>"+GLib.markup_escape_text(title)+"</b>")
+        group.add(heading)
+        parent.add(group)
+        return group
+
+    def appearance_panel(self):
+        from appearance import THEMES,ACCENTS,load,save
+        outer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        group=self.settings_group(outer,"Appearance")
+        form=Gtk.Grid(column_spacing=14,row_spacing=10)
+        group.add(form)
+        theme=Gtk.ComboBoxText()
+        accent=Gtk.ComboBoxText()
+        current=load(ss.STATE)
+        for index,(title,widget,choices,value) in enumerate((
+            ("Theme",theme,THEMES,current[0]),
+            ("Accent colour",accent,{key:pair[0] for key,pair in ACCENTS.items()},current[1]),
+        )):
+            for key,text in choices.items():widget.append(key,text)
+            widget.set_active_id(value)
+            widget.get_accessible().set_name(title)
+            form.attach(label(title),0,index,1,1)
+            form.attach(widget,1,index,1,1)
+        hint=Gtk.Label(label="The manager updates immediately. Viewers use the new appearance when reopened.",
+                       xalign=0,wrap=True)
+        hint.get_style_context().add_class("dim-label")
+        group.add(hint)
+        def changed(_):
+            values=(theme.get_active_id(),accent.get_active_id())
+            try:save(ss.STATE,*values,ss.atomic)
+            except (OSError,ValueError) as exc:
+                previous=load(ss.STATE)
+                with theme.handler_block(theme_handler),accent.handler_block(accent_handler):
+                    theme.set_active_id(previous[0])
+                    accent.set_active_id(previous[1])
+                self.error(exc)
+            else:self.appearance.apply(*values)
+        theme_handler=theme.connect("changed",changed)
+        accent_handler=accent.connect("changed",changed)
+        return outer
+
     def add_tab(self,body,title):
         scroller=Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
@@ -891,9 +952,8 @@ class Manager:
         if sessions!=self.names:
             for w in self.list.get_children(): self.list.remove(w)
             self.rows={k:self.rows.get(k) or Row(self,k,v) for k,v in sessions.items()}
-            for i,row in enumerate(self.rows.values()):
+            for row in self.rows.values():
                 row.set_name(sessions[row.key])
-                if i: self.list.pack_start(Gtk.Separator(),False,False,0)
                 self.list.pack_start(row.box,False,False,0)
             if not ss.MULTI_SESSION:
                 self.list.pack_start(Gtk.Separator(),False,False,0)

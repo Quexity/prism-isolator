@@ -1,6 +1,10 @@
-# Prism Isolator 2.2.2-experimental
+# Prism Isolator 2.2.3-experimental
 
 Linux x86_64 experimental release. Stop sessions and close Prism Manager before updating. The update preserves saved profiles.
+
+## Appearance
+
+Choose System, Light, or Dark and an accent colour in Settings in either mode. The manager updates immediately. Reopen a viewer to pick up the change. Explicit Light and Dark use Adwaita. Captured content and the private desktop theme are unaffected.
 
 ## Manager tabs
 

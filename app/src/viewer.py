@@ -157,6 +157,10 @@ def gui():
     try: Gtk.Window.set_default_icon_from_file(str(Path(__file__).resolve().parent.parent/"icon.png"))
     except GLib.Error: Gtk.Window.set_default_icon_name("io.local.RevolutionIsolated")
     win=Gtk.Window(title="Prism Isolator  ·  "+mode)
+    if managed:
+        from appearance import Appearance
+        appearance=Appearance(win,ss.STATE)
+        win.connect("map",lambda *_:appearance.reload())
     show=directory/"show-request"
     hide=directory/"hide-request"
     if managed:
