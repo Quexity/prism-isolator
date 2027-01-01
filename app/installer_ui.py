@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Prism Isolator 2.1.19-experimental"
+TITLE="Prism Isolator 2.1.20-experimental"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "
@@ -18,6 +18,22 @@ def interactive():
         return (sys.stdin is not None and sys.stdout is not None and sys.stdin.isatty() and sys.stdout.isatty() and
                 os.tcgetpgrp(sys.stdin.fileno())==os.getpgrp())
     except (OSError,ValueError,AttributeError):return False
+
+def open_manager():
+    """Start the same managed launcher as the application menu."""
+    if os.getuid()==0 or not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+        return "Open Prism Isolator from the application menu in your graphical session."
+    if not upgrade.present():
+        return "The managed launcher could not be found. Check the installation."
+    try:
+        child=sp.Popen([str(upgrade.link),"open"],stdin=sp.DEVNULL,stdout=sp.DEVNULL,
+                       stderr=sp.DEVNULL,start_new_session=True)
+        try:status=child.wait(timeout=.25)
+        except sp.TimeoutExpired:return None
+    except OSError as exc:
+        return "Could not open Prism Isolator: "+str(exc)
+    if status:return "Prism Isolator exited during startup. Try opening it from the application menu."
+    return None
 
 def included():
     #%special
@@ -132,6 +148,10 @@ def graphical(action,present,command):
     while not completed:wait.run()
     wait.destroy()
     ok,msg=completed[0]
+    if ok and action in ("fresh","update"):
+        launch_note=open_manager()
+        if launch_note is None:return
+        msg+="\n"+launch_note
     result(ok,msg)
     if not ok:raise SystemExit(1)
 

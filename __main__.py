@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.19-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.20-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -53,8 +53,9 @@ def run(src):
     action=args.action
     replacing=False
     runtime_only=False
+    open_after_setup=False
     if not args.check:
-        from installer_ui import choose
+        from installer_ui import choose,open_manager
         # Retain the existing --local-weston runtime-only behaviour on a managed install.
         runtime_only=not action and args.local_weston and upgrade.present()
         if not runtime_only:
@@ -69,6 +70,7 @@ def run(src):
             if action!="update" and not args.yes:
                 action=choose(action,command)
                 if action is None:return
+                open_after_setup=action in ("fresh","update")
             if action=="remove":
                 upgrade.remove()
                 return
@@ -140,6 +142,9 @@ def run(src):
     #%special
     if cordial_error:sys.exit("Launcher installed, but Cordial setup is incomplete. "+cordial_error)
     #%end
+    if open_after_setup:
+        note=open_manager()
+        if note:print(note,file=sys.stderr)
 if __name__=="__main__":
     os.umask(0o077)
     try:
