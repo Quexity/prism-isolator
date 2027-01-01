@@ -434,6 +434,7 @@ class Manager:
     def __init__(self):
         self.rows={}
         self.names={}
+        self.prism_installing=False
         self.metrics=Sampler()
         self.metric_pending=None
         self.next_metrics=0.
@@ -474,6 +475,7 @@ class Manager:
         settings=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=18)
         self.add_tab(settings,"Settings")
         settings.add(self.appearance_panel())
+        self.prism_update_panel(settings)
         if ss.MULTI_SESSION:
             sessions_settings=self.settings_group(settings,"Sessions")
             self.mode_item=button("Change mode…",self.switch_mode)
@@ -536,6 +538,118 @@ class Manager:
         self.discord_setup("lookup")
         #%end
         GLib.timeout_add(650,self.refresh)
+    def prism_update_panel(self,settings):
+        from diagnostics import VERSION
+        from prism_update import check
+
+        group=self.settings_group(settings,"Prism updates")
+        text=Gtk.Label(label="Installed version "+VERSION,xalign=0,wrap=True)
+        group.add(text)
+        if (ss.BASE/"native-usr").is_dir():
+            text.set_text("Installed version "+VERSION+" · Update through your Nix flake or profile. See the Nix guide.")
+            return
+        import upgrade
+        if ss.BASE!=upgrade.base or not upgrade.present() or not hasattr(os,"pidfd_open"):
+            text.set_text("Installed version "+VERSION+" · Use the installer from the project’s GitHub releases.")
+            return
+        channel=Gtk.ComboBoxText()
+        channel.get_accessible().set_name("Release channel")
+        channel.append("stable","Stable")
+        channel.append("experimental","Experimental")
+        channel.set_active_id("experimental" if VERSION.endswith("-experimental") else "stable")
+        row=Gtk.Box(spacing=10)
+        row.pack_start(channel,False,False,0)
+        group.add(row)
+        status=Gtk.Label(xalign=0,wrap=True)
+        group.add(status)
+
+        def finished(release,message):
+            channel.set_sensitive(True)
+            trigger.set_sensitive(True)
+            status.set_text(message)
+            if release is not None:
+                if hasattr(install,"handler"):
+                    install.disconnect(install.handler)
+                install.handler=install.connect("clicked",lambda *_:self.install_prism_update(release,status,row))
+                install.set_sensitive(True)
+            return False
+
+        def run_check():
+            install.set_sensitive(False)
+            channel.set_sensitive(False)
+            trigger.set_sensitive(False)
+            selected=channel.get_active_id()
+            status.set_text("Checking official Prism releases…")
+            def work():
+                release=None
+                try:
+                    #%special
+                    release=check(VERSION,selected,True)
+                    #%generic release=check(VERSION,selected,False)
+                    #%end
+                    message=("Available: "+release.version if release else "No newer release in this channel.")
+                except ValueError:
+                    message="GitHub’s release metadata did not provide a verified installer for this edition and channel."
+                except (OSError,TimeoutError):
+                    message="GitHub could not be reached. Try again later."
+                GLib.idle_add(finished,release,message)
+            threading.Thread(target=work,daemon=True).start()
+
+        trigger=button("Check for updates",run_check)
+        install=Gtk.Button(label="Install update…",sensitive=False)
+        channel.connect("changed",lambda *_:(install.set_sensitive(False),status.set_text("")))
+        row.pack_start(trigger,False,False,0)
+        row.pack_start(install,False,False,0)
+
+    def install_prism_update(self,release,status,controls):
+        from prism_update import download,handoff
+        from shutil import rmtree
+
+        if self.prism_installing or getattr(self,"official_check_running",False) or self.close_window():
+            return
+        try:
+            if any(ss.busy(key) for key in ss.listing()):
+                raise ValueError("Stop all sessions before updating Prism.")
+        except (OSError,ValueError) as exc:
+            status.set_text(str(exc))
+            return
+        if not self.confirm("Install Prism "+release.version+"?",
+                            "Download the verified GitHub installer, close the manager and replace the program files. "
+                            "Prism will reopen after a successful update. System packages and profiles stay in place.",
+                            "Download and install"):
+            return
+        self.prism_installing=True
+        controls.set_sensitive(False)
+        status.set_text("Downloading and verifying the update…")
+
+        def failed(text):
+            self.prism_installing=False
+            controls.set_sensitive(True)
+            status.set_text(text)
+            return False
+
+        def ready(asset):
+            self.prism_installing=False
+            try:
+                if (any(ss.busy(key) for key in ss.listing()) or self.close_window()
+                        or getattr(self,"official_check_running",False)):
+                    raise ValueError("Stop all sessions and finish any manager operations before updating.")
+                handoff(asset,release)
+            except (OSError,ValueError) as exc:
+                rmtree(asset.parent)
+                return failed(str(exc))
+            self.win.destroy()
+            return False
+
+        def work():
+            try:
+                asset=download(release)
+            except (OSError,ValueError):
+                GLib.idle_add(failed,"The download failed or did not match the published SHA-256. Retry the check.")
+            else:
+                GLib.idle_add(ready,asset)
+        threading.Thread(target=work,daemon=True).start()
+
     def settings_group(self,parent,title):
         group=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
         group.get_style_context().add_class("settings-group")
@@ -607,7 +721,7 @@ class Manager:
         if index==self.library_page:self.refresh_library()
 
     def close_window(self,*_):
-        if self.library_busy():return True
+        if self.prism_installing or self.library_busy():return True
         #%special
         if self.bot_active and not self.apply_bot():return True
         if self.discord_busy:

@@ -44,6 +44,10 @@ try:
     base.mkdir()
     created.append(base)
     shutil.copytree(src/"app",base,dirs_exist_ok=True)
+    #%special
+    if os.environ.get("RI_RETAIN_PRIVATE_PYTHON"):
+        shutil.copytree(os.environ["RI_RETAIN_PRIVATE_PYTHON"],base/"discord-local")
+    #%end
     for n in ["install.py","README.md"]: shutil.copy2(src/n,base/n)
     if Path("/usr/share/prism-fhs").is_file():
         (base/"desktop").rename(base/"desktop.py")

@@ -8,7 +8,8 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.15-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.16-experimental • Linux desktop installer")
+    parser.add_argument("--program-only",action="store_true",help="update managed program files without dependency or client setup")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -49,6 +50,15 @@ def run(src):
         from optional import report
         report()
     import upgrade
+    if args.program_only:
+        if sorted(sys.argv[1:])!=["--program-only","--upgrade"]:
+            parser.error("--program-only requires --upgrade alone")
+        _,backend=upgrade.inspect()
+        env=dict(os.environ,RI_BACKEND=backend)
+        env.pop("RI_SETUP_DISABLED",None)
+        cmd=[sys.executable,"-B",str(src/"install.py")]
+        upgrade.replace(src,cmd,env,program_only=True)
+        return
     mode="local-weston" if args.local_weston else (args.backend or "auto")
     action=args.action
     replacing=False
@@ -118,6 +128,7 @@ def run(src):
     cmd=[sys.executable,"-B",str(src/"install.py")]
     env=dict(os.environ,RI_BACKEND=selected)
     env.pop("RI_RETAIN_STATE",None)
+    env.pop("RI_RETAIN_PRIVATE_PYTHON",None)
     env.pop("RI_SETUP_DISABLED",None)
     #%special
     if disabled:env["RI_SETUP_DISABLED"]="1"

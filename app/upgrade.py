@@ -88,7 +88,7 @@ def checked():
 def inspect():
     with checked() as info:return info
 
-def change(cmd=None,env=None):
+def change(cmd=None,env=None,program_only=False):
     with checked() as (state,backend):
         old=Path(tempfile.mkdtemp(prefix=".revolution-previous-",dir=data))
         moved=[]
@@ -97,7 +97,15 @@ def change(cmd=None,env=None):
                 target=old/("command" if p==link else p.name)
                 p.rename(target)
                 moved.append((p,target))
-            if cmd:sp.run(cmd,env=dict(env,RI_RETAIN_STATE=str(state)),check=True)
+            if cmd:
+                child=dict(env,RI_RETAIN_STATE=str(state))
+                #%special
+                child.pop("RI_RETAIN_PRIVATE_PYTHON",None)
+                saved=old/base.name/"discord-local"
+                if program_only and saved.is_dir():
+                    child["RI_RETAIN_PRIVATE_PYTHON"]=str(saved)
+                #%end
+                sp.run(cmd,env=child,check=True)
         except BaseException:
             for p,target in reversed(moved):
                 if not os.path.lexists(p):target.rename(p)
@@ -110,6 +118,6 @@ def remove():
     change()
     print("Desktop application removed. Profiles, app library, logs and dependencies retained.")
 
-def replace(src,cmd,env):
-    change(cmd,env)
+def replace(src,cmd,env,program_only=False):
+    change(cmd,env,program_only)
     print("Managed program replaced. Original data retained.")
