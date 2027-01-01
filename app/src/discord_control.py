@@ -39,22 +39,26 @@ def keyring(action,settings=None):
         ss.atomic(marker,"remember")
     elif action=="lookup":
         try:
-            owner,guild,captures,token=json.loads(answer.stdout)
+            values=json.loads(answer.stdout)
+            if isinstance(values,list) and len(values)==4:values.insert(3,False)
+            owner,guild,captures,public,token=values
+            if type(public) is not bool:raise ValueError()
             if type(captures) is not bool or not isinstance(token,str) or not 1<=len(token)<=200:
                 raise ValueError()
             if any(ch.isspace() for ch in token):raise ValueError()
-            return snowflake(str(owner)),snowflake(str(guild)),captures,token
+            return snowflake(str(owner)),snowflake(str(guild)),captures,public,token
         except (TypeError,ValueError):
             raise ValueError("Saved bot setup is invalid. Enter the settings again.") from None
 
 
 class Control:
-    def __init__(self,manager,idle,owner,guild,screenshots):
+    def __init__(self,manager,idle,owner,guild,screenshots,public=False):
         self.manager=manager
         self.idle=idle
         self.owner=owner
         self.guild=guild
         self.screenshots=screenshots
+        self.public=public
         self.stopped=threading.Event()
         self.status="Connecting…"
         self.loop=None
@@ -204,7 +208,18 @@ class Control:
         async def reply(interaction,text):
             if self.allows(interaction):await interaction.followup.send(text,ephemeral=True)
 
-        def config_view(row):
+        async def success(interaction,**message):
+            if not self.allows(interaction):return
+            if self.public:
+                await interaction.channel.send(**message,allowed_mentions=discord.AllowedMentions.none())
+            else:
+                await interaction.followup.send(**message,ephemeral=True)
+
+        async def posted(interaction):
+            if self.public and self.allows(interaction):
+                await interaction.edit_original_response(content="Posted in this channel.")
+
+        def config_view(row,requester):
             key=row.key
             prefs=ss.options(key)
             selected=read(prefs)
@@ -215,7 +230,7 @@ class Control:
                                      description=f"Next session start: **{value}**")
             async def change(interaction,value):
                 nonlocal selected
-                if not self.allows(interaction):
+                if not self.allows(interaction) or interaction.user.id!=requester:
                     await interaction.response.send_message("Not authorized.",ephemeral=True)
                     return
                 def save():
@@ -279,8 +294,9 @@ class Control:
                             embed.set_thumbnail(url="attachment://"+filename)
                         embeds.append(embed)
                     if embeds and self.allows(interaction):
-                        await interaction.followup.send(embeds=embeds,files=files,ephemeral=True)
-            except (ValueError,OSError,TimeoutError):
+                        await success(interaction,embeds=embeds,files=files)
+                await posted(interaction)
+            except (ValueError,OSError,TimeoutError,discord.HTTPException):
                 await reply(interaction,"Session status could not be refreshed.")
             finally:
                 self.inflight.discard("status")
@@ -306,18 +322,19 @@ class Control:
                 try:
                     if name=="config":
                         row=await self.local(interaction,lambda:self.session(key))
-                        embed,view=config_view(row)
+                        embed,view=config_view(row,interaction.user.id)
                         if self.allows(interaction):
-                            await interaction.followup.send(embed=embed,view=view,ephemeral=True)
+                            await success(interaction,embed=embed,view=view)
                     elif name=="screenshot":
                         identity=await self.local(interaction,lambda:self.screenshot_request(key))
                         png=await asyncio.to_thread(self.screenshot,key,identity)
                         if self.allows(interaction):
-                            await interaction.followup.send("Fresh private session screenshot.",
-                                file=discord.File(png,filename="prism-session.png"),ephemeral=True)
+                            await success(interaction,content="Session screenshot.",
+                                file=discord.File(png,filename="prism-session.png"))
                     else:
                         text=await self.local(interaction,lambda:self.session(key).remote_action(name))
-                        await reply(interaction,text)
+                        await success(interaction,content=text)
+                    await posted(interaction)
                 except ValueError as exc:await reply(interaction,str(exc))
                 except Exception:await reply(interaction,"Prism could not complete the request.")
                 finally:self.inflight.discard(key)

@@ -522,6 +522,12 @@ class Manager:
             body.add(field)
         capture=Gtk.CheckButton(label="Allow private session screenshots")
         body.add(capture)
+        public=Gtk.CheckButton(label="Post successful bot results in the channel")
+        public.set_active(bool(previous and previous.public))
+        body.add(public)
+        body.add(Gtk.Label(label="Anyone with channel access can see public session names, stats and "
+                           "screenshots if enabled. Only the requester can use the controls.",
+                           wrap=True,max_width_chars=55,xalign=0))
         remember=Gtk.CheckButton(label="Save in desktop keyring and reconnect when manager opens")
         remember.set_active((ss.STATE/"discord-keyring").is_file())
         body.add(remember)
@@ -539,7 +545,7 @@ class Manager:
             secret=token.get_text().strip()
             if not secret or any(ch.isspace() for ch in secret):raise ValueError("Enter a Discord bot token.")
             settings=(snowflake(owner.get_text().strip()),snowflake(server.get_text().strip()),
-                      capture.get_active(),secret)
+                      capture.get_active(),public.get_active(),secret)
             self.discord_setup("store" if remember.get_active() else "memory",settings)
         except ValueError as exc:self.error(exc)
         finally:
@@ -557,8 +563,8 @@ class Manager:
             if generation!=self.discord_generation:return False
             self.discord_note=error or "Disconnected"
             if values:
-                owner,server,captures,secret=values
-                control=Control(self,GLib.idle_add,owner,server,captures)
+                owner,server,captures,public,secret=values
+                control=Control(self,GLib.idle_add,owner,server,captures,public)
                 try:control.launch(secret)
                 except ImportError:
                     self.discord_note="Discord controls need discord.py 2.x for the manager’s Python. See the README."
