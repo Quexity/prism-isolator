@@ -66,14 +66,45 @@ with tempfile.TemporaryDirectory() as td:
     set_sober(cat,True)
     assert list(available(reg,True))==["sober"]
     assert not (cat/"sober-disabled").exists()
-    with patch("dependencies.prompt",side_effect=AssertionError):
-        assert "retained" in dependencies.optional_client(home)
+    with patch("dependencies.download",side_effect=AssertionError):
+        try:dependencies.setup_cordial(home)
+        except RuntimeError as e:assert "review its access" in str(e)
+        else:raise AssertionError("reapproved revoked client")
     fresh=home/"new"
-    with patch("dependencies.prompt",return_value="install"),patch("dependencies.query",return_value=dependencies.RUNTIME),patch("dependencies.download",side_effect=lambda dest:dest.write_bytes(b"corrupt")):
-        try:dependencies.optional_client(fresh)
+    fresh_reg=Registry(fresh/"catalog")
+    assert not dependencies.official_updates(fresh_reg)
+    dependencies.initialize_official_updates(fresh_reg)
+    assert dependencies.official_updates(fresh_reg)
+    dependencies.initialize_official_updates(fresh_reg)
+    assert dependencies.official_updates(fresh_reg)
+    dependencies.set_official_updates(fresh_reg,False)
+    dependencies.initialize_official_updates(fresh_reg)
+    assert not dependencies.official_updates(fresh_reg)
+    (fresh_reg.root/"skip-cordial").touch()
+    with patch("dependencies.query",return_value=None),patch("dependencies.download",side_effect=AssertionError):
+        try:dependencies.setup_cordial(fresh)
+        except RuntimeError as e:assert "branch 50" in str(e)
+        else:raise AssertionError("missing runtime accepted")
+    with patch("dependencies.query",return_value=dependencies.RUNTIME),patch("dependencies.download",side_effect=lambda dest:dest.write_bytes(b"corrupt")):
+        try:dependencies.setup_cordial(fresh)
         except ValueError:pass
         else:raise AssertionError("accepted corrupt download")
-    assert list(Registry(fresh/"catalog").rows())==["sober"]
+    assert list(fresh_reg.rows())==["sober"]
+    def import_verified(path,kind,confirm):
+        assert kind=="flatpak" and confirm(row)
+        assert not confirm(dict(row,commit="wrong"))
+        item.mkdir()
+        fresh_reg.register(key,item,row)
+        return key
+    with patch("dependencies.query",return_value=dependencies.RUNTIME), \
+         patch("dependencies.download",side_effect=lambda dest:dest.write_bytes(b"fixture")) as download, \
+         patch("catalog.digest",return_value=CORDIAL_DIGEST), \
+         patch.object(Registry,"add",side_effect=import_verified), \
+         patch.object(Registry,"verify_client") as verify:
+        assert "verified and added" in dependencies.setup_cordial(fresh)
+        assert "retained" in dependencies.setup_cordial(fresh)
+        download.assert_called_once()
+        verify.assert_called_once_with(key)
 print("PASS profile precedence, independent choices, revoked access, corrupted bundles, no silent substitution")
 
 # The nested sandbox must give a verified client its own persistent XDG

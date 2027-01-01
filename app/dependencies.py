@@ -56,58 +56,63 @@ def download(path):
         if len(data)!=SIZE:raise ValueError("Unexpected bundle size")
         dest.write(data)
 
-def prompt(graphical=False):
-    from installer_ui import interactive,TITLE
-    body=("Download Cordial 0.37.8 x86_64 (10.8 MB) from the official luohoa97/cordial GitHub release and verify its SHA-256 and commit? "
-          "Register in your private app library for all sessions and allow outbound network access through the private session and GPU rendering. "
-          "Each session keeps its own files. Without a keyring, Cordial may save sign-ins in plain text. No host bus, audio or profile access. This does not start Cordial, install a game or switch your client. Requires GNOME Platform 50.")
-    if not graphical and interactive():
-        print(body)
-        try:v=input("Optional Cordial setup [i = install, s = skip future offers, Enter = later] ").strip().lower()
-        except EOFError:return "later"
-        return {"i":"install","s":"skip"}.get(v,"later")
-    if not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):return "later"
-    import gi
-    gi.require_version("Gtk","3.0")
-    from gi.repository import Gtk
-    if not Gtk.init_check([])[0]:return "later"
-    d=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,text="Add Cordial (experimental)?")
-    d.set_title(TITLE+" · Optional client")
-    d.format_secondary_text(body)
-    d.add_button("Later",Gtk.ResponseType.CANCEL)
-    d.add_button("Skip future offers",11)
-    d.add_button("Download and approve",Gtk.ResponseType.OK)
-    d.set_default_response(Gtk.ResponseType.CANCEL)
-    try:return {11:"skip",Gtk.ResponseType.OK:"install"}.get(d.run(),"later")
-    finally:d.destroy()
+CORDIAL_SETUP = ("Install or update includes the verified Cordial 0.37.8 x86_64 bundle if missing. "
+                 "Its registration allows outbound networking inside the private session and GPU rendering. "
+                 "Existing profiles and permissions stay unchanged.")
 
-def optional_client(state,force=False,skip=False,*,graphical=False):
+REVOLUTION_SETUP = (
+    "On manager startup, Prism checks GitHub for official Revolution releases and installs verified "
+    "updates when sessions are stopped. Official builds use private networking, GPU rendering and "
+    "scoped Revolution integration. Your existing update preference is kept."
+)
+EDITION_SETUP = CORDIAL_SETUP+" "+REVOLUTION_SETUP
+
+def cordial_registration(state):
+    from catalog import Registry,CORDIAL_REF,approved
+    reg=Registry(state/"catalog")
+    candidates=[(key,row) for key,row in {**reg.rows(),**reg.archived()}.items()
+                if row.get("ref","").split("/")[1:2]==[CORDIAL_REF.split("/")[1]]]
+    if not candidates:return None
+    if len(candidates)==1 and approved(candidates[0][1]):
+        reg.verify_client(candidates[0][0])
+        return "Verified Cordial registration retained."
+    raise RuntimeError("Existing Cordial registration kept. Restore or review its access in App library.")
+
+def setup_cordial(state):
     from pathlib import Path
     import tempfile
     from catalog import Registry,CORDIAL_REF,CORDIAL_COMMIT,CORDIAL_DIGEST,digest
+    existing=cordial_registration(state)
+    if existing:return existing
     reg=Registry(state/"catalog")
-    flag=reg.root/"skip-cordial"
-    if skip:
-        with reg.locked():
-            with tempfile.NamedTemporaryFile(dir=reg.root,delete=False) as f:pass
-            os.replace(f.name,flag)
-        return "Cordial offers skipped."
-    if (flag.exists() and not force):return "Cordial offers skipped."
-    if any(v.get("ref")==CORDIAL_REF for v in list(reg.rows().values())+list(reg.archived().values())):
-        return "Cordial registration retained. Use App library for access or Restore."
-    answer=prompt(graphical=True) if graphical else prompt()
-    if answer=="skip":return optional_client(state,skip=True)
-    if answer!="install":return "Cordial skipped. Use --offer-cordial on Update or import manually."
     if query("info","--show-ref",RUNTIME,optional=True)!=RUNTIME:
-        return "Cordial skipped. Install org.gnome.Platform//50 before retrying."
+        raise RuntimeError("Install the Flatpak org.gnome.Platform branch 50, then rerun Update.")
     with tempfile.TemporaryDirectory(dir=reg.root) as folder:
         path=Path(folder)/BUNDLE
         download(path)
-        if digest(path)!=CORDIAL_DIGEST:raise ValueError("Wrong release hash")
+        if digest(path)!=CORDIAL_DIGEST:raise ValueError("Official Cordial digest mismatch")
         key=reg.add(path,"flatpak",lambda info:info.get("ref")==CORDIAL_REF and
                 info.get("commit")==CORDIAL_COMMIT and info.get("hash")==CORDIAL_DIGEST)
-        if not key:raise ValueError("Unexpected metadata")
-    return "Cordial 0.37.8 verified and added. Select it in the viewer."
+        if not key:raise ValueError("Unexpected Cordial bundle metadata")
+    return "Cordial 0.37.8 verified and added."
+
+def native_cordial_setup(state):
+    """The first graphical Nix setup supplies the overall setup consent."""
+    existing=cordial_registration(state)
+    from catalog import Registry
+    registry=Registry(state/"catalog")
+    if existing and os.path.lexists(registry.root/"official-updates"):return existing
+    from gi.repository import Gtk
+    d=Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.CANCEL,
+                        text="Complete Prism Isolator setup?")
+    d.format_secondary_text(EDITION_SETUP+" Requires GNOME Platform 50.")
+    d.add_button("Complete setup",Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.CANCEL)
+    try:approved=d.run()==Gtk.ResponseType.OK
+    finally:d.destroy()
+    if not approved:return "Setup deferred."
+    initialize_official_updates(registry)
+    return existing or setup_cordial(state)
 
 RELEASE_REPO="nosyliam/revolution-macro"
 RELEASE_API="https://api.github.com/repos/"+RELEASE_REPO+"/releases/latest"
@@ -181,6 +186,15 @@ def official_updates(registry):
         with (registry.root/"official-updates").open("rb") as policy:
             return policy.read(8)==b"allow"
     except OSError:return False
+
+def initialize_official_updates(registry):
+    """Set the default after setup consent, preserving every existing policy."""
+    with registry.locked():
+        try:
+            with (registry.root/"official-updates").open("xb") as policy:
+                policy.write(b"allow")
+        except FileExistsError:
+            pass
 
 def set_official_updates(registry,allow):
     import tempfile

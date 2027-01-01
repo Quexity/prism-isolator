@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Prism Isolator 2.1.15-experimental"
+TITLE="Prism Isolator 2.1.16-experimental"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "
@@ -19,12 +19,20 @@ def interactive():
                 os.tcgetpgrp(sys.stdin.fileno())==os.getpgrp())
     except (OSError,ValueError,AttributeError):return False
 
+def included():
+    #%special
+    from dependencies import EDITION_SETUP
+    return EDITION_SETUP
+    #%generic return ""
+    #%end
+
 def explanation(action,present):
     if action=="remove":return "Remove the managed launcher, menu entry and icon for this edition? "+KEEP
     normal=" Normal syncs desktop clipboard text while controlling the private session."
     #%special
     normal+=" Approved Cordial automatically prepares empty stores, plays supported links and enables verified macro recognition in Normal."
     #%end
+    normal+=" "+included()
     if present:return "Replace this edition’s managed program files and redetect the compositor? "+KEEP+normal
     return "Install this edition for your user account? "+KEEP+normal
 
@@ -36,6 +44,7 @@ def terminal(action,present):
     print(TITLE+" · "+EDITION)
     print("Managed installation found." if present else "No managed installation found.")
     if not action:
+        if included():print(included())
         print("\n1  Install fresh\n2  Update\n3  Uninstall\n0  Cancel")
         answer=read("Choose an action [0] ")
         action={"1":"fresh","2":"update","3":"remove","install fresh":"fresh","update":"update","uninstall":"remove"}.get(answer)
@@ -82,7 +91,7 @@ def graphical(action,present,command):
         status=("Managed installation found. Update keeps the existing compositor choice."
                 if present else "No managed installation found. Choose Install fresh to begin.")
         options=list(LABELS)
-        value=dialog(TITLE,status+"\n\n"+KEEP,
+        value=dialog(TITLE,status+"\n\n"+KEEP+" "+included(),
                      [cancel]+[(LABELS[k],i,k=="fresh" or present) for i,k in enumerate(options,1)])
         if value not in (1,2,3):return
         action=options[value-1]

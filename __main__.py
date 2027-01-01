@@ -6,19 +6,19 @@ def run(src):
     sys.path.insert(0,str(src/"app"))
     import runtime as rt
     #%special
-    from dependencies import optional_client
+    from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.15-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.16-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
     parser.add_argument("--install-system",action="store_true",help="preview missing native packages and require typed confirmation")
     #%special
     parser.add_argument("--without-sober",action="store_true",help="install or update with Sober disabled")
-    parser.add_argument("--with-apps",action="store_true",help="legacy alias for --offer-cordial, no automatic app installation")
+    parser.add_argument("--with-apps",action="store_true",help="legacy flag, Cordial is included by default")
     offers=parser.add_mutually_exclusive_group()
-    offers.add_argument("--offer-cordial",action="store_true",help="offer the pinned optional client even after a previous skip")
-    offers.add_argument("--skip-cordial",action="store_true",help="skip and remember the optional client offer")
+    offers.add_argument("--offer-cordial",action="store_true",help="legacy flag, Cordial is included by default")
+    offers.add_argument("--skip-cordial",action="store_true",help="skip Cordial for this invocation only")
     #%end
     actions=parser.add_mutually_exclusive_group()
     actions.add_argument("--fresh",dest="action",action="store_const",const="fresh",help="install or replace managed program files, keeping data")
@@ -115,19 +115,31 @@ def run(src):
     #%special
     if disabled:env["RI_SETUP_DISABLED"]="1"
     #%end
+    #%special
+    if not args.skip_cordial:print(CORDIAL_SETUP,flush=True)
+    print(REVOLUTION_SETUP,flush=True)
+    #%end
     if replacing:
         upgrade.replace(src,cmd,env)
     else: sp.run(cmd,check=True,env=env)
     #%special
     sys.path.insert(0,str(src/"app/src"))
-    try:print(optional_client(state,True,args.skip_cordial))
-    except Exception:print("Cordial setup failed. Check the official download, runtime and import policy. Launcher retained.")
+    from catalog import Registry
+    initialize_official_updates(Registry(state/"catalog"))
+    cordial_error=None
+    if not args.skip_cordial:
+        try:print(setup_cordial(state))
+        except RuntimeError as e:cordial_error=str(e)
+        except Exception:cordial_error="Check the official download, GNOME Platform 50 and Flatpak account policy, then rerun Update."
     #%end
     if args.no_x11:
         print("Automatic X11 setup skipped. Existing runtimes kept.")
     else:
         from optional import setup_x11
         setup_x11()
+    #%special
+    if cordial_error:sys.exit("Launcher installed, but Cordial setup is incomplete. "+cordial_error)
+    #%end
 if __name__=="__main__":
     os.umask(0o077)
     try:

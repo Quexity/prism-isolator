@@ -477,12 +477,14 @@ def run():
             return
         #%special
         if (ss.BASE/"native-usr").is_dir() and Gtk.init_check([])[0]:
-            from dependencies import optional_client
+            from dependencies import native_cordial_setup
             try:
-                status=optional_client(ss.STATE,graphical=True)
+                status=native_cordial_setup(ss.STATE)
+            except RuntimeError as exc:
+                status="Cordial setup incomplete. "+str(exc)
             except Exception:
                 status="Cordial setup failed. Check the GNOME Platform runtime and account policy, then retry or import manually."
-            if status.startswith(("Cordial 0.37.8 verified","Cordial setup failed","Cordial skipped. Install")):
+            if status.startswith(("Cordial 0.37.8 verified","Cordial setup failed","Cordial setup incomplete")):
                 dialog=Gtk.MessageDialog(buttons=Gtk.ButtonsType.OK,text=status)
                 try:dialog.run()
                 finally:dialog.destroy()

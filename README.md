@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.15-experimental
+# Prism Isolator 2.1.16-experimental
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,16 +10,16 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.15-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.15-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.16-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.16-experimental-Revolution.sh
 
 ## Optional clients
 
 Normal uses approved Cordial. Dev retains its saved client selection and defaults to Sober when no Dev choice is saved. **App library → Enable Sober for all sessions** controls availability. Disabling preserves the installation, data and running windows. Stop and restart existing sessions to remove mounts and apply changes fully. Re-enable after installing stable Sober and restore its library entry if removed. Use `--without-sober` to persist a disabled preference.
 
-**Cordial experimental** is optional. Install fresh and Update offer [Cordial 0.37.8](https://github.com/luohoa97/cordial/releases/tag/v0.37.8) when missing. Install GNOME Platform 50 first. Choose **Download and approve** to permit private session outbound network and GPU rendering for this registered app. This checks the official x86_64 bundle SHA-256 `fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee`, deployment commit and normal user policy. This installer does not download Roblox. Later leaves the choice open. Skip future offers or `--skip-cordial` persists an opt-out. Retry with `--upgrade --offer-cordial`. A missing UI skips the offer. You can also import manually. Select the existing registration in App library to approve or revoke access in place. Close existing windows to end their access. Other imports stay offline.
+**Cordial** is included with the Revolution edition. Install fresh and Update download and register the verified [Cordial 0.37.8](https://github.com/luohoa97/cordial/releases/tag/v0.37.8) Flatpak when missing. Setup requires GNOME Platform 50 and checks the pinned x86_64 asset digest, deployment commit and account policy. The registration allows outbound networking only through the private session and GPU rendering. The installer does not download Roblox. Existing approved registrations are reused. Resolve archived, unapproved or ambiguous entries in App library. Use `--skip-cordial` to skip Cordial for one installer run.
 
-The native Nix Revolution package offers the same setup when you open the graphical manager after installing or updating. **Later** leaves the offer available next time. A previous skip or existing registration suppresses it. The Nix build itself performs no Cordial setup.
+The native Nix Revolution package completes the same setup when you open the graphical manager and confirm setup. The Nix build performs no downloads for Cordial.
 
 **Cordial storage** stays in each session’s `profile/.var/app/io.github.luohoa97.Cordial/`. The pinned client can use only its data, config, cache and state directories there, including in offline mode. The app installation is shared, but each session needs its own game build. Changing clients, removing a library entry or revoking network access keeps those files. The previous sandbox’s temporary files disappear when the client exits. You may need one more download and sign-in per session after upgrading.
 
@@ -193,7 +193,7 @@ Run `prism-env bash INSTALLER.sh --check`, then `prism-env bash INSTALLER.sh`. N
 
 Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
 
-- `--with-apps` is a compatibility alias for the optional Cordial prompt. It never installs Sober.
+- `--with-apps` is accepted for compatibility. It never installs Sober.
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
 - On mutable distributions, `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
 

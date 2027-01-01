@@ -1,10 +1,9 @@
-# Prism Isolator 2.1.15-experimental
+# Prism Isolator 2.1.16-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
-The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
 
 The viewer skips a redundant full-frame copy when X11 capture already returns RGB.
 
@@ -18,9 +17,9 @@ The viewer’s **Open app** tab shows registered apps as icons. Hover to see an 
 
 Install and Update offer missing native packages through the existing approval flow. Mutable systems require a terminal for sudo. Fedora Atomic previews the next deployment and requires manual reboot. NixOS uses the declarative module. The installer never changes packages for `--check`.
 
-The Revolution installer offers verified Cordial when it is missing. Existing registrations are retained, including ones you archived or revoked. Use `--skip-cordial` to skip this install. Native Nix retains its graphical first-launch offer.
+The Revolution installer includes verified Cordial in Install fresh and Update. The selected action downloads and registers it when missing. It reuses approved registrations and preserves archived or revoked entries. Use `--skip-cordial` to skip it for one invocation. Native Nix discloses and confirms this setup when the graphical manager first opens without Cordial.
 
-Manager Settings checks the official Revolution GitHub release once per manager start, in the background. Use **Official Revolution update policy** to opt in once. Prism downloads and verifies the official Flatpak and your account policy before enabling the existing private integration permissions. Updates wait until all sessions are stopped. If deferred, close and reopen the manager after stopping them. The same app registration and preferences are retained. Unrecognized existing versions, revoked access and ambiguous registrations require review in App library. Turning off the policy stops future updates. Use App library to revoke existing access.
+Manager Settings checks the official Revolution GitHub release once per manager start, in the background. Install fresh, Update and native first-launch setup disclose and enable official installs and updates when no policy is set. An existing opt-out stays off. Change this in **Official Revolution update policy**. Prism downloads and verifies the official Flatpak and your account policy before enabling the existing private integration permissions. Updates wait until all sessions are stopped. If deferred, close and reopen the manager after stopping them. The same app registration and preferences are retained. Unrecognized existing versions, revoked access and ambiguous registrations require review in App library. Turning off the policy stops future updates. Use App library to revoke existing access.
 
 ## Hidden viewer efficiency
 
