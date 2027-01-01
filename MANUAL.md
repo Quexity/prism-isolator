@@ -212,6 +212,8 @@ The sidebar reads top-level windows on the private display, including clients la
 
 ## Optional Discord bot
 
+Follow the [illustrated Discord bot setup guide](https://github.com/Quexity/prism-isolator/blob/stable/docs/DISCORD.md) to create, invite and connect your bot.
+
 Create a dedicated bot in the Discord Developer Portal. Keep privileged intents off. Install it in servers you trust using the server-install OAuth scopes **bot** and **applications.commands**. Enable Developer Mode in Discord and copy each authorized person's user ID. The bot accepts commands only from the listed users in servers it joins. Direct messages are disabled.
 
 In Prism Manager, open **Bot** tab. Add each user ID under **Authorised users** with ✓ or Enter. Use × to remove an ID. Enter the bot token in the masked local field and leave the tab to apply. Normal enables public replies, screenshots and reconnect using the local desktop keyring. Dev provides separate switches and supports memory-only connections. Anyone with channel access can see public results, including session names, stats and any sensitive information visible in an enabled screenshot. Older single-server credentials are retained in the keyring and require opening and leaving the Bot tab with the masked token present before the bot can act in any server. Changing mode also requires reviewing and closing settings again.
