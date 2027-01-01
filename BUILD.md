@@ -2,7 +2,7 @@
 
 Run `python3 -B build.py dist` in this directory with Python 3.10+ and Bash. Use an empty destination. The two installers embed deterministic ZIP payloads protected against accidental corruption by a SHA-256 check. Verify the published files against hashes from a trusted source before use. Hashes alone do not authenticate a publisher.
 
-The shared sources default to the specialized edition. Build.py filters #%special through #%end and substitutes #%generic lines, drops specialized modules and assigns a separate storage namespace and desktop ID. payload.txt is the explicit list of shipped source files. Both variants are compiled for syntax checks, with shell syntax and generic content checks. See Generic.md and README.md for installation and RELEASE.md for changes.
+The shared sources default to the specialized edition. Build.py filters #%special through #%end and substitutes #%generic lines, drops specialized modules and assigns a separate storage namespace and desktop ID. payload.txt is the explicit list of shipped source files. Both variants are compiled for syntax checks, with shell syntax and generic content checks. See [the landing README](README.md), [the Revolution manual](MANUAL.md) and [the Standard guide](Generic.md) for installation. The embedded Revolution readme is rendered from the manual. See [release history](RELEASE.md) for changes.
 
 For an offline test of log boundaries, redaction and YAML file selection, run `python3 -B test_diagnostics.py` from this source folder. The test uses temporary files and synthetic text.
 
@@ -11,6 +11,8 @@ For offline registration, window verification and key delivery tests, run `pytho
 Run `python3 -B test_installer.py` to exercise consent, active locks, changed files, rollback and removal with a synthetic installation in a temporary home. The test requires no display or access to user profiles.
 
 Run `python3 -B test_stable.py` for fail-closed policy responses, profile locking and simulated package decisions. The source ZIP contains the files in payload.txt, icon.png, prism.nix, flake.nix, flake.lock, package.nix, the build script, edition-specific docs and offline tests. It excludes installed stores, test logs, packages and local paths. The PNG is added as app/icon.png to each installer. The SVG is the launcher icon. The embedded module can be printed without Python with `--nixos-module`.
+
+For proposed future public experimental release assets, see the [draft publishing checklist](docs/PUBLISHING.md).
 
 ## Branches and promotion
 

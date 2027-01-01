@@ -15,6 +15,7 @@ def read(name):
     return data
 
 def render(name,text,specific):
+    if specific and name=="README.md": text=read("MANUAL.md")
     if name=='app/src/quick-login-reference.b64':return text.encode()
     if name=='icon.svg':return (ROOT/name).read_bytes()
     # Special-only blocks remain valid executable source. Generic alternatives
@@ -114,7 +115,12 @@ def main():
         output[path]=script(payload).replace(b"# Prism Isolator ",b"# Prism Isolator (Revolution edition) ",1) if specific else script(payload)
         subprocess.run(["bash","-n"],input=output[path],check=True)
     extra=["test_clients.py","test_stable.py","test_installer.py","test_start.py","test_diagnostics.py","build.py","payload.txt","Generic.md","Generic-isolation.md","BUILD.md","RELEASE.md","prism.nix","flake.nix","flake.lock","package.nix"]
-    output[NAME+"-source.zip"]=pack({NAME+"/"+n:read(n).encode() for n in names+extra}|{NAME+'/icon.png':icon})
+    extra += ["MANUAL.md","docs/NIX.md","docs/PUBLISHING.md","docs/TROUBLESHOOTING.md"]
+    source={n:read(n).encode() for n in names+extra}
+    source["icon.png"]=icon
+    preview="docs/images/session-manager.png"
+    source[preview]=(ROOT/preview).read_bytes()
+    output[NAME+"-source.zip"]=pack({NAME+"/"+n:data for n,data in source.items()})
     output[NAME+"-RELEASE.md"]=read("RELEASE.md").encode()
     output[NAME+"-SHA256SUMS.txt"]="".join(hashlib.sha256(data).hexdigest()+"  "+n+"\n" for n,data in output.items()).encode()
     for n,data in output.items():
