@@ -34,7 +34,7 @@ Tobias verified signed-in public and intended private-server arrival using Revol
 
 ## First-run Cordial setup
 
-With approved Cordial selected, use **Prepare Roblox in Cordial** in the viewer and confirm the download. Close any running Cordial window first. The pinned Cordial updater downloads and verifies Roblox in this session's private storage when its build store is empty. Existing or ambiguous build data is left to Cordial's own launcher, including repair when needed. When setup succeeds, Cordial opens. Use **Play** and complete Quick Sign In in Roblox if prompted. Cordial 0.37.8 exposes no documented command to open Quick Sign In or query signed-in state for this flow.
+When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater after consent in **Settings → Review Cordial automation**. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
 
 ## Bazzite and Fedora Atomic paths
 

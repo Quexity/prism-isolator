@@ -156,12 +156,16 @@ class Tasks:
             threading.Thread(target=self.dispatched,args=(stream,),daemon=True).start()
         except OSError:self.report("Private dispatch diagnostics unavailable")
         #%end
+        #%special
+        self.setup=""
+        #%end
         for key,row in read_rows(ROOT).items():
             #%special
             if key=="sober" and os.getenv("SOBER_SCOPE")=="disabled":continue
             if row.get("ref")==CORDIAL_REF:
                 if os.getenv("RI_CLIENT")!=key:continue
                 if os.getenv("RI_NORMAL_AUTOMATION")=="1" and approved(row) and empty_cordial_store(Path.home()):
+                    self.setup="Contacting the download source"
                     self.request("prepare-cordial",key)
                     continue
             #%end
@@ -180,6 +184,9 @@ class Tasks:
                 rows=read_rows(ROOT)
                 if key not in rows: continue
                 row=rows[key]
+                #%special
+                if key==os.getenv("RI_CLIENT") and self.setup.startswith("Failed") and action!="prepare-cordial":continue
+                #%end
                 if action=="focus": self.focus(key)
                 elif action=="open": self.open(key,row)
                 #%special
@@ -221,33 +228,44 @@ class Tasks:
         else: raise RuntimeError("Private window did not gain focus")
         self.report("Focused private window "+str(wid))
     #%special
+    def update_build(self,cmd,env):
+        with sp.Popen([*cmd,"--update-roblox"],env=env,stdin=sp.DEVNULL,
+                      stdout=sp.PIPE,stderr=sp.DEVNULL) as updater:
+            def phases():
+                for line in self.lines(updater.stdout):
+                    if line.startswith("downloading "):self.setup="Downloading Roblox"
+                    elif line.startswith("checking "):self.setup="Verifying Roblox"
+            reader=threading.Thread(target=phases,daemon=True)
+            reader.start()
+            try:return updater.wait(timeout=300)
+            finally:
+                if updater.poll() is None:updater.kill()
+                updater.wait()
+                reader.join(timeout=2)
+
     def prepare_cordial(self,key,row):
-        from catalog import approved
-        if not approved(row) or key!=os.getenv("RI_CLIENT"):
-            self.report("Select and approve Cordial in this session first.")
+        if not approved(row) or key!=os.getenv("RI_CLIENT") or os.getenv("RI_NORMAL_AUTOMATION")!="1":
+            self.setup="Failed · Cordial approval required"
             return
         running=self.running.get(key)
         if running and running.poll() is None:
-            self.report("Close Cordial before preparing Roblox.")
+            self.setup=""
             return
-        cmd,env=private_command(key,row)
-        if not empty_cordial_store(Path.home()):
-            self.report("Existing Cordial build data kept. Use Cordial to check or repair it.")
-            self.open(key,row)
-            return
-        self.report("Cordial is downloading and verifying Roblox.")
-        emit(key,"Launch Cordial first-run Roblox setup")
+        self.setup="Contacting the download source"
         try:
-            result=sp.run([*cmd,"--update-roblox"],env=env,stdin=sp.DEVNULL,
-                          stdout=sp.DEVNULL,stderr=sp.DEVNULL,timeout=300)
-        except (OSError,sp.TimeoutExpired):
-            self.report("Cordial setup failed or timed out. Retry or use Download in Cordial.")
-            return
-        if result.returncode:
-            self.report("Cordial setup failed. Retry or use Download in Cordial.")
-            return
-        if approved(read_rows(ROOT).get(key,{})):
-            self.open(key,row)
+            if empty_cordial_store(Path.home()):
+                cmd,env=private_command(key,row)
+                emit(key,"Launch Cordial first-run Roblox setup")
+                if self.update_build(cmd,env)!=0:
+                    raise ValueError("Updater failed")
+            current=read_rows(ROOT).get(key,{})
+            require(approved(current),"Cordial approval changed")
+            self.setup="Opening Cordial"
+            self.open(key,current)
+        except Exception:
+            self.setup="Failed · Stop and start this session to retry"
+            self.report("Cordial setup failed. Stop and start this session to retry.")
+        else:self.setup=""
     def dispatched(self,stream):
         for line in self.lines(stream):emit("sober",line)
     #%end

@@ -33,7 +33,7 @@ def available(registry,scope):
         if approved(v):choices[k]="Cordial · experimental"
     return choices
 
-def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=False):
+def attach(win,side,registry,current,scope,restart,normal_mode=False):
     from gi.repository import Gtk
     import sessions as ss
     side.add(Gtk.Label(label="Session client",xalign=0))
@@ -41,22 +41,6 @@ def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=Fals
     side.add(pick)
     pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
     if normal_mode:pick.set_tooltip_text("Normal uses Cordial. Import and approve it in Manager → App library, then restart.")
-    setup=Gtk.Button(label="Prepare Roblox in Cordial")
-    setup.set_no_show_all(True)
-    setup.set_tooltip_text("Set up an empty Roblox store for this session. Existing builds stay in place.")
-    side.add(setup)
-    def confirm_setup(_):
-        if prepare is None or current not in available(registry,scope):return
-        dialog=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
-                                 buttons=Gtk.ButtonsType.NONE,text="Let Cordial download Roblox for this session?")
-        dialog.format_secondary_text("Cordial downloads and verifies the build if its store is empty. Existing builds are kept.")
-        dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
-        dialog.add_button("Prepare Roblox",Gtk.ResponseType.OK)
-        dialog.set_default_response(Gtk.ResponseType.CANCEL)
-        try:
-            if dialog.run()==Gtk.ResponseType.OK:prepare()
-        finally:dialog.destroy()
-    setup.connect("clicked",confirm_setup)
     play=Gtk.CheckButton(label="Auto-play public links")
     play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
@@ -91,7 +75,6 @@ def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=Fals
         items=available(registry,scope)
         if normal_mode:items={k:v for k,v in items.items() if k==current}
         play.set_visible(bool(not normal_mode and registry.prefs and current!="sober" and current in items))
-        setup.set_visible(prepare is not None and current!="sober" and current in items)
         private.set_visible(play.get_visible())
         alias.set_visible(play.get_visible())
         with pick.handler_block(handler):

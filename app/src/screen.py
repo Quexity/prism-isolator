@@ -69,7 +69,7 @@ def frame(selected=""):
         if mode=="start": dashboard.snapshot(sys.stdout.buffer)
         note=tasks.message.encode("utf8") if mode=="start" else b""
         #%special
-        if mode=="start": note=(login and login.poll()) or presets.poll() or note
+        if mode=="start": note=(b"\x03"+tasks.setup.encode("utf8")) if tasks.setup else (login and login.poll()) or presets.poll() or note
         #%end
         target=fn.target()
         focused=tracked=""
@@ -164,8 +164,6 @@ try:
         elif cmd in ("focus","close") and mode=="start" and len(args)==1: dashboard.action(cmd,args[0])
         elif cmd=="open" and mode=="start" and len(args)==1: tasks.request(cmd,args[0])
         #%special
-        elif cmd=="prepare-cordial" and mode=="start" and len(args)==1:
-            tasks.request(cmd,args[0])
         elif cmd=="settings-test" and mode=="check":
             sp.run(["bash","/lab/settings-test"],stdin=sp.DEVNULL,stdout=sys.stderr,check=True)
         #%end

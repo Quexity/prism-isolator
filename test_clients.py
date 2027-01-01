@@ -375,9 +375,9 @@ with tempfile.TemporaryDirectory() as td:
     row=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True)
     worker=tasks.Tasks.__new__(tasks.Tasks)
     worker.running={}
-    with patch.dict(os.environ,RI_CLIENT=key),patch("tasks.Path.home",return_value=home), \
+    with patch.dict(os.environ,RI_CLIENT=key,RI_NORMAL_AUTOMATION="1"),patch("tasks.Path.home",return_value=home), \
          patch("tasks.private_command",return_value=(["flatpak","run",CORDIAL_REF],{})), \
-         patch("tasks.sp.run",return_value=SimpleNamespace(returncode=1)) as update, \
+         patch.object(worker,"update_build",return_value=1) as update, \
          patch("tasks.read_rows",return_value={key:row}),patch("tasks.emit"), \
          patch.object(worker,"open") as open_app,patch.object(worker,"report"):
         worker.prepare_cordial(key,dict(row,private_network=False))
@@ -387,9 +387,10 @@ with tempfile.TemporaryDirectory() as td:
         update.assert_not_called()
         worker.running.clear()
         worker.prepare_cordial(key,row)
-        assert update.call_args.args[0][-1]=="--update-roblox"
+        assert update.call_args.args[0][-1]==CORDIAL_REF
+        assert worker.setup.startswith("Failed")
         open_app.assert_not_called()
-        update.return_value.returncode=0
+        update.return_value=0
         worker.prepare_cordial(key,row)
         open_app.assert_called_once_with(key,row)
         update.reset_mock()
@@ -477,3 +478,19 @@ with tempfile.TemporaryDirectory() as td:
     assert catalog.sober_entry(key,{"ref":"app/org.vinegarhq.Sober/x86_64/stable"})
     assert not catalog.sober_entry(key,approved_client)
 print("PASS Normal Cordial selection, missing approval and saved Dev choice")
+
+# Real synthetic updater output exercises the pinned phase-only protocol.
+worker=tasks.Tasks.__new__(tasks.Tasks)
+worker.setup=""
+assert worker.update_build([sys.executable,"-c","print('downloading sample.apk'); print('checking sample.apk')"],os.environ.copy())==0
+assert worker.setup=="Verifying Roblox"
+fake=MagicMock()
+process=fake.__enter__.return_value
+process.wait.side_effect=[tasks.sp.TimeoutExpired("fixture",300),0]
+process.poll.return_value=None
+with patch("tasks.sp.Popen",return_value=fake),patch("tasks.threading.Thread"):
+    try:worker.update_build(["fixture"],{})
+    except tasks.sp.TimeoutExpired:pass
+    else:raise AssertionError("setup timeout swallowed")
+    process.kill.assert_called_once()
+print("PASS real setup phase stream and updater timeout cancellation")

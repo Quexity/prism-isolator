@@ -229,7 +229,7 @@ def gui():
         #%special
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),lambda:send("prepare-cordial "+client),normal_mode)
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),normal_mode)
         fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)
@@ -337,6 +337,26 @@ def gui():
     canvas.add_overlay(pic)
     canvas.set_overlay_pass_through(pic,True)
     body.pack_start(canvas,True,True,0)
+    #%special
+    setup_mask=Gtk.EventBox()
+    setup_mask.get_style_context().add_class("prism-setup")
+    provider=Gtk.CssProvider()
+    provider.load_from_data(b".prism-setup { background-color: #454545; color: #ffffff; }")
+    setup_mask.get_style_context().add_provider(provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    setup_content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12)
+    setup_content.set_halign(Gtk.Align.CENTER)
+    setup_content.set_valign(Gtk.Align.CENTER)
+    setup_title=Gtk.Label(label="Running setup")
+    setup_phase=Gtk.Label()
+    setup_bar=Gtk.ProgressBar()
+    setup_bar.set_size_request(260,-1)
+    for widget in (setup_title,setup_phase,setup_bar):setup_content.add(widget)
+    setup_mask.add(setup_content)
+    canvas.add_overlay(setup_mask)
+    setup_mask.show_all()
+    setup_mask.hide()
+    setup_mask.set_no_show_all(True)
+    #%end
     def fit():
         w,h=area.get_allocated_width(),area.get_allocated_height()
         width=max(1,min(w,h*W//H))
@@ -447,6 +467,9 @@ def gui():
     area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK |
                     Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK)
     def event(widget,e):
+        #%special
+        if setup_mask.get_visible():return True
+        #%end
         nonlocal drag
         if not (control.get_active() and win.is_active()):
             lost_pointer()
@@ -579,7 +602,18 @@ def gui():
             target,focused,tracked,has_clip,note,buf=buf
             last_frame=time.monotonic()
             #%special
-            if mode=="start" and note.startswith("\x01"):
+            phase=note[1:] if mode=="start" and note.startswith("\x03") else ""
+            if phase and not setup_mask.get_visible():release()
+            setup_mask.set_visible(bool(phase))
+            side.set_sensitive(not phase)
+            keybar.set_sensitive(not phase)
+            if phase:
+                failed_setup=phase.startswith("Failed")
+                setup_title.set_text("Setup failed" if failed_setup else "Running setup")
+                setup_phase.set_text(phase)
+                setup_bar.set_visible(not failed_setup)
+                if not failed_setup:setup_bar.pulse()
+            elif mode=="start" and note.startswith("\x01"):
                 if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
                     release()
 
