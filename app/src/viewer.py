@@ -161,6 +161,10 @@ def gui():
     hide=directory/"hide-request"
     if managed:
         preview=ss.Preview(sid,GLib)
+    #%special
+    full_preview=ss.FullPreview(sid,GLib) if managed else None
+    #%end
+    if managed:
         def visibility(*_):
             marker=directory/"visible"
             if win.get_visible(): marker.touch()
@@ -710,6 +714,9 @@ def gui():
             #%end
             render=not collapsed and viewer_visible()
             if managed and not active: (directory/"ready").touch()
+            #%special
+            if full_preview:full_preview.deliver(buf,W,H)
+            #%end
             if render or (managed and preview.waiting):
                 pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
                 if managed and preview.waiting: preview.deliver(pix,GdkPixbuf)
@@ -723,7 +730,14 @@ def gui():
         visible=viewer_visible()
         if visible:update()
         if not pending:
-            if (managed and (not active or preview.waiting)) or (visible and (not collapsed or time.monotonic()-last_frame>.20)):
+            capture_pending=managed and (not active or preview.waiting)
+            #%special
+            capture_pending=capture_pending or bool(full_preview and full_preview.waiting)
+            #%end
+            if capture_pending or (visible and (not collapsed or time.monotonic()-last_frame>.20)):
+                #%special
+                if full_preview:full_preview.begin_frame()
+                #%end
                 send("frame")
                 pending=True
         return True

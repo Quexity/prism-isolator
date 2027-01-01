@@ -1,6 +1,8 @@
 """Optional owner-only Discord controls for the running GTK manager."""
 import asyncio
 import io
+import json
+import subprocess as sp
 import logging
 import re
 import threading
@@ -14,6 +16,36 @@ def snowflake(value):
     if not re.fullmatch(r"[1-9][0-9]{14,19}",value) or int(value)>=2**64:
         raise ValueError("Enter a valid Discord user or server ID.")
     return int(value)
+
+
+def keyring(action,settings=None):
+    """Credential stays in Secret Service; argv contains only fixed attributes."""
+    import hashlib
+    marker=ss.STATE/"discord-keyring"
+    account=hashlib.sha256(str(ss.STATE.resolve()).encode()).hexdigest()
+    attrs=["application","prism-isolator-discord","account",account]
+    if action=="lookup" and not marker.is_file():return None
+    if action=="clear":
+        if not marker.exists():return None
+        marker.unlink()
+    option=["--label=Prism Isolator bot"] if action=="store" else []
+    try:
+        answer=sp.run(["secret-tool",action,*option,*attrs],text=True,
+                      input=json.dumps(settings) if action=="store" else "",
+                      stdout=sp.PIPE,stderr=sp.DEVNULL,timeout=12,check=True)
+    except (OSError,sp.SubprocessError):
+        raise ValueError("Desktop keyring unavailable. Use a memory-only connection or unlock the keyring.") from None
+    if action=="store":
+        ss.atomic(marker,"remember")
+    elif action=="lookup":
+        try:
+            owner,guild,captures,token=json.loads(answer.stdout)
+            if type(captures) is not bool or not isinstance(token,str) or not 1<=len(token)<=200:
+                raise ValueError()
+            if any(ch.isspace() for ch in token):raise ValueError()
+            return snowflake(str(owner)),snowflake(str(guild)),captures,token
+        except (TypeError,ValueError):
+            raise ValueError("Saved bot setup is invalid. Enter the settings again.") from None
 
 
 class Control:
@@ -105,12 +137,12 @@ class Control:
         from session_memory import worker
         path=ss.logs(key)
         if worker(path)!=identity:raise ValueError("The session changed.")
-        data=ss.thumbnail(key,worker_identity=identity)
-        if not data or worker(path)!=identity or not ss.busy(key):
-            raise ValueError("The private preview is unavailable.")
+        try:size,data=ss.screenshot(key,identity)
+        except OSError:raise ValueError("The private viewer could not deliver a fresh screenshot.") from None
         from PIL import Image
         dest=io.BytesIO()
-        Image.frombytes("RGB",ss.SIZE,data).save(dest,format="PNG")
+        Image.frombytes("RGB",size,data).save(dest,format="PNG")
+        if dest.tell()>8*1024**2:raise ValueError("The screenshot exceeds the upload limit.")
         dest.seek(0)
         return dest
 
@@ -203,7 +235,7 @@ class Control:
                         identity=await self.local(interaction,lambda:self.screenshot_request(key))
                         png=await asyncio.to_thread(self.screenshot,key,identity)
                         if self.allows(interaction):
-                            await interaction.followup.send("Private session preview (192 × 108).",
+                            await interaction.followup.send("Fresh private session screenshot.",
                                 file=discord.File(png,filename="prism-session.png"),ephemeral=True)
                     else:
                         text=await self.local(interaction,lambda:self.session(key).remote_action(name))

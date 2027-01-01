@@ -7,7 +7,7 @@
 , libx11, libxcb, libxfixes, libxres, libxtst
 , dbus, bubblewrap, flatpak, xdg-dbus-proxy, xdg-utils, passt, malcontent
 , marco, mate-desktop, mate-settings-daemon
-, dpkg, squashfsTools, cacert
+, dpkg, squashfsTools, cacert, libsecret
   # false builds the Standard edition, true the Revolution edition
 , revolution ? false
 }:
@@ -159,7 +159,7 @@ stdenvNoCC.mkDerivation {
     makeShellWrapper $out/share/${name}/desktop $out/bin/${name} \
       "''${gappsWrapperArgs[@]}" \
       --set-default SSL_CERT_FILE ${cacert}/etc/ssl/certs/ca-bundle.crt \
-      --prefix PATH : ${usr}/bin \
+      --prefix PATH : ${usr}/bin${lib.optionalString revolution ":${lib.getBin libsecret}/bin"} \
       --run 'umask 077'
   '';
 

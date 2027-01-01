@@ -189,24 +189,12 @@ def endpoint(key):
     digest=hashlib.sha256(os.fsencode(root(key).resolve())).hexdigest()[:24]
     return str(runtime/("ri-"+digest+".sock"))
 
-def thumbnail(key,worker_identity=None):
+def thumbnail(key):
     # A fresh connection asks only for one raw image. No network or files.
     n=SIZE[0]*SIZE[1]*3
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(3)
         s.connect(endpoint(key))
-        #%special
-        if worker_identity is not None:
-            import struct
-            from ownership import belongs
-            from types import SimpleNamespace
-            from session_memory import worker
-            pid,uid,_=struct.unpack("3i",s.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-            directory=logs(key)
-            if (uid!=os.getuid() or worker(directory)!=worker_identity or
-                    not belongs(pid,SimpleNamespace(pid=worker_identity[0],poll=lambda:None))):
-                return
-        #%end
         data=bytearray()
         while len(data)<n:
             chunk=s.recv(n-len(data))
@@ -239,6 +227,82 @@ class Preview:
             with self.waiting.pop() as client:
                 try: client.sendall(data)
                 except OSError: pass
+
+#%special
+def screenshot(key,identity):
+    import struct,time
+    from ownership import belongs
+    from resolution import PRESETS
+    from types import SimpleNamespace
+    from session_memory import worker
+    directory=logs(key)
+    deadline=time.monotonic()+5
+    with socket.socket(socket.AF_UNIX) as connection:
+        def receive(count):
+            data=bytearray()
+            while len(data)<count:
+                left=deadline-time.monotonic()
+                if left<=0:raise TimeoutError()
+                connection.settimeout(left)
+                chunk=connection.recv(count-len(data))
+                if not chunk:raise OSError("Incomplete private capture")
+                data.extend(chunk)
+            return bytes(data)
+        connection.settimeout(2)
+        connection.connect(endpoint(key)+".full")
+        pid,uid,_=struct.unpack("3i",connection.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+        if (uid!=os.getuid() or worker(directory)!=identity or
+                not belongs(pid,SimpleNamespace(pid=identity[0],poll=lambda:None))):
+            raise ValueError("Private viewer ownership could not be verified.")
+        width,height=struct.unpack("!HH",receive(4))
+        if (width,height) not in PRESETS.values():raise ValueError("Invalid private capture dimensions.")
+        image=receive(width*height*3)
+        if worker(directory)!=identity or not busy(key):
+            raise ValueError("The private session changed during capture.")
+        return (width,height),image
+
+
+class FullPreview:
+    """One fresh frame at a time, using the viewer's existing private frame queue."""
+    def __init__(self,key,GLib):
+        self.addr=endpoint(key)+".full"
+        self.listener=socket.socket(socket.AF_UNIX)
+        self.listener.setblocking(False)
+        p=Path(self.addr)
+        if p.is_socket():p.unlink()
+        self.listener.bind(self.addr)
+        self.listener.listen(1)
+        self.waiting=None
+        self.armed=None
+        self.sending=False
+        GLib.io_add_watch(self.listener.fileno(),GLib.PRIORITY_DEFAULT,GLib.IO_IN,self.request)
+
+    def request(self,*_):
+        try:
+            client,_=self.listener.accept()
+            if self.waiting or self.armed or self.sending:client.close()
+            else:
+                client.settimeout(2)
+                self.waiting=client
+        except OSError:pass
+        return True
+
+    def begin_frame(self):
+        self.armed,self.waiting=self.waiting,None
+
+    def deliver(self,data,width,height):
+        import struct,threading
+        client,self.armed=self.armed,None
+        if client is None:return
+        self.sending=True
+        def write():
+            try:
+                with client:
+                    client.sendall(struct.pack("!HH",width,height)+data)
+            except OSError:pass
+            finally:self.sending=False
+        threading.Thread(target=write,daemon=True).start()
+#%end
 
 def request(key,cmd):
     if cmd not in ("show","hide","stop"): raise ValueError("Bad command")

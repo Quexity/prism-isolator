@@ -108,7 +108,7 @@ window.get_mapped=lambda:window.mapped
 window.get_window=lambda:NS(get_state=lambda:int(window.iconified))
 state=dict(win=window,Gdk=NS(WindowState=NS(ICONIFIED=1)),stop=Absent(),hide=Absent(),show=Absent(),
            directory=Path("/invalid-viewer-fixture"),mode="start",stopped=False,
-           proc=NS(poll=lambda:None),q=NS(empty=lambda:True),preview=preview,
+           proc=NS(poll=lambda:None),q=NS(empty=lambda:True),preview=preview,full_preview=None,
            managed=True,active=True,pending=False,collapsed=False,time=time,last_frame=0,
            update=lambda:updates.append(1),send=sent.append)
 exec(probe,state)
