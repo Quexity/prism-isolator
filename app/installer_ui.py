@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Prism Isolator 2.2.10"
+TITLE="Prism Isolator 2.2.11-experimental"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "
@@ -137,7 +137,7 @@ def graphical(action,present,command):
                         "remove":"The launcher and its menu entry have been removed."}[action]+"\n"+KEEP
                 #%special
                 for line in p.stdout.splitlines():
-                    if line.startswith("Cordial "):detail+="\n"+line[:180]
+                    if line.startswith(("Cordial ","Discord setup:")):detail+="\n"+line[:280]
                 #%end
                 if "Wayland installation retained" in p.stdout:
                     detail+="\nOptional X11 setup failed. Run --check in a terminal for details."
@@ -150,8 +150,12 @@ def graphical(action,present,command):
     ok,msg=completed[0]
     if ok and action in ("fresh","update"):
         launch_note=open_manager()
-        if launch_note is None:return
-        msg+="\n"+launch_note
+        if launch_note is None:
+            #%special
+            if "Discord setup:" not in msg:return
+            #%generic return
+            #%end
+        else:msg+="\n"+launch_note
     result(ok,msg)
     if not ok:raise SystemExit(1)
 

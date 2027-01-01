@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.10 • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.11-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -79,6 +79,11 @@ def run(src):
                 _,backend=upgrade.inspect()
                 if action=="update" and not args.local_weston and not args.backend:mode=backend
             else:upgrade.vacant()
+    #%special
+    if not runtime_only:
+        from discord_support import offer
+        offer(src/"app",args.check)
+    #%end
     if args.local_weston and not args.check and not rt.LOCAL.exists(): rt.provision_local()
     if not runtime_only and args.backend in (None,"auto") and not args.local_weston:
         rt.offer_kwin(args.check)

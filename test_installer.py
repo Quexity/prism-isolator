@@ -59,3 +59,66 @@ with tempfile.TemporaryDirectory(prefix="wi-installer-") as tmp,patch.dict(os.en
     u.remove()
     assert not u.base.exists() and not u.link.is_symlink() and data.read_text()=="saved"
 print("PASS confirmation defaults, headless refusal, locks, modified files, symlinks, rollback and retained data")
+
+from types import SimpleNamespace
+import importlib.util
+import discord_support as ds
+import runtime as rt
+
+project=Path(__file__).resolve().parent
+spec=importlib.util.spec_from_file_location("prism_setup",project/"__main__.py")
+setup=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(setup)
+
+class ProbeReached(Exception):
+    pass
+
+for action,exists in (("--fresh",False),("--upgrade",True)):
+    args=[action,"--backend","weston","--skip-cordial"]
+    if not exists:args.append("--yes")
+    with (patch.object(sys,"argv",["setup",*args]),
+          patch.object(u,"present",return_value=exists),
+          patch.object(u,"inspect",return_value=(Path("/unused"),"weston")),
+          patch.object(u,"vacant"),
+          patch.object(ds,"offer") as offer,
+          patch.object(rt,"check",side_effect=ProbeReached)):
+        try:setup.run(project)
+        except ProbeReached:pass
+        else:raise AssertionError("Installer did not reach runtime check")
+        offer.assert_called_once_with(project/"app",False)
+
+assert rt.plan("apt-get",["discord-module","discord-keyring-tool"])[-2:]==["libsecret-tools","python3-discord"]
+with patch.object(rt.platforms,"preview",side_effect=lambda packages:packages):
+    assert rt.plan("rpm-ostree",["discord-keyring-tool"])==["libsecret"]
+for manager,available,secret,check_only,expected in (
+    ("apt-get",True,False,False,["discord-keyring-tool"]),
+    ("apt-get",False,False,False,["discord-module","discord-keyring-tool"]),
+    ("apt-get",False,True,True,[]),
+    ("pacman",False,False,False,["discord-keyring-tool"]),
+    ("dnf",False,True,False,[]),
+    ("nixos",False,False,False,[]),
+    ("apt-get",True,True,False,[]),
+):
+    with (patch.object(rt,"manager",return_value=manager),
+          patch.object(ds,"manager_can_import",return_value=available),
+          patch.object(ds.shutil,"which",return_value="/usr/bin/secret-tool" if secret else None),
+          patch.object(ds,"apt_has_discord",return_value=True),
+          patch.object(rt,"system",return_value=False) as system,
+          redirect_stdout(StringIO())):
+        ds.offer(project/"app",check_only)
+        if expected:system.assert_called_once_with(expected,optional=True)
+        else:system.assert_not_called()
+
+trusted=SimpleNamespace(st_uid=0,st_mode=0o644)
+for origin,major,accepted in (("/usr/lib/python3/dist-packages/discord/__init__.py",2,True),
+                              ("/usr/lib/python3/dist-packages/discord/__init__.py",1,False),
+                              ("/home/test/.local/discord/__init__.py",2,False)):
+    with (patch.object(ds.site,"getsitepackages",return_value=["/usr/lib/python3/dist-packages"]),
+          patch.object(ds.importlib.util,"find_spec",return_value=SimpleNamespace(origin=origin)),
+          patch.object(Path,"resolve",lambda path:path),
+          patch.object(Path,"stat",return_value=trusted),
+          patch.object(ds.importlib,"import_module",return_value=SimpleNamespace(version_info=SimpleNamespace(major=major)))):
+        try:ds.require_discord()
+        except ImportError:assert not accepted
+        else:assert accepted
+print("PASS fresh/update Discord setup, package plans, unconfirmed and unsupported paths, and trusted 2.x import guard")

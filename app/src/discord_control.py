@@ -9,6 +9,7 @@ import threading
 import time
 from dataclasses import asdict,dataclass,field
 
+from discord_support import require_discord
 import sessions as ss
 from startup import CONFIG, read
 
@@ -122,7 +123,7 @@ class Control:
         return await asyncio.wait_for(result,2)
 
     def launch(self,token):
-        import discord
+        discord=require_discord()
         log=logging.getLogger("discord")
         if not any(isinstance(handler,logging.NullHandler) for handler in log.handlers):
             log.addHandler(logging.NullHandler())

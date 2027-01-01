@@ -791,7 +791,8 @@ class Manager:
                     if action=="lookup":values=keyring("lookup")
                     elif action=="clear":keyring("clear")
                     else:
-                        import discord
+                        from discord_support import require_discord
+                        require_discord()
                         if action=="store":keyring("store",settings)
                         else:
                             try:keyring("clear")

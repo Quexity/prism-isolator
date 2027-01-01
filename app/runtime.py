@@ -66,16 +66,21 @@ def manager():
     if platforms.host():return platforms.host()
     return next((m for m in MANAGERS if shutil.which(m,path="/usr/bin:/bin")),None)
 def plan(m,missing):
+    packages=PKGS.copy()
+    #%special
+    packages.update({"discord-module":"python3-discord",
+                     "discord-keyring-tool":"libsecret-tools|libsecret|libsecret|libsecret-tools"})
+    #%end
     if m=="rpm-ostree":
         names=[]
         for dep in missing:
-            choices=PKGS[dep].split("|")
+            choices=packages[dep].split("|")
             names.extend(platforms.PACKAGES.get(dep,choices[min(1,len(choices)-1)]).split())
         return platforms.preview(names)
     if m not in MANAGERS: return []
     pkgs=[]
     for dep in missing:
-        values=PKGS[dep].split("|")
+        values=packages[dep].split("|")
         pkgs.extend(values[0 if len(values)==1 else MANAGERS.index(m)].split())
     cmd={"apt-get":["apt-get","install","--no-install-recommends"],
          "dnf":["dnf","install","--setopt=install_weak_deps=False"],

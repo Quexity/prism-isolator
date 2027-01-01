@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.10 manual
+# Prism Isolator 2.2.11-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.10-Revolution.sh --check
-    bash Prism-Isolator-2.2.10-Revolution.sh
+    bash Prism-Isolator-2.2.11-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.11-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -220,4 +220,4 @@ In Prism Manager, open **Bot** tab. Add each user ID under **Authorised users** 
 
 Authorized users can use **/start**, **/stop**, **/restart**, **/config**, and **/screenshot** with session autocomplete. **/status** shows session state, RAM and swap estimates when available, and small previews when screenshot sharing is enabled. Use a trusted channel. Only the person who opened a configuration panel can interact with it. Clear the token and leave the tab to disconnect and clear saved setup. Closing the manager disconnects the bot, while sessions keep running. Keyring reconnect needs Secret Service and `secret-tool`, commonly available through the `libsecret-tools` or `libsecret` package. Never paste the bot token into chat.
 
-The Revolution Nix package provides discord.py. For the Bash edition the manager's system Python needs discord.py 2.x. Where available install the distribution's `python3-discord` (Debian-family) or `python-discord.py` (Arch) package through your package manager. The Prism installer does not install this optional dependency. If your distribution lacks a package, use the Nix edition.
+The Revolution Bash installer offers compatible native Discord support on fresh install and Update. Debian and Ubuntu use `python3-discord` when APT offers 2.x and `libsecret-tools` for the keyring command. Fedora and Arch can provision the keyring command, but compatible native discord.py is not currently offered by those official repositories. Review optional package transactions in a terminal on mutable distributions. The native Revolution Nix package provides discord.py and the keyring command. Without compatible manager Python support, the bot remains unavailable and sessions still work.
