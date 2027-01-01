@@ -98,11 +98,24 @@ if cmd=="worker":
     failed=ss.logs(key)/"failed"
     try:
         check(mode=="start")
+        if mode=="start" and ss.MULTI_SESSION:
+            from memory_trial import apply,preferences
+            trial=preferences(ss.STATE)
+            if trial:
+                from subprocess import TimeoutExpired
+                try: detail=apply(ss.logs(key),*trial)
+                except (OSError,ValueError,TimeoutExpired) as exc:
+                    reason=str(exc) if isinstance(exc,ValueError) else "User memory controller unavailable."
+                    detail="Standard launch · "+reason
+                print(detail,flush=True)
+                ss.atomic(ss.logs(key)/"memory-status",detail)
         code=sp.call(["./isolate",mode],env=env,pass_fds=(reservation,*gate))
         if code: sys.exit(code)
     except BaseException:
         failed.touch()
         raise
+    finally:
+        (ss.logs(key)/"private-memory-scope").unlink(missing_ok=True)
 elif cmd in ("start","demo","menu-demo"):
     try:ss.start(key,True,"start" if cmd=="start" else "demo")
     except ValueError as exc:sys.exit(str(exc))

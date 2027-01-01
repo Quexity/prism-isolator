@@ -51,6 +51,9 @@ class Row:
         body.add(header)
         self.status=label("",True)
         body.add(self.status)
+        self.memory=label("",True)
+        self.memory.set_no_show_all(True)
+        body.add(self.memory)
         actions=Gtk.Box(spacing=8)
         body.add(actions)
         self.power=button("Start",lambda:self.action("stop" if ss.busy(key) else "start"))
@@ -172,7 +175,8 @@ class Row:
             GLib.timeout_add(2400,reset)
             return False
         def collect():
-            GLib.idle_add(done,report(self.path,*current,running))
+            from memory_trial import summary
+            GLib.idle_add(done,report(self.path,*current,running)+(summary(self.path) if running else ""))
         current=self.current
         running=ss.busy(self.key)
         threading.Thread(target=collect,daemon=True).start()
@@ -234,6 +238,10 @@ class Row:
         return False
     def update(self):
         running=ss.busy(self.key)
+        try: memory=(self.path/"memory-status").read_text() if running else ""
+        except OSError: memory=""
+        self.memory.set_text(memory)
+        self.memory.set_visible(bool(memory))
         visible=running and (self.path/"visible").exists()
         self.ready=running and (self.path/"ready").exists()
         stopped=running and (self.path/"stop-request").exists()
@@ -303,6 +311,7 @@ class Manager:
             box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,margin=12)
             self.mode_item=button("Change mode…",self.switch_mode)
             box.add(self.mode_item)
+            box.add(button("Session memory trial…",self.memory_settings))
             #%special
             self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0)
             box.add(self.official_status)
@@ -417,6 +426,44 @@ class Manager:
         threading.Thread(target=work,daemon=True).start()
 
     #%end
+    def memory_settings(self):
+        from memory_trial import HIGH,SWAP,preferences
+        dialog=Gtk.Dialog(title="Session memory trial",transient_for=self.win,modal=True)
+        dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
+        dialog.add_button("Save",Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        body=dialog.get_content_area()
+        body.set_border_width(18)
+        body.set_spacing(10)
+        selected=preferences(ss.STATE)
+        enabled=Gtk.CheckButton(label="Enable for new session starts")
+        enabled.set_active(selected is not None)
+        body.add(enabled)
+        controls=Gtk.Grid(column_spacing=12,row_spacing=8)
+        for index,(title,values,current) in enumerate(zip(
+                ("Soft memory target","Maximum swap"),(HIGH,SWAP),selected or (2048,512))):
+            combo=Gtk.ComboBoxText()
+            for value in values:combo.append(str(value),f"{value/1024:g} GiB")
+            combo.set_active_id(str(current))
+            controls.attach(label(title),0,index,1,1)
+            controls.attach(combo,1,index,1,1)
+        controls.set_sensitive(enabled.get_active())
+        enabled.connect("toggled",lambda item:controls.set_sensitive(item.get_active()))
+        body.add(controls)
+        note=Gtk.Label(label="Start with 2 GiB and watch responsiveness. This is a soft target, not a RAM cap. "
+                       "It uses existing swap under pressure and can cause disk activity, page faults and stutter. "
+                       "System-wide memory pressure can still cause OOM. GPU memory is unaffected. "
+                       "Stop and start a session to apply changes.",wrap=True,max_width_chars=52,xalign=0)
+        body.add(note)
+        dialog.show_all()
+        try:
+            if dialog.run()==Gtk.ResponseType.OK:
+                values=[controls.get_child_at(1,i).get_active_id() for i in range(2)]
+                with ss.transaction():
+                    ss.atomic(ss.STATE/"session-memory"," ".join(values) if enabled.get_active() else "")
+        except OSError as exc:self.error(exc)
+        finally:dialog.destroy()
+
     def switch_mode(self):
         try:
             normal=ss.normal_mode()

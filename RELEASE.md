@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.20-experimental
+# Prism Isolator 2.1.21-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -20,6 +20,12 @@ The viewer shows Running apps and Open app in separate boxes, with square launch
 Revolution toolbar F-keys now send two complete taps, 400 ms apart, when Revolution is selected or already focused in Session hotkeys. Dev can turn off **Double-tap Revolution F-keys**. A macro can toggle twice if it recognises both taps. Physical keys and **Close Sober before next F1** still send one tap.
 
 After a successful Install fresh or Update from the interactive installer menu, Prism opens its manager automatically. Scripted installs and updates leave opening the manager to the caller.
+
+## Private session memory trial
+
+In either mode, open Settings → Session memory trial to opt in. The starting recommendation is a 2 GiB soft target with a 512 MiB swap ceiling. This setting applies independently to each newly started session. Stop the session, turn the trial off, and start it again to return to ordinary reclaim.
+
+The trial requires a systemd user manager, a dedicated cgroup v2 scope and active swap. Unsupported setups show a message and start normally. The kernel can reclaim or swap under memory pressure. Disk activity, faults and stutter may increase. Start with an attended comparison before trying an overnight run. This trial leaves GPU memory and global swap policy alone and cannot prevent system-wide OOM. Copy diagnostics reports measured cgroup usage, file cache and swap when the scope is verified.
 
 ## Assisted installation
 
