@@ -97,7 +97,8 @@ def set_mode(mode):
 
 def listing():
     private(POOL)
-    result={DEFAULT:"Default"}
+    default_name=POOL/"default-name"
+    result={DEFAULT:default_name.read_text() if default_name.is_file() else "Default"}
     if not MULTI_SESSION:return result
     for d in sorted(POOL.iterdir()):
         if not re.fullmatch("[a-f0-9]{32}",d.name): continue
@@ -112,14 +113,28 @@ def transaction():
         fcntl.flock(f,fcntl.LOCK_EX)
         yield
 
+def checked_name(name):
+    name=name.strip()
+    if not 1<=len(name)<=48 or not name.isprintable():
+        raise ValueError("Use a name of 1–48 visible characters.")
+    return name
+
+def rename(key,name):
+    name=checked_name(name)
+    with transaction():
+        names=listing()
+        if key not in names:raise ValueError("Unknown session ID")
+        if any(other!=key and value.casefold()==name.casefold() for other,value in names.items()):
+            raise ValueError("Choose a different session name.")
+        if names[key]!=name:
+            atomic(POOL/"default-name" if key==DEFAULT else root(key)/"name",name)
+
 #%special
 def create(name,sober=True):
 #%generic def create(name):
 #%end
     if not MULTI_SESSION:raise ValueError(NOTICE)
-    name=name.strip()
-    if not 1<=len(name)<=48 or not name.isprintable():
-        raise ValueError("Use a name of 1–48 visible characters.")
+    name=checked_name(name)
     with transaction():
         if name.casefold() in {n.casefold() for n in listing().values()}:
             raise ValueError("Choose a different session name.")

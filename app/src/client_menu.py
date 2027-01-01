@@ -34,13 +34,13 @@ def available(registry,scope):
     return choices
 
 def attach(win,side,registry,current,scope,restart,normal_mode=False):
+    if normal_mode:return lambda:None
     from gi.repository import Gtk
     import sessions as ss
     side.add(Gtk.Label(label="Session client",xalign=0))
     pick=Gtk.ComboBoxText()
     side.add(pick)
     pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
-    if normal_mode:pick.set_tooltip_text("Normal uses Cordial. Import and approve it in Manager → App library, then restart.")
     play=Gtk.CheckButton(label="Auto-play public links")
     play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
@@ -73,14 +73,13 @@ def attach(win,side,registry,current,scope,restart,normal_mode=False):
         if stamp==last[0]:return
         last[0]=stamp
         items=available(registry,scope)
-        if normal_mode:items={k:v for k,v in items.items() if k==current}
-        play.set_visible(bool(not normal_mode and registry.prefs and current!="sober" and current in items))
+        play.set_visible(bool(registry.prefs and current!="sober" and current in items))
         private.set_visible(play.get_visible())
         alias.set_visible(play.get_visible())
         with pick.handler_block(handler):
             pick.remove_all()
             if current not in items:
-                pick.append(current,"Cordial · setup required" if normal_mode else "Sober · unavailable" if current=="sober" else "Client unavailable")
+                pick.append(current,"Sober · unavailable" if current=="sober" else "Client unavailable")
             for k,v in items.items():pick.append(k,v)
             pick.set_active_id(current)
             pick.set_sensitive(any(k!=current for k in items))

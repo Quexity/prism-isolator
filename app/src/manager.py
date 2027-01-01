@@ -37,10 +37,10 @@ class Row:
         body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,valign=Gtk.Align.CENTER)
         self.box.pack_start(body,True,True,0)
         header=Gtk.Box(spacing=8)
-        title=label("")
-        title.set_markup("<b>"+GLib.markup_escape_text(name)+"</b>")
-        title.set_tooltip_text(name)
-        header.pack_start(title,True,True,0)
+        self.title=label("")
+        self.set_name(name)
+        header.pack_start(self.title,True,True,0)
+        header.pack_end(button("Rename…",self.rename),False,False,0)
         if key!=ss.DEFAULT:
             self.remove=button("Remove…",lambda:self.action("remove"))
             self.remove.set_relief(Gtk.ReliefStyle.NONE)
@@ -126,6 +126,34 @@ class Row:
                 if value=="" or value in resolution.themes():
                     ss.atomic(ss.options(self.key)/"gtk-theme",value)
         except Exception as e:self.manager.error(e)
+    def set_name(self,name):
+        self.name=name
+        self.title.set_markup("<b>"+GLib.markup_escape_text(name)+"</b>")
+        self.title.set_tooltip_text(name)
+
+    def rename(self):
+        dialog=Gtk.Dialog(title="Rename session",transient_for=self.manager.win,modal=True)
+        dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
+        dialog.add_button("Rename",Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        field=Gtk.Entry(text=self.name,max_length=48,activates_default=True)
+        field.get_accessible().set_name("Session name")
+        field.set_margin_start(18)
+        field.set_margin_end(18)
+        field.set_margin_top(18)
+        field.set_margin_bottom(18)
+        dialog.get_content_area().add(field)
+        dialog.show_all()
+        field.grab_focus()
+        try:
+            while dialog.run()==Gtk.ResponseType.OK:
+                try:ss.rename(self.key,field.get_text())
+                except (OSError,ValueError) as exc:self.manager.error(exc)
+                else:
+                    self.manager.refresh()
+                    break
+        finally:dialog.destroy()
+
     def diagnostics(self):
         from diagnostics import report
         self.copy.set_sensitive(False)
@@ -491,6 +519,7 @@ class Manager:
             for w in self.list.get_children(): self.list.remove(w)
             self.rows={k:self.rows.get(k) or Row(self,k,v) for k,v in sessions.items()}
             for i,row in enumerate(self.rows.values()):
+                row.set_name(sessions[row.key])
                 if i: self.list.pack_start(Gtk.Separator(),False,False,0)
                 self.list.pack_start(row.box,False,False,0)
             if not ss.MULTI_SESSION:

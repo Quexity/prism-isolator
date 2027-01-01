@@ -466,11 +466,27 @@ def gui():
     win.connect("destroy",lambda *_: Gtk.main_quit())
     area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK |
                     Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.SCROLL_MASK)
+    hint_css=Gtk.CssProvider()
+    hint_css.load_from_data(b".control-hint { box-shadow: inset 0 0 0 3px #ffad33; }")
+    control.get_style_context().add_provider(hint_css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    highlight_until=0.
+    def clear_control_hint():
+        if time.monotonic()<highlight_until:return True
+        control.get_style_context().remove_class("control-hint")
+        return False
     def event(widget,e):
         #%special
         if setup_mask.get_visible():return True
         #%end
-        nonlocal drag
+        nonlocal drag,highlight_until
+        if not control.get_active() and e.type==Gdk.EventType.BUTTON_PRESS and widget is area:
+            settings=control.get_settings()
+            if settings and settings.get_property("gtk-enable-animations"):
+                if time.monotonic()>=highlight_until:
+                    GLib.timeout_add(100,clear_control_hint)
+                highlight_until=time.monotonic()+.65
+                control.get_style_context().add_class("control-hint")
+            return True
         if not (control.get_active() and win.is_active()):
             lost_pointer()
             return False

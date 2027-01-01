@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.17-experimental
+# Prism Isolator 2.1.18-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -14,6 +14,8 @@ Normal uses approved Cordial for every session. If Cordial is unavailable, impor
 The viewer’s **Open app** tab shows registered apps as icons. Hover to see an app’s name. In Normal, Ctrl+C and Ctrl+V sync desktop text while Control is on and a private app has focus. Dev retains the clipboard preference and manual buttons.
 
 The manager shows **Installing Revo** during download, private Flatpak verification and installation. Progress is indeterminate. Release checks, no-ops and updates deferred because sessions are busy leave the manager visible.
+
+The viewer shows Running apps and Open app in separate boxes, with square launch buttons. Normal hides the session client selector. Clicking the viewer while Control is off briefly highlights the Control button when GTK animations are enabled. Rename any session from its manager card, including Default, without moving its data or restarting it.
 
 ## Assisted installation
 
