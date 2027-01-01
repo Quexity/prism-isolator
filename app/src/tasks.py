@@ -31,10 +31,14 @@ def cordial_storage():
 
 def place_args(place,key,prefs):
     from client_menu import autoplay
-    match=re.fullmatch(r"roblox://experiences/start[?]placeId=([1-9][0-9]{0,18})",place)
-    require(match,"Invalid client request")
+    from client_gate import launch,destination
+    msg=launch([place])
+    require(msg and destination(msg)==place,"Invalid client request")
+    if msg.startswith("private "):
+        require(autoplay(prefs,key,"cordial-private"),"Private links disabled")
+        return ["--play","--fullscreen",place]
     # Cordial ADR-058. A bare URI only queues a link in the launcher.
-    return ["--play","--fullscreen","--place-id",match[1]] if autoplay(prefs,key) else [place]
+    return ["--play","--fullscreen","--place-id",msg[6:]] if autoplay(prefs,key) else [place]
 #%end
 
 def private_command(key,row):
@@ -128,12 +132,23 @@ class Tasks:
                 #%special
                 elif isinstance(action,tuple) and action[0]=="client":
                     from catalog import approved
-                    if approved(row) and key==os.getenv("RI_CLIENT"):
+                    from client_port import current_caller
+                    if approved(row) and key==os.getenv("RI_CLIENT") and current_caller(self,rows,action[2]):
                         self.open(key,row,action[1],action[2])
+                    else:emit(key,"Prism route declined - approval or caller changed")
                 #%end
             except Exception as e:
+                #%special
+                if isinstance(action,tuple):
+                    emit(key,"Prism route failed - client launch")
+                    self.report("Client launch failed. Check approval, Play settings and client readiness.")
+                    continue
+                #%end
                 emit(key,"Launch request failed: "+str(e))
                 self.report("Cannot complete app request. "+str(e))
+            finally:
+                # Do not retain a completed launch request while waiting for the next one.
+                action=None
     def focus(self,key):
         current=self.ids.get(key,set()) & windows()
         if key in self.classes:
@@ -205,8 +220,12 @@ class Tasks:
         child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
         self.running[key]=child
         #%special
+        if approved_revolution(row):child.prism_identity=(row["hash"],row["commit"])
         if caller is not None and place and "--play" in cmd:
+            self.match_setting="cordial-private" if "&linkCode=" in place else "cordial-play"
             self.match_target=(key,child,caller)
+            if self.match_setting=="cordial-private":child.args=["cordial-shell","[private join]"]
+            if os.getenv("PRIVATE_BACKEND")!="xvfb":emit(key,"Prism X11 recognition requires standalone X11")
         #%end
         threading.Thread(target=self.watch,args=(key,child,row),daemon=True).start()
         until=time.monotonic()+(40 if key in self.classes else 15)

@@ -3,12 +3,30 @@
 import os,re,socket,sys
 from pathlib import Path
 
+START="roblox://experiences/start?placeId="
+PLACE=r"([1-9][0-9]{0,19})"
+CODE=r"([A-Za-z0-9_-]{1,128})"
+MAX_PLACE=(1<<64)-1
+
+def destination(msg):
+    """Validate one typed packet. Never drop the private selector on a parse error."""
+    if msg in ("open","close"):return ""
+    m=re.fullmatch("place "+PLACE,msg)
+    if m and int(m[1])<=MAX_PLACE:return START+m[1]
+    m=re.fullmatch("private "+PLACE+" "+CODE,msg)
+    if m and int(m[1])<=MAX_PLACE:return START+m[1]+"&linkCode="+m[2]
+    raise ValueError("Unsupported client request")
+
 def launch(args):
     # Deliberately reject browser tickets, unknown parameters and opaque links.
     if not args:return "open"
     if len(args)!=1:return
-    m=re.fullmatch(r"(?i)roblox(?:-player)?://(?:(?:experiences/start)?[?])?placeid=([1-9][0-9]{0,18})",args[0])
-    if m:return "place "+m[1]
+    if len(args[0])>200 or not args[0].isascii():return
+    m=re.fullmatch(r"(?i)roblox(?:-player)?://(?:(?:experiences/start)?[?])?placeid="+PLACE,args[0])
+    if m and int(m[1])<=MAX_PLACE:return "place "+m[1]
+    # Revolution's short form or Cordial's documented canonical form only.
+    m=re.fullmatch(r"roblox://(?:experiences/start[?])?placeId="+PLACE+"&linkCode="+CODE,args[0])
+    if m and int(m[1])<=MAX_PLACE:return "private "+m[1]+" "+m[2]
 
 def request(name,args):
     if name in ("xdg-open","dispatch"):return launch(args) if len(args)==1 else None
@@ -37,11 +55,17 @@ def main():
     if name=="flatpak-spawn" and "--host" not in args:
         os.execv("/usr/bin/flatpak-spawn",["flatpak-spawn",*args])
     msg=request(name,args)
-    if not msg:return 1
+    if not msg:
+        # Ignore unrelated Flatpak probes. Report only a fixed reason for
+        # unsupported game links, never the supplied arguments.
+        if not any(arg.startswith(("roblox:","roblox-player:")) for arg in args):return 1
+        msg="invalid"
     with socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET) as s:
         s.settimeout(17)
         s.connect(str(Path(os.environ["XDG_RUNTIME_DIR"])/"revo-open"/"client.sock"))
-        s.sendall(msg.encode("ascii"))
+        challenge=s.recv(17)
+        if len(challenge)!=16:return 1
+        s.sendall(challenge+msg.encode("ascii"))
         return 0 if s.recv(2)==b"ok" else 1
 
 if __name__=="__main__":

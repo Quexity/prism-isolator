@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import optional_client
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.1-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.1.2-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")

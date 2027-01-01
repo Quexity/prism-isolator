@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.1-experimental
+# Prism Isolator 2.1.2-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -6,7 +6,17 @@ Newer Revolution Flatpaks can be imported and opened in the ordinary offline pri
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
 
-## Cordial FPS
+## Private server links in the Revolution edition
+
+Select the approved Cordial 0.37.8 client in the viewer. Prepare Roblox in Cordial first. Enable **Auto-play private links** for this session and, on standalone X11, **X11 macro recognition**. Enter a direct game-page private link in Revolution under **Settings → Game → Join**. Turn off **Fallback To Public Server** in Revolution for private-only play. Public auto-play is independent. Use English in Roblox if Revolution attaches but cannot recognize the screen.
+
+Private auto-play starts off. Prism accepts an approved Revolution request with a positive numeric place ID and a single `linkCode` of 1–128 ASCII letters, digits, underscores or hyphens. It sends Cordial the [documented private join](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/join-box.md) with both fields. It never retries a private request as public. Revolution may independently issue a public request if its fallback is enabled. Share URLs, access codes, login tickets and extra parameters are unsupported.
+
+**Keep invites private.** Cordial takes the link as a process argument, which may be readable by local processes with sufficient access. Prism logs fixed routing and recognition results without the link or code. Avoid sharing command lines or raw client logs. Use **Copy diagnostics** for filtered status. A route accepted message means Prism accepted the request. It cannot confirm access to the server.
+
+A disposable, offline X11 test used Revolution 0.9d-hotfix5 and synthetic private and public destinations. Signed-in arrival, gameplay, reconnect and other macro versions require separate verification. Standard retains its existing behavior.
+
+## Cordial FPS (2.1.1)
 
 The Revolution viewer shows the approved Cordial game's roughly 30-second average present rate, including idle time. It shows unavailable for unsupported clients, stale readings or overlapping game samples. This rate counts runtime present calls. Actual displayed frames and viewer refresh can differ.
 
@@ -59,7 +69,7 @@ Cordial 0.37.8’s updater verified Roblox 2.751.0.1608 on KWin. After a full st
 - Sober remains the default when installed and enabled. The installer no longer offers or installs Sober. Missing Sober does not block other clients.
 - Install fresh and Update offer verified Cordial 0.37.8 when absent. Later makes no change. Skip future offers remembers the decision. Download and approve allows private network and GPU access for that registration. No game is installed. Use App library to approve or revoke an existing entry.
 - Choose a session client in the viewer. Confirming restarts only that session. The private environment mounts runtimes and only the selected, verified Sober deployment when enabled. Restart existing sessions after changing library permissions.
-- The experimental adapter accepts a small set of Revolution window and public place requests. It checks the sender’s process tree, Flatpak identity and commit. It uses the real Cordial identity for all ownership and security checks. Browser tickets and private links are unsupported.
+- The experimental adapter accepts a small set of Revolution window and public place requests. It checks the sender’s process tree, Flatpak identity and commit. It uses the real Cordial identity for all ownership and security checks. That version rejected private links. Browser tickets remain unsupported.
 
 ## Limits
 

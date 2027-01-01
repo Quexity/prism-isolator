@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.1-experimental
+# Prism Isolator 2.1.2-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,8 +6,8 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.1-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.1-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.2-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.2-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -21,11 +21,19 @@ The native Nix Revolution package offers the same setup when you open the graphi
 
 **Sign-in privacy.** Prism keeps the host keyring and Secret portal inaccessible. Cordial 0.37.8’s Automatic setting can store sign-ins in a plain file readable by your Linux user. Protect the session directory and any backups. Choose keyring-only storage in Cordial if you prefer to sign in each time. Prism does not choose a storage mode or transfer account data.
 
-**Session client** in the viewer selects the target for this session's supported Revolution requests. A change asks to restart the private session and closes its apps. Cancel leaves the existing session alone. A missing or revoked target never switches silently. The alternative uses a private Revolution-only launcher for the known xdg-open and flatpak-spawn forms. Only public numeric place IDs are transferred. A matching close or replacement requires one verified Cordial window and a graceful exit. Unsupported arguments, private links, login tickets and other callers are rejected. An application using an absolute command outside these routes may fail.
+**Session client** in the viewer selects the target for this session's supported Revolution requests. A change asks to restart the private session and closes its apps. Cancel leaves the existing session alone. A missing or revoked target never switches silently. The alternative uses a private Revolution-only launcher for the known xdg-open and flatpak-spawn forms. Private joins require the separate consent described below. A matching close or replacement requires one verified Cordial window and a graceful exit. Unsupported arguments, share links, login tickets and other callers are rejected. An application using an absolute command outside these routes may fail.
 
-For **standalone X11**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The second checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on the verified game runtime launched by Revolution for a public place. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
+For **standalone X11**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The recognition checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on the verified game runtime launched by Revolution for a supported place. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
 
 **Auto-play public links** is off by default. Open Cordial normally first to install the Roblox build and prepare your profile. Select Cordial under **Session client**, confirm the session restart if prompted and enable this checkbox below the selector. The next verified Revolution request for a public numeric place uses Cordial’s [documented Play command](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/adr/ADR-058-partydeck-and-gamescope.md) with that place ID and the [fullscreen flag](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It fills the private display and leaves the desktop viewer at its existing size. The checkbox applies immediately to this session and registration. Turn it off to return to the link waiting banner. Ordinary **Open app** still opens the launcher. This does not enable private links, log you in or guarantee that Revolution recognizes Cordial’s game window.
+
+## Private server links in the Revolution edition
+
+Select the approved Cordial 0.37.8 client in the viewer. Prepare Roblox in Cordial first. Enable **Auto-play private links** for this session and, on standalone X11, **X11 macro recognition**. Enter a direct game-page private link in Revolution under **Settings → Game → Join**. Turn off **Fallback To Public Server** in Revolution for private-only play. Public auto-play is independent. Use English in Roblox if Revolution attaches but cannot recognize the screen.
+
+Private auto-play starts off. Prism accepts an approved Revolution request with a positive numeric place ID and a single `linkCode` of 1–128 ASCII letters, digits, underscores or hyphens. It sends Cordial the [documented private join](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/join-box.md) with both fields. It never retries a private request as public. Revolution may independently issue a public request if its fallback is enabled. Share URLs, access codes, login tickets and extra parameters are unsupported.
+
+**Keep invites private.** Cordial takes the link as a process argument, which may be readable by local processes with sufficient access. Prism logs fixed routing and recognition results without the link or code. Avoid sharing command lines or raw client logs. Use **Copy diagnostics** for filtered status. A route accepted message means Prism accepted the request. It cannot confirm access to the server.
 
 **Browser sign-in is unavailable through Prism for Cordial.** The upstream browser Play ticket cannot be bound to a validated origin or request state. Do not paste tickets into input fields or diagnostics. No browser protocol handler is installed. Only the existing Revolution callback integration is provided.
 

@@ -257,3 +257,105 @@ with tempfile.TemporaryDirectory() as td:
             else:
                 raise AssertionError("Changed payload launched")
 print("PASS unpinned import, mismatched commit rejection, private launch and existing integrations")
+
+# Private requests are never parsed as a public launch, even when truncated.
+from client_gate import destination
+import client_port, diagnostics, socket, struct, threading
+def private_routes():
+    raw="roblox://placeId=123&linkCode="
+    code="synthetic_X-987"
+    link=public+"&linkCode="+code
+    msg="private 123 "+code
+    command=spawn+["flatpak","run",target]
+    assert request("flatpak-spawn",command+[raw+code])==msg
+    assert request("dispatch",[link])==msg and destination(msg)==link
+    longest=raw.replace("123",str(2**64-1))+"a"*128
+    assert destination(request("xdg-open",[longest])).endswith("a"*128)
+    for bad in [raw,raw+"x"*129,raw+"%2f",raw+"ø",raw+"1\n",raw+"x#z",raw+"x y",raw+"a=b",
+                link+"&ticket=blocked",link+"&linkCode=y",link+"&placeId=2",link+"&gameinfo=a",
+                link.replace("linkCode","privateServerLinkCode"),link.replace("123","0"),
+                link.replace("123",str(2**64)),link.replace("123","0123"),
+                "https://www.roblox.com/share?code=example&type=Server",
+                "https://www.roblox.com.example/games/123?privateServerLinkCode=x"]:
+        assert request("flatpak-spawn",command+[bad]) is None
+    assert request("flatpak-spawn",command+[link,"--other"]) is None
+    with tempfile.TemporaryDirectory() as td:
+        prefs=Path(td)
+        ckey="3"*32
+        opt=prefs/"cordial-private"
+        for flag in ("",ckey,"4"*32,ckey+"\n",""):
+            opt.write_text(flag)
+            if flag==ckey:
+                assert tasks.place_args(link,ckey,prefs)==["--play","--fullscreen",link]
+                assert tasks.place_args(public,ckey,prefs)==[public]
+            else:
+                try:tasks.place_args(link,ckey,prefs)
+                except ValueError:pass
+                else:raise AssertionError("missing or changed private approval ignored")
+        (prefs/"cordial-play").write_text(ckey)
+        try:tasks.place_args(link,ckey,prefs)
+        except ValueError:pass
+        else:raise AssertionError("public approval used for private request")
+
+    # Exercise the exact packet reader over local Linux sequenced packets.
+    def exchange(payload,replay=None):
+        a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        with a,b:
+            a.settimeout(1)
+            b.settimeout(1)
+            sent=[]
+            def send():
+                nonce=b.recv(16)
+                sent.append(replay or nonce+payload)
+                b.sendall(sent[0])
+            t=threading.Thread(target=send)
+            t.start()
+            try:return destination(client_port.packet(a)),sent[0]
+            except ValueError:return None,None
+            finally:t.join()
+    received,old=exchange(msg.encode())
+    assert received==link and exchange(b"",old)[0] is None
+    for bad in (b"private 123 ",b"private 0 abc",b"private 12 a b",b"place 123\n",b"place 123\xff",
+                b"private 123 "+b"A"*129,b"private 1 "+b"b"*4096,b"private 1 c\x00"):
+        assert exchange(bad)[0] is None
+
+    rev=dict(ref=catalog.REV_REF,hash=next(iter(catalog.TRUSTED)),commit="1"*64)
+    client=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True)
+    rows={"macro":rev,ckey:client}
+    caller=SimpleNamespace(poll=lambda:None,prism_identity=(rev["hash"],rev["commit"]))
+    dash=MagicMock()
+    dash.tasks.running={"macro":caller}
+    conn=MagicMock()
+    def peer(uid):
+        conn.getsockopt.return_value=struct.pack("3i",os.getpid(),uid,0)
+    peer(os.getuid())
+    with patch.dict(os.environ,RI_CLIENT=ckey),patch("client_port.read_rows",return_value=rows), \
+         patch("client_port.verified",return_value=True) as identity,patch("client_port.packet",return_value=msg) as pkt, \
+         patch("client_port.emit") as note,patch("client_menu.autoplay",return_value=False) as consent, \
+         patch("client_port.route",return_value=True) as launch:
+        def try_request():return client_port.handle(dash,ckey,conn)
+        assert not try_request()
+        consent.return_value=True
+        peer(os.getuid()+1)
+        assert not try_request()
+        peer(os.getuid())
+        identity.return_value=False
+        assert not try_request()
+        identity.return_value=True
+        with patch.dict(os.environ,RI_CLIENT="5"*32):assert not try_request()
+        with patch.dict(client,private_network=False):assert not try_request()
+        with patch.dict(rev,commit="7"*64):assert not try_request()
+        with patch.dict(rev,hash="0"*64):assert not try_request()
+        pkt.return_value="private 123 "
+        assert not try_request()
+        launch.assert_not_called()
+        pkt.return_value=msg
+        assert try_request()
+        launch.assert_called_once_with(dash,ckey,client,"private",link,caller)
+        assert code not in str(note.call_args_list)
+    for text in (msg,link,raw+code,"--join-url "+link,"privateServerLinkCode="+code,"linkCode="+code):
+        assert code not in diagnostics.scrub(text)
+    rows=["2030-01-01T01:02:03Z Prism X11 class applied","2030-01-01T01:02:04Z Prism route accepted - private"]
+    assert diagnostics.excerpt(rows)[1]==rows
+private_routes()
+print("PASS bounded typed private links, consent, caller/session isolation, replay, redaction and diagnostics")

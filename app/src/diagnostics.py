@@ -3,14 +3,14 @@ from contextlib import contextmanager
 from pathlib import Path
 import datetime, hashlib, os, re, stat, threading, time
 
-VERSION="2.1.1-experimental"
+VERSION="2.1.2-experimental"
 APP=re.compile(r"app-[a-f0-9]{16}\.log")
 LIMIT=65536
 ERROR=re.compile(r"(?i)error|fatal|panic|exception|traceback|assert|crash(?! recovery)|abort|denied|refused|failed|failure|unavailable|not found|no such|missing|not ready|not installed|session ended|close your normal|cannot|couldn.t|invalid|timed? out|segfault|segmentation fault|core dumped|killed|signal |sigsegv|sigabrt|sigbus|sigill|sigkill|segmentation violation|incompatible|no default|exit(?:ed)? (?:status |code )?-?[1-9]|sl_result|incomplete_attachment|warning\b")
 INFO=re.compile(r"(?i)session start|private (?:display|compositor|server|network)|retrying wayland|direct rendering|renderer string|^(?:.{21})?(?:launch |last launch |app |process |session exit)|window .* mapped|starting .* on :83")
 SECRET=re.compile(r"(?i)pass(?:word|wd|phrase)|\bpwd\b|cookie|bearer|authorization|credential|secret|token|webhook|session[-_ ]?(?:id|key)|client[-_ ]?secret|(?:mfa|otp|pin|code)\s*[:=]|x-auth|bearer|auth[-_ ]?header|\b(?:access|secret)[-_ ]?key|api[-_ ]?key|private[-_ ]?(?:key|server)|invite|clipboard|paste(?:d)? text|auth(?:entication)?[ _-]?(?:code|key|ticket|data)|callback|ticket|(?:access|join|link)[-_ ]?code|sign[-_ ]?in|login|e-?mail|username|account[-_ ]?id|(?:https?|ftp|file|data):|[a-z][a-z0-9+.-]*://|www\.|\b[a-z0-9.-]+\.(?:com|gg|net|org|io)/|[?&]\w+=|\w+%3a%2f|[\w.+-]+@[\w.-]+|-----BEGIN |^ *[\[{].*?\".*?:")
 #%special
-PRIVATE=re.compile(r"(?i)roblox(?:-player)?:|roblosecurity|roblox\.com/|placeid|jobid")
+PRIVATE=re.compile(r"(?i)roblox(?:-player)?:|roblosecurity|roblox\.com/|placeid|jobid|--join-url|gameinfo|\bprivate [0-9]+ ")
 #%generic PRIVATE=re.compile(r"(?!)")
 #%end
 ANSI=re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\].*?(?:\x07|\x1b\\|$))")
@@ -187,6 +187,11 @@ def excerpt(rows):
     for i in critical[-2:]:selected.update(range(max(0,i-3),min(i+4,len(rows))))
     info=[i for i,s in enumerate(rows) if len(s)<=2048 and INFO.search(s)]
     selected.update(info[:3]+info[-5:])
+    #%special
+    route=[i for i,s in enumerate(rows) if re.match(r"^.{20} Prism (?:route |X11 )",s)]
+    selected.update(route[-8:])
+    info.extend(route)
+    #%end
     if not hits and not info:return False,[]
     result=[]
     for i in sorted(selected):

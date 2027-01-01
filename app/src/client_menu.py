@@ -39,27 +39,30 @@ def attach(win,side,registry,current,scope,restart,x11=False):
     play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
     play.set_active(autoplay(registry.prefs,current))
+    private=Gtk.CheckButton(label="Auto-play private links")
+    private.set_tooltip_text("Allow approved Revolution requests to pass a private server link to Cordial in this session. Local process arguments can contain the invite. Disable public fallback in Revolution for private-only play.")
+    private.set_no_show_all(True)
+    private.set_active(autoplay(registry.prefs,current,"cordial-private"))
     alias=Gtk.CheckButton(label="X11 macro recognition")
-    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 display. Requires Auto-play public links.")
+    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 display. Requires the corresponding Auto-play option.")
     alias.set_no_show_all(True)
     alias.set_active(autoplay(registry.prefs,current,"cordial-class"))
-    alias.set_sensitive(play.get_active())
+    alias.set_sensitive(play.get_active() or private.get_active())
     def toggle(button):
-        setting="cordial-play" if button is play else "cordial-class"
+        setting=settings[button]
         try:
             if button.get_active() and current not in available(registry,scope):raise ValueError()
             ss.atomic(registry.prefs/setting,current if button.get_active() else "")
-            alias.set_sensitive(play.get_active())
+            alias.set_sensitive(play.get_active() or private.get_active())
         except (ValueError,OSError):
-            with button.handler_block(play_handler if button is play else alias_handler):button.set_active(autoplay(registry.prefs,current,setting))
+            with button.handler_block(handlers[button]):button.set_active(autoplay(registry.prefs,current,setting))
             err=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.CLOSE,
                 text="Could not save the client preference for this session.")
             err.run()
             err.destroy()
-    play_handler=play.connect("toggled",toggle)
-    alias_handler=alias.connect("toggled",toggle)
-    side.add(play)
-    side.add(alias)
+    settings={play:"cordial-play",private:"cordial-private",alias:"cordial-class"}
+    handlers={b:b.connect("toggled",toggle) for b in settings}
+    for b in settings:side.add(b)
     last=[None]
     def update():
         stamp=registry.stamp()
@@ -67,6 +70,7 @@ def attach(win,side,registry,current,scope,restart,x11=False):
         last[0]=stamp
         items=available(registry,scope)
         play.set_visible(bool(registry.prefs and current!="sober" and current in items))
+        private.set_visible(play.get_visible())
         alias.set_visible(x11 and play.get_visible())
         with pick.handler_block(handler):
             pick.remove_all()
@@ -83,7 +87,7 @@ def attach(win,side,registry,current,scope,restart,x11=False):
         d=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.NONE,text="Restart this session with "+("Cordial" if alt else "Sober")+"?")
         detail="All apps in this private session will close. Other sessions keep running."
-        if alt:detail+=" Only supported Revolution requests and public place links can be routed. Browser tickets and private links are rejected. Automatic reconnect is unverified."
+        if alt:detail+=" Private server links require separate opt-in. Browser tickets and share links are rejected. Automatic reconnect is unverified."
         d.format_secondary_text(detail)
         d.add_button("Cancel",Gtk.ResponseType.CANCEL)
         d.add_button("Restart session",Gtk.ResponseType.OK)
