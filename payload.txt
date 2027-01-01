@@ -59,3 +59,4 @@ app/src/client_gate.py
 app/src/client_menu.py
 app/src/client_port.py
 app/src/memory_trial.py
+app/src/startup.py

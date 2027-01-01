@@ -56,6 +56,9 @@ class Row:
         body.add(self.memory)
         actions=Gtk.Box(spacing=8)
         body.add(actions)
+        #%special
+        actions.add(button("Startup configuration…",self.startup_settings))
+        #%end
         self.power=button("Start",lambda:self.action("stop" if ss.busy(key) else "start"))
         self.open=button("Open viewer",lambda:self.action("show"))
         self.hide=button("Close viewer",lambda:self.action("hide"))
@@ -129,6 +132,48 @@ class Row:
                 if value=="" or value in resolution.themes():
                     ss.atomic(ss.options(self.key)/"gtk-theme",value)
         except Exception as e:self.manager.error(e)
+    #%special
+    def startup_settings(self):
+        from startup import ABORT,CONFIG,read
+        prefs=ss.options(self.key)
+        selected=read(prefs)
+        dialog=Gtk.Dialog(title="Startup configuration",transient_for=self.manager.win,modal=True)
+        dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
+        dialog.add_button("Cancel this startup",10)
+        dialog.set_response_sensitive(10,ss.busy(self.key))
+        dialog.add_button("Save",Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        body=dialog.get_content_area()
+        body.set_border_width(18)
+        body.set_spacing(10)
+        launch=Gtk.CheckButton(label="Open Revolution")
+        start=Gtk.CheckButton(label="Start Revolution with a key")
+        launch.set_active(selected is not None)
+        start.set_active(bool(selected))
+        keys=Gtk.ComboBoxText()
+        for n in range(1,13):keys.append(str(n),f"F{n}")
+        keys.set_active_id(str(selected or 1))
+        def update(btn):
+            if btn is start and start.get_active():launch.set_active(True)
+            if btn is launch and not launch.get_active():start.set_active(False)
+            keys.set_sensitive(start.get_active())
+        for item in (launch,start):item.connect("toggled",update)
+        update(launch)
+        for item in (launch,start,keys):body.add(item)
+        body.add(Gtk.Label(label="Applies on the next session start. Prism sends at most one key "
+                                 "to a newly opened, verified Revolution window. Use the key you bound to Start.",
+                           wrap=True,max_width_chars=55,xalign=0))
+        dialog.show_all()
+        try:
+            result=dialog.run()
+            if result==10:ss.atomic(prefs/ABORT,"1")
+            elif result==Gtk.ResponseType.OK:
+                value="F"+keys.get_active_id() if start.get_active() else "open" if launch.get_active() else ""
+                ss.atomic(prefs/CONFIG,value)
+        except OSError as exc:self.manager.error(exc)
+        finally:dialog.destroy()
+    #%end
+
     def set_name(self,name):
         self.name=name
         self.title.set_markup("<b>"+GLib.markup_escape_text(name)+"</b>")

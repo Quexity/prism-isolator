@@ -618,7 +618,8 @@ def gui():
     failed=[]
     #%special
     # Keep window matching independent of frame capture when the viewer is hidden.
-    if mode=="start" and client not in ("sober","none"):
+    from startup import read as startup_setting
+    if mode=="start" and (client not in ("sober","none") or managed and startup_setting(ss.options(sid)) is not None):
         def match_tick():
             if proc.poll() is not None:return False
             try:send("match")

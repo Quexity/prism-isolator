@@ -169,6 +169,13 @@ class Tasks:
                     self.request("prepare-cordial",key)
                     continue
             #%end
+            #%special
+            if row["auto"] and approved_revolution(row):
+                from startup import PREFS,read
+                if read(PREFS) is not None:
+                    self.request("startup-auto",key)
+                    continue
+            #%end
             if row["auto"]: self.request("open",key)
         threading.Thread(target=self.loop,daemon=True).start()
     def report(self,text):
@@ -190,6 +197,17 @@ class Tasks:
                 if action=="focus": self.focus(key)
                 elif action=="open": self.open(key,row)
                 #%special
+                elif action in ("startup-open","startup-auto"):
+                    from startup import PREFS,ABORT,read
+                    number=read(PREFS)
+                    if not approved_revolution(row):continue
+                    if number is None or (PREFS/ABORT).exists():
+                        if action=="startup-auto":self.open(key,row)
+                        continue
+                    prior=self.running.get(key)
+                    if prior and prior.poll() is None:continue
+                    self.open(key,row)
+                    self.startup_child=self.running.get(key)
                 elif action=="prepare-cordial":
                     self.prepare_cordial(key,row)
                 elif isinstance(action,tuple) and action[0]=="client":
@@ -285,6 +303,10 @@ class Tasks:
         name=row["name"]
         reason=""
         for line in self.lines(p.stdout):
+            #%special
+            if approved_revolution(row) and re.search(r"\[hotkey\] hotkey fired id=Start\b|\bOpening Roblox\b",line):
+                p.startup_activity=True
+            #%end
             emit(key,line)
             m=re.search(r"ModuleNotFoundError: No module named '([a-zA-Z0-9_.-]+)'",line)
             lib=re.search(r"loading shared libraries: ([a-zA-Z0-9_.+-]+)",line)

@@ -247,6 +247,9 @@ def start(key,visible=False,mode="start"):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         for filename in ("memory-status","private-memory-scope","restart-request","demo","stop-request","hide-request","show-request","visible","ready","failed"):
             (directory/filename).unlink(missing_ok=True)
+        #%special
+        (options(key)/"startup-abort").unlink(missing_ok=True)
+        #%end
         if mode=="demo":(directory/"demo").touch()
         from diagnostics import desktop
         with slot() as gate,desktop(directory) as log:
