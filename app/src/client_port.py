@@ -102,65 +102,79 @@ def route(dash,key,row,msg,url,caller):
     tasks.commands.put_nowait((("client",url,caller),key))
     return True
 
-def status(dash,reason):
+def status(dash,key,child,reason):
     # State transitions only. Cap changing failure reasons per runtime.
-    child=dash.tasks.match_target[1]
     last,previous,count=getattr(dash.tasks,"match_log",(None,None,0))
     if last is not child:previous,count=None,0
     if previous==reason:return
     dash.tasks.match_log=(child,reason,count+1)
     if count<12 or reason in ("class applied","class restored"):
-        emit(dash.tasks.match_target[0],"Prism X11 "+reason)
+        emit(key,"Prism X11 "+reason)
+
+def visible_macro(dash,rows,windows):
+    """Require a real approved Revolution window in this private X server."""
+    for key,row in rows.items():
+        process=dash.tasks.running.get(key)
+        if not approved_revolution(row) or process is None or not current_caller(dash.tasks,rows,process):
+            continue
+        for wid in windows:
+            pid=dash.pid(wid)
+            try:
+                if pid and dash.b.client(wid) and verified(pid,process,REV,row["commit"]):
+                    return True
+            except (OSError,ValueError,KeyError,RuntimeError):continue
+    return False
+
+def game_identity(dash,wid,child,commit):
+    pid=dash.pid(wid)
+    if not pid or not verified(pid,child,CORDIAL_REF.split("/")[1],commit):return None
+    if os.readlink(f"/proc/{pid}/exe")!="/app/bin/cordial-run":return None
+    client=dash.b.client(wid)
+    if client:return child,wid,pid,client
 
 def match_window(dash):
     """Main display thread only. WM_CLASS is never proof of ownership."""
     import ctypes as c
     from client_menu import autoplay
-    target=getattr(dash.tasks,"match_target",None)
-    if not target or os.getenv("PRIVATE_BACKEND")!="xvfb" or os.getenv("DISPLAY")!=":83":return
-    key,child,caller=target
-    if child.poll() is not None or dash.tasks.running.get(key) is not child:
-        status(dash,'runtime stopped')
-        dash.match_saved=None
-        dash.tasks.match_target=None
-        return
-    prefs=Path("/ri-prefs")
-    saved=getattr(dash,"match_saved",None)
-    enabled=(caller.poll() is None and os.getenv("RI_CLIENT")==key and
-             autoplay(prefs,key,getattr(dash.tasks,"match_setting","cordial-play")) and autoplay(prefs,key,"cordial-class"))
-    if not enabled and not saved:return status(dash,"recognition disabled or caller exited")
-    row=read_rows(ROOT).get(key,{})
-    enabled=enabled and approved(row)
-    if not enabled and not saved:return status(dash,"client approval unavailable")
-    alias=b"sober\0org.vinegarhq.Sober\0"
     from catalog import CORDIAL_COMMIT
+    if os.getenv("PRIVATE_BACKEND") not in ("xvfb","kwin","weston","local-weston") or os.getenv("DISPLAY")!=":83":return
+    key=os.getenv("RI_CLIENT","")
+    child=dash.tasks.running.get(key)
+    saved=getattr(dash,"match_saved",None)
+    if child is None or child.poll() is not None:
+        if saved:dash.match_saved=None
+        return
+    rows=read_rows(ROOT)
+    consent=autoplay(Path("/ri-prefs"),key,"cordial-class") and approved(rows.get(key,{}))
+    if not consent and not saved:return
+    alias=b"sober\0org.vinegarhq.Sober\0"
+    def change(wid,data):
+        dash.x.XChangeProperty(dash.d,wid,dash.atom("WM_CLASS"),31,8,0,c.c_char_p(data),len(data))
     with dash.b.locked():
-        ids=dash.prop(dash.root,"_NET_CLIENT_LIST")
-        if saved and (saved[0] is not child or saved[1] not in ids):
-            dash.match_saved=saved=None
-        reason="waiting for game class" if ids else "no mapped windows"
-        for wid in ([saved[1]] if saved else ids):
-            raw=dash.classes(wid,raw=True)
-            if not saved and (not enabled or not raw or len(raw.split(b"\0"))!=3
-                    or raw.split(b"\0")[1].lower() not in (b"cordial",b"io.github.luohoa97.cordial")):continue
-            reason="window owner or deployment unverified"
-            pid=dash.pid(wid)
-            if not pid or not verified(pid,child,CORDIAL_REF.split("/")[1],CORDIAL_COMMIT):continue
-            reason="waiting for game executable"
-            if os.readlink(f"/proc/{pid}/exe")!="/app/bin/cordial-run":continue
-            identity=(child,wid,pid,dash.b.client(wid))
-            reason="XRes identity unavailable"
-            if not identity[-1]:continue
-            if saved:
-                if identity!=saved[:4] or raw!=alias:
-                    dash.match_saved=None
-                    return status(dash,"window identity or class changed")
-                if enabled:return
-                data=saved[4]
-            else:
-                if not raw.endswith(b"\0"):continue
-                data=alias
-            dash.x.XChangeProperty(dash.d,wid,dash.atom("WM_CLASS"),31,8,0,c.c_char_p(data),len(data))
-            dash.match_saved=(*identity,raw) if enabled else None
-            return status(dash,"class applied" if enabled else "class restored")
-        status(dash,reason)
+        windows=dash.prop(dash.root,"_NET_CLIENT_LIST")
+        eligible=[]
+        for wid in windows:
+            raw=dash.classes(wid,raw=True) or b""
+            if raw!=alias and not (raw.endswith(b"\0") and len(raw.split(b"\0"))==3 and
+                    raw.split(b"\0")[1].lower() in (b"cordial",b"io.github.luohoa97.cordial")):
+                continue
+            try:identity=game_identity(dash,wid,child,CORDIAL_COMMIT)
+            except (OSError,ValueError,KeyError,RuntimeError):continue
+            if identity and (raw!=alias or saved and identity==saved[:4]):
+                eligible.append((identity,raw))
+        enabled=consent and len(eligible)==1 and visible_macro(dash,rows,windows)
+        if saved:
+            retained=next((identity for identity,raw in eligible if identity==saved[:4] and raw==alias),None)
+            if retained and enabled:return
+            if retained:
+                change(saved[1],saved[4])
+                status(dash,key,child,"class restored")
+            dash.match_saved=None
+        if enabled:
+            identity,raw=eligible[0]
+            if raw!=alias:
+                change(identity[1],alias)
+                dash.match_saved=(*identity,raw)
+                status(dash,key,child,"class applied")
+        elif consent:
+            status(dash,key,child,"waiting for one verified game and approved Revolution window")

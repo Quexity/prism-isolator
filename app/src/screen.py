@@ -109,7 +109,7 @@ try:
         if mode=="start" and cmd=="match":
             try:client_port.match_window(dashboard)
             except (OSError,ValueError,KeyError,RuntimeError):
-                if getattr(tasks,"match_target",None):client_port.status(dashboard,"window check unavailable")
+                pass
             continue
         if mode=="start" and dashboard.pending and (
             (cmd=="target" and args[1:2]==["1"]) or (cmd in ("fn","hotkey") and args[:1]==["1"])):

@@ -1,10 +1,14 @@
-# Prism Isolator 2.1.5-experimental
+# Prism Isolator 2.1.6-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## Cordial recognition on private Xwayland
+
+In Dev, select the private Wayland backend and enable **X11 macro recognition** in the viewer. Recognition also covers an already-open Cordial game started from Prism's private launcher. It requires a selected, approved Cordial client, one verified Cordial game window and a verified window belonging to an approved Revolution process. Revoking consent or closing Revolution restores the game's original X11 class when the same window is still present. Start or stop the macro yourself. Normal continues using standalone X11.
 
 ## Normal and Dev modes
 

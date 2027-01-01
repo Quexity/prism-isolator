@@ -326,11 +326,6 @@ class Tasks:
         self.running[key]=child
         #%special
         if approved_revolution(row):child.prism_identity=(row["hash"],row["commit"])
-        if caller is not None and place and "--play" in cmd:
-            self.match_setting="cordial-private" if "&linkCode=" in place else "cordial-play"
-            self.match_target=(key,child,caller)
-            if self.match_setting=="cordial-private":child.args=["cordial-shell","[private join]"]
-            if os.getenv("PRIVATE_BACKEND")!="xvfb":emit(key,"Prism X11 recognition requires standalone X11")
         #%end
         threading.Thread(target=self.watch,args=(key,child,row),daemon=True).start()
         until=time.monotonic()+(40 if key in self.classes else 15)

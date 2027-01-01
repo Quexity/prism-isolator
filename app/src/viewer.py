@@ -227,7 +227,7 @@ def gui():
         #%special
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11",lambda:send("prepare-cordial "+client),normal_mode)
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),lambda:send("prepare-cordial "+client),normal_mode)
         fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)
@@ -519,7 +519,7 @@ def gui():
     failed=[]
     #%special
     # Keep window matching independent of frame capture when the viewer is hidden.
-    if mode=="start" and display=="x11" and client not in ("sober","none"):
+    if mode=="start" and client not in ("sober","none"):
         def match_tick():
             if proc.poll() is not None:return False
             try:send("match")

@@ -169,7 +169,7 @@ def check_class():
     key="b"*32
     child=SimpleNamespace(poll=lambda:None)
     dash=MagicMock()
-    dash.tasks=SimpleNamespace(running={key:child},match_target=(key,child,child))
+    dash.tasks=SimpleNamespace(running={key:child})
     dash.match_saved=None
     dash.prop.return_value=[73]
     dash.pid.return_value=81
@@ -181,22 +181,30 @@ def check_class():
     with patch.dict(os.environ,dict(RI_CLIENT=key,DISPLAY=":83",PRIVATE_BACKEND="xvfb")), \
          patch("client_port.read_rows",return_value={key:record}), \
          patch("client_menu.autoplay",return_value=True) as consent, \
+         patch("client_port.visible_macro",return_value=False) as macro, \
          patch("client_port.verified",return_value=False) as owner, \
          patch("client_port.os.readlink",return_value="/app/bin/cordial-shell") as exe:
         match_window(dash)
         owner.return_value=True
         match_window(dash)
         exe.return_value="/app/bin/cordial-run"
-        for name,value in (("RI_CLIENT","sober"),("DISPLAY",":0"),("PRIVATE_BACKEND","kwin")):
+        for name,value in (("RI_CLIENT","sober"),("DISPLAY",":0"),("PRIVATE_BACKEND","outside")):
             with patch.dict(os.environ,{name:value}):match_window(dash)
         record["private_network"]=False
         match_window(dash)
         record["private_network"]=True
         change.assert_not_called()
         match_window(dash)
+        change.assert_not_called()
+        macro.return_value=True
+        dash.prop.return_value=[73,74]
+        match_window(dash)
+        change.assert_not_called()
+        dash.prop.return_value=[73]
+        with patch.dict(os.environ,PRIVATE_BACKEND="kwin"):match_window(dash)
         assert change.call_count==1 and dash.match_saved[-1]==raw
         dash.classes.return_value=b"sober\0org.vinegarhq.Sober\0"
-        consent.return_value=False
+        macro.return_value=False
         match_window(dash)
         assert change.call_count==2 and dash.match_saved is None
 check_class()

@@ -29,7 +29,7 @@ def available(registry,scope):
         if approved(v):choices[k]="Cordial · experimental"
     return choices
 
-def attach(win,side,registry,current,scope,restart,x11=False,prepare=None,normal_mode=False):
+def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=False):
     from gi.repository import Gtk
     import sessions as ss
     side.add(Gtk.Label(label="Session client",xalign=0))
@@ -61,16 +61,14 @@ def attach(win,side,registry,current,scope,restart,x11=False,prepare=None,normal
     private.set_no_show_all(True)
     private.set_active(autoplay(registry.prefs,current,"cordial-private"))
     alias=Gtk.CheckButton(label="X11 macro recognition")
-    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 display. Requires the corresponding Auto-play option.")
+    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 or Xwayland display while an approved Revolution window is open.")
     alias.set_no_show_all(True)
     alias.set_active(autoplay(registry.prefs,current,"cordial-class"))
-    alias.set_sensitive(play.get_active() or private.get_active())
     def toggle(button):
         setting=settings[button]
         try:
             if button.get_active() and current not in available(registry,scope):raise ValueError()
             ss.atomic(registry.prefs/setting,current if button.get_active() else "")
-            alias.set_sensitive(play.get_active() or private.get_active())
         except (ValueError,OSError):
             with button.handler_block(handlers[button]):button.set_active(autoplay(registry.prefs,current,setting))
             err=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.CLOSE,
@@ -89,7 +87,7 @@ def attach(win,side,registry,current,scope,restart,x11=False,prepare=None,normal
         play.set_visible(bool(not normal_mode and registry.prefs and current!="sober" and current in items))
         setup.set_visible(prepare is not None and current!="sober" and current in items)
         private.set_visible(play.get_visible())
-        alias.set_visible(x11 and play.get_visible())
+        alias.set_visible(play.get_visible())
         with pick.handler_block(handler):
             pick.remove_all()
             if current not in items:
