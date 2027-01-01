@@ -219,8 +219,21 @@ class Control:
                 await interaction.followup.send(**message,ephemeral=not self.public,
                     allowed_mentions=discord.AllowedMentions.none())
 
-        async def reply(interaction,text):
-            await success(interaction,content=text)
+        def card(title,description,kind="info"):
+            colours={"info":0x3979ce,"success":0x26945e,"pending":0xd59b24,"error":0xd44343}
+            embed=discord.Embed(title=title,description=description,colour=colours[kind],
+                                timestamp=discord.utils.utcnow())
+            embed.set_footer(text="Prism Isolator")
+            return embed
+
+        async def deny(interaction):
+            await interaction.response.send_message(
+                embed=card("Access denied","These controls are restricted to the configured requester.","error"),
+                ephemeral=True)
+
+        async def reply(interaction,text,kind="pending"):
+            title="Request could not be completed" if kind=="error" else "Session controls"
+            await success(interaction,embed=card(title,text,kind))
 
         def config_view(row,requester,session_name):
             key=row.key
@@ -229,14 +242,13 @@ class Control:
             view=discord.ui.View(timeout=90)
             def embed(error=None):
                 value="Off" if selected is None else "Open only" if selected==0 else f"Open and send F{selected}"
-                card=discord.Embed(title="Startup configuration · "+safe_name(session_name),
-                                   description=f"Next session start: **{value}**")
-                if error:card.set_footer(text=error)
-                return card
+                description=f"Next session start: **{value}**"
+                if error:description+="\n\n"+error
+                return card("Startup configuration · "+safe_name(session_name),description,"error" if error else "info")
             async def change(interaction,value):
                 nonlocal selected
                 if not self.allows(interaction) or interaction.user.id!=requester:
-                    await interaction.response.send_message("Not authorized.",ephemeral=True)
+                    await deny(interaction)
                     return
                 def save():
                     if self.session(key) is not row or read(prefs)!=selected:
@@ -267,7 +279,7 @@ class Control:
 
         async def status(interaction:discord.Interaction):
             if not self.allows(interaction):
-                await interaction.response.send_message("Not authorized.",ephemeral=True)
+                await deny(interaction)
                 return
             await interaction.response.defer(ephemeral=not self.public,thinking=True)
             now=time.monotonic()
@@ -295,7 +307,7 @@ class Control:
                         if key not in latest:continue
                         _,name,state,details,current=latest[key]
                         description=state+("\n"+details if state!="Stopped" else "")
-                        embed=discord.Embed(title=safe_name(name),description=description)
+                        embed=card(safe_name(name),description,"success" if state=="Active" else "pending" if state=="Starting" else "info")
                         if png and current==identity and state=="Active":
                             filename=f"session-{i+1}.png"
                             files.append(discord.File(png,filename=filename))
@@ -306,7 +318,7 @@ class Control:
                         first=False
                 if first:await reply(interaction,"No sessions are available.")
             except (ValueError,OSError,TimeoutError,discord.HTTPException):
-                await success(interaction,first=first,content="Session status could not be refreshed.")
+                await success(interaction,first=first,embed=card("Status unavailable","Session status could not be refreshed.","error"))
             finally:
                 self.inflight.discard("status")
 
@@ -316,7 +328,7 @@ class Control:
         def register(name,description):
             async def command(interaction:discord.Interaction,session:str):
                 if not self.allows(interaction):
-                    await interaction.response.send_message("Not authorized.",ephemeral=True)
+                    await deny(interaction)
                     return
                 await interaction.response.defer(ephemeral=not self.public,thinking=True)
                 def lookup():
@@ -341,13 +353,15 @@ class Control:
                         identity=await self.local(interaction,lambda:self.screenshot_request(key))
                         png=await asyncio.to_thread(self.screenshot,key,identity)
                         if self.allows(interaction):
-                            await success(interaction,content=f"Screenshot of **{safe_name(display_name)}**.",
-                                file=discord.File(png,filename="prism-session.png"))
+                            image=card("Screenshot · "+safe_name(display_name),"Fresh capture from the private session.","success")
+                            image.set_image(url="attachment://prism-session.png")
+                            await success(interaction,embed=image,file=discord.File(png,filename="prism-session.png"))
                     else:
                         text=await self.local(interaction,lambda:self.session(key).remote_action(name))
-                        await success(interaction,content=f"{text.rstrip('.')} for **{safe_name(display_name)}**.")
-                except ValueError as exc:await reply(interaction,"Prism could not complete the request." if self.public else str(exc))
-                except Exception:await reply(interaction,"Prism could not complete the request.")
+                        await success(interaction,embed=card(f"{text.rstrip('.')} · {safe_name(display_name)}",
+                            "The request was accepted. Use /status to check the session’s current state.","pending"))
+                except ValueError as exc:await reply(interaction,"Prism could not complete the request." if self.public else str(exc),"error")
+                except Exception:await reply(interaction,"Prism could not complete the request.","error")
                 finally:self.inflight.discard(key)
             spec=app.Command(name=name,description=description,callback=command)
             spec.autocomplete("session")(autocomplete)
