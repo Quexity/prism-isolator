@@ -88,13 +88,13 @@ with patch.object(ui,"read_rows",return_value=rows),patch.object(ui,"belongs",re
 print("PASS library persistence, identity checks, stale focus, ambiguity, timeout, cancellation, replacement and single delivery")
 
 # Exercise the actual viewer refresh callback without starting a desktop.
-import ast, time
+import ast, math, time
 from types import SimpleNamespace as NS
 viewer_source=Path(__file__).resolve().parent/"app/src/viewer.py"
 tree=ast.parse(viewer_source.read_text())
 callbacks=[node for node in ast.walk(tree) if isinstance(node,ast.FunctionDef)
-           and node.name in ("viewer_visible","refresh")]
-assert len(callbacks)==2
+           and node.name in ("viewer_visible","capture","frame_tick","refresh")]
+assert len(callbacks)==4
 for node in callbacks:
     node.body=[ast.copy_location(ast.Global(line.names),line) if isinstance(line,ast.Nonlocal) else line for line in node.body]
 probe=compile(ast.Module(body=callbacks,type_ignores=[]),str(viewer_source),"exec")
@@ -111,6 +111,7 @@ state=dict(win=window,Gdk=NS(WindowState=NS(ICONIFIED=1)),stop=Absent(),hide=Abs
            directory=Path("/invalid-viewer-fixture"),mode="start",stopped=False,
            proc=NS(poll=lambda:None),q=NS(empty=lambda:True),preview=preview,full_preview=None,
            managed=True,active=True,pending=False,collapsed=False,time=time,last_frame=0,login_hint_shown=True,
+           frame_source=0,math=math,setup_phase_text="",GLib=NS(timeout_add=lambda *a,**k:1,source_remove=lambda _:None,PRIORITY_DEFAULT_IDLE=1),
            update=lambda:updates.append(1),send=sent.append)
 exec(probe,state)
 for _ in range(120):assert state["refresh"]()
@@ -122,8 +123,30 @@ preview.waiting=True
 assert state["refresh"]() and sent==["frame"] and not updates
 assert state["refresh"]() and sent==["frame"]
 window.iconified=preview.waiting=state["pending"]=False
-assert state["refresh"]() and sent==["frame","frame"] and updates==[1]
-print("PASS 240 invisible ticks skip widget work; hidden thumbnail and visible refresh still request frames")
+assert state["refresh"]() and sent==["frame"] and updates==[1]
+assert not state["frame_tick"]() and sent==["frame","frame"]
+for _ in range(40):assert not state["frame_tick"]()
+assert sent==["frame","frame"] and updates==[1]
+window.iconified=True
+assert not state["frame_tick"]() and state["frame_source"]==0
+assert state["refresh"]() and sent==["frame","frame"]
+# A hidden full-size screenshot is still served through the same mailbox.
+from queue import Queue
+mailbox=Queue()
+full=NS(waiting=True, started=0, frames=[])
+def begin():full.started+=1
+def deliver(data,w,h):
+    full.frames.append((data,w,h))
+    full.waiting=False
+full.begin_frame=begin
+full.deliver=deliver
+state.update(q=mailbox,full_preview=full,pending=False,W=2,H=1,feedback=lambda _:None)
+assert state["refresh"]() and full.started==1
+assert state["refresh"]() and full.started==1
+mailbox.put((42,"","",False,"",b"\x01\x02\x03"*2))
+assert state["refresh"]() and full.frames==[(b"\x01\x02\x03"*2,2,1)]
+assert state["refresh"]() and full.started==1
+print("PASS invisible ticks skip widget work; hidden thumbnails, visible frames and full screenshots share one request")
 
 # Exercise the in-session snapshot with many catalogue entries and one window.
 import io

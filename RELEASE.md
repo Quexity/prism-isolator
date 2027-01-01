@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.11-experimental
+# Prism Isolator 2.2.12-experimental
+
+The visible viewer targets about 30 frames per second. Frame capture uses a single outstanding request and slows down when the system cannot keep up. Sidebar and status updates retain their slower cadence. Hidden or minimized viewers keep on-demand previews without a high-rate capture loop. The Cordial game FPS target and game FPS readings are unchanged.
+
+## Previous experimental release 2.2.11
 
 The Revolution installer prefers native Discord support. When the manager cannot load a compatible system copy, fresh installs and updates can use a bundled, verified dependency set on supported x86-64 glibc Linux. This option asks for approval and needs no package download or administrator access. Its files stay in Prism’s managed directory. No bot connects during setup. A failed or declined optional setup leaves sessions usable. The native Revolution Nix package keeps its existing Discord support.
 

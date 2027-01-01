@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Local, fixed-frame viewer. Only input events over this window can go inward."""
-import fcntl, os, sys, subprocess as sp, time, signal, threading, queue, hashlib
+import fcntl, math, os, sys, subprocess as sp, time, signal, threading, queue, hashlib
 from pathlib import Path
 import resolution
 mode=sys.argv[1]
@@ -228,6 +228,7 @@ def gui():
     footer.add(close_viewer)
     #%special
     login_hint_shown=False
+    setup_phase_text=""
     if mode=="start" and managed:
         from quick_login import show as quick_login_notice,mark_pending,is_pending
     #%end
@@ -244,6 +245,9 @@ def gui():
     clipbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
     if not normal_mode:side.pack_end(clipbox,False,False,0)
     def available():
+        #%special
+        if setup_phase_text:return False
+        #%end
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and not (win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
                     and time.monotonic()-last_frame<.8)
@@ -589,6 +593,7 @@ def gui():
         except Exception as e: q.put(e)
     threading.Thread(target=reader,daemon=True).start()
     pending=False
+    frame_source=0
     failed=[]
     #%special
     # Keep window matching independent of frame capture when the viewer is hidden.
@@ -604,43 +609,11 @@ def gui():
     def viewer_visible():
         return win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED
 
-    def refresh():
+    def capture():
         nonlocal active,pending,target,last_frame,focused,tracked,has_clip
         #%special
-        nonlocal login_hint_shown
+        nonlocal setup_phase_text
         #%end
-        if stop.exists(): Gtk.main_quit(); return False
-        restart=directory/"restart-request"
-        if managed and mode=="start" and restart.exists():
-            try:
-                new=resolution.decode(restart.read_bytes().decode("ascii"))
-            except ValueError:
-                restart.unlink(missing_ok=True)
-            else:
-                release()
-                #%special
-                login.cancel()
-                #%end
-                (directory/"ready").unlink(missing_ok=True)
-                shutdown()
-                log.close()
-                if not normal_mode:save_display(*new)
-                restart.unlink(missing_ok=True)
-                relaunch()
-        if hide.exists():
-            hide.unlink(missing_ok=True)
-            hide_viewer()
-        if show.exists():
-            show.unlink(missing_ok=True)
-
-            win.show()
-            win.deiconify()
-            win.present()
-            print("Viewer presented",flush=True)
-        if stopped: return True
-        if proc.poll() is not None:
-            failed.append("Session ended. See "+log.name)
-            Gtk.main_quit(); return False
         if not q.empty():
             buf=q.get()
             if isinstance(buf,Exception):
@@ -655,16 +628,17 @@ def gui():
             last_frame=time.monotonic()
             #%special
             phase=note[1:] if mode=="start" and note.startswith("\x03") else ""
-            if phase and not setup_mask.get_visible():release()
-            setup_mask.set_visible(bool(phase))
-            side.set_sensitive(not phase)
-            keybar.set_sensitive(not phase)
-            if phase:
-                failed_setup=phase.startswith("Failed")
-                setup_title.set_text("Setup failed" if failed_setup else "Running setup")
-                setup_phase.set_text(phase)
-                setup_bar.set_visible(not failed_setup)
-                if not failed_setup:setup_bar.pulse()
+            if phase!=setup_phase_text:
+                if phase and not setup_phase_text:release()
+                setup_phase_text=phase
+                setup_mask.set_visible(bool(phase))
+                side.set_sensitive(not phase)
+                if phase:
+                    failed_setup=phase.startswith("Failed")
+                    setup_title.set_text("Setup failed" if failed_setup else "Running setup")
+                    setup_phase.set_text(phase)
+                    setup_bar.set_visible(not failed_setup)
+            if phase:pass
             elif mode=="start" and managed and note=="\x04":
                 if not login_hint_shown:mark_pending(directory)
             elif mode=="start" and note.startswith("\x01"):
@@ -703,13 +677,6 @@ def gui():
             pending=False
             active=True
         visible=viewer_visible()
-        if visible:update()
-        #%special
-        if (visible and win.is_active() and mode=="start" and managed and not login_hint_shown
-                and is_pending(directory)):
-            release()
-            login_hint_shown=quick_login_notice(win,directory)
-        #%end
         if not pending:
             capture_pending=managed and (not active or preview.waiting)
             #%special
@@ -721,6 +688,73 @@ def gui():
                 #%end
                 send("frame")
                 pending=True
+        return True
+    def frame_tick():
+        nonlocal frame_source
+        started=time.monotonic()
+        frame_source=0
+        if not stopped and not collapsed and viewer_visible() and capture():
+            # GLib repeats relative to callback completion. Account for scaling
+            # time without trying to catch up after an overloaded frame.
+            delay=max(4,math.ceil(1000*(1/30-(time.monotonic()-started))))
+            frame_source=GLib.timeout_add(delay,frame_tick,priority=GLib.PRIORITY_DEFAULT_IDLE)
+        return False
+
+    def refresh():
+        nonlocal frame_source
+        #%special
+        nonlocal login_hint_shown
+        #%end
+        if stop.exists(): Gtk.main_quit(); return False
+        restart=directory/"restart-request"
+        if managed and mode=="start" and restart.exists():
+            try:
+                new=resolution.decode(restart.read_bytes().decode("ascii"))
+            except ValueError:
+                restart.unlink(missing_ok=True)
+            else:
+                release()
+                #%special
+                login.cancel()
+                #%end
+                (directory/"ready").unlink(missing_ok=True)
+                shutdown()
+                log.close()
+                if not normal_mode:save_display(*new)
+                restart.unlink(missing_ok=True)
+                relaunch()
+        if hide.exists():
+            hide.unlink(missing_ok=True)
+            hide_viewer()
+        if show.exists():
+            show.unlink(missing_ok=True)
+
+            win.show()
+            win.deiconify()
+            win.present()
+            print("Viewer presented",flush=True)
+        if stopped: return True
+        if proc.poll() is not None:
+            failed.append("Session ended. See "+log.name)
+            Gtk.main_quit(); return False
+        visible=viewer_visible()
+        if visible:update()
+        #%special
+        if visible and setup_phase_text and not setup_phase_text.startswith("Failed"):setup_bar.pulse()
+        if (visible and win.is_active() and mode=="start" and managed and not login_hint_shown
+                and is_pending(directory)):
+            release()
+            login_hint_shown=quick_login_notice(win,directory)
+        #%end
+        if visible and not collapsed:
+            if not frame_source:
+                # One request at a time. Slow captures naturally skip ticks.
+                frame_source=GLib.timeout_add(33,frame_tick,priority=GLib.PRIORITY_DEFAULT_IDLE)
+        else:
+            if frame_source:
+                GLib.source_remove(frame_source)
+                frame_source=0
+            if not capture():return False
         return True
     GLib.timeout_add(90,refresh)
     if managed and os.getenv("RI_VIEW")=="hidden":
