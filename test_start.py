@@ -86,3 +86,40 @@ with patch.object(ui,"read_rows",return_value=rows),patch.object(ui,"belongs",re
     d.advance()
     fn.handle.assert_called_once_with(1,"tap",13)
 print("PASS library persistence, identity checks, stale focus, ambiguity, timeout, cancellation, replacement and single delivery")
+
+# Exercise the actual viewer refresh callback without starting a desktop.
+import ast, time
+from types import SimpleNamespace as NS
+viewer_source=Path(__file__).resolve().parent/"app/src/viewer.py"
+tree=ast.parse(viewer_source.read_text())
+callbacks=[node for node in ast.walk(tree) if isinstance(node,ast.FunctionDef)
+           and node.name in ("viewer_visible","refresh")]
+assert len(callbacks)==2
+for node in callbacks:
+    node.body=[ast.copy_location(ast.Global(line.names),line) if isinstance(line,ast.Nonlocal) else line for line in node.body]
+probe=compile(ast.Module(body=callbacks,type_ignores=[]),str(viewer_source),"exec")
+class Absent:
+    def exists(self):return False
+sent=[]
+updates=[]
+preview=NS(waiting=False)
+window=NS(mapped=False,iconified=False)
+window.get_mapped=lambda:window.mapped
+window.get_window=lambda:NS(get_state=lambda:int(window.iconified))
+state=dict(win=window,Gdk=NS(WindowState=NS(ICONIFIED=1)),stop=Absent(),hide=Absent(),show=Absent(),
+           directory=Path("/invalid-viewer-fixture"),mode="start",stopped=False,
+           proc=NS(poll=lambda:None),q=NS(empty=lambda:True),preview=preview,
+           managed=True,active=True,pending=False,collapsed=False,time=time,last_frame=0,
+           update=lambda:updates.append(1),send=sent.append)
+exec(probe,state)
+for _ in range(120):assert state["refresh"]()
+assert not sent and not updates
+window.mapped=window.iconified=True
+for _ in range(120):assert state["refresh"]()
+assert not sent and not updates
+preview.waiting=True
+assert state["refresh"]() and sent==["frame"] and not updates
+assert state["refresh"]() and sent==["frame"]
+window.iconified=preview.waiting=state["pending"]=False
+assert state["refresh"]() and sent==["frame","frame"] and updates==[1]
+print("PASS 240 invisible ticks skip widget work; hidden thumbnail and visible refresh still request frames")

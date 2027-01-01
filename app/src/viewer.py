@@ -527,6 +527,9 @@ def gui():
             return True
         GLib.timeout_add(600,match_tick)
     #%end
+    def viewer_visible():
+        return win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED
+
     def refresh():
         nonlocal active,pending,target,last_frame,focused,tracked,has_clip
         if stop.exists(): Gtk.main_quit(); return False
@@ -594,7 +597,7 @@ def gui():
             elif mode=="start": feedback(note)
             #%generic if mode=="start": feedback(note)
             #%end
-            render=not collapsed and win.get_mapped()
+            render=not collapsed and viewer_visible()
             if managed and not active: (directory/"ready").touch()
             if render or (managed and preview.waiting):
                 pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
@@ -606,8 +609,8 @@ def gui():
                 pic.set_from_pixbuf(pix)
             pending=False
             active=True
-        update()
-        visible=win.get_mapped() and not win.get_window().get_state() & Gdk.WindowState.ICONIFIED
+        visible=viewer_visible()
+        if visible:update()
         if not pending:
             if (managed and (not active or preview.waiting)) or (visible and (not collapsed or time.monotonic()-last_frame>.20)):
                 send("frame")
