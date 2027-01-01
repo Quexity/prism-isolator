@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.12-experimental
+# Prism Isolator 2.2.13-experimental
+
+Toolbar F-keys use one press and release. Session hotkeys direct a toolbar tap to a single verified Revolution window when available, including while the game has focus. Ambiguous targets require choosing the app explicitly. Focus is restored after delivery when safe. Physical shortcut handling is unchanged. Live macro acknowledgement is still to be tested.
+
+## Previous experimental release 2.2.12
 
 The visible viewer targets about 30 frames per second. Frame capture uses a single outstanding request and slows down when the system cannot keep up. Sidebar and status updates retain their slower cadence. Hidden or minimized viewers keep on-demand previews without a high-rate capture loop. The Cordial game FPS target and game FPS readings are unchanged.
 

@@ -391,9 +391,11 @@ class Tasks:
                 return
             time.sleep(.15)
         self.report("No visible window yet for "+row["name"])
-    def route_key(self,key,number,previous,fn):
+    def route_key(self,key,number,previous,fn,dashboard):
         """Activate one tracked private window, send a real XTEST tap, restore focus."""
-        if key not in read_rows(ROOT) or not self.running.get(key) or self.running[key].poll() is not None:
+        rows=read_rows(ROOT)
+        child=self.running.get(key)
+        if key not in rows or child is None or child.poll() is not None:
             self.report("Open the selected shortcut app first")
             return
         allowed=self.ids.get(key,set()) & windows()
@@ -418,6 +420,23 @@ class Tasks:
                     info=sp.check_output(["xprop","-id",str(w),"_NET_WM_STATE","_NET_WM_WINDOW_TYPE"],timeout=1)
                     modalities[w]="modal" if b"_NET_WM_STATE_MODAL" in info else ("main" if b"_NET_WM_WINDOW_TYPE_NORMAL" in info else "other")
                 allowed={w for w,k in modalities.items() if k==("modal" if "modal" in modalities.values() else "main")}
+        #%special
+        revolution=approved_revolution(rows[key])
+        if revolution:
+            from client_port import current_caller, verified
+
+            def verify_window(wid):
+                try:
+                    live=read_rows(ROOT)
+                    return (self.running.get(key) is child and approved_revolution(live.get(key,{}))
+                            and current_caller(self,live,child)
+                            and bool(dashboard.b.client(wid))
+                            and verified(dashboard.pid(wid),child,REV,live[key]["commit"]))
+                except (OSError,KeyError,ValueError,RuntimeError,TypeError):
+                    return False
+
+            allowed={wid for wid in allowed if verify_window(wid)}
+        #%end
         if not allowed or (len(allowed)>1 and previous not in allowed):
             self.report("No unique shortcut window. Focus the app manually.")
             return
@@ -434,7 +453,17 @@ class Tasks:
                 if not activate(target): return
                 time.sleep(.08)
             if fn.target()!=target: return
-            fn.handle(number,"tap",target)
+            #%special
+            if revolution and not verify_window(target):
+                self.report("Revolution ownership changed. Shortcut not sent.")
+                return
+            #%end
+            delivered=fn.handle(number,"tap",target)
+            #%special
+            if revolution:
+                if delivered:emit(key,f"Private Revolution F{number} press and release sent once.")
+                else:self.report("Revolution focus or key state changed. Shortcut not sent.")
+            #%end
             fn.x.XSync(fn.d,0)
             time.sleep(.05)
         finally:

@@ -181,3 +181,25 @@ with patch.object(ui,"read_rows",return_value=catalogue) as reads,patch.object(s
     snapshot.snapshot(io.BytesIO())
     assert fallback.call_count==1 and not snapshot.bundled
 print("PASS session snapshot reads once, sends matching icon bytes and skips unopened apps")
+
+# Run the actual toolbar callback with the game, Revolution, and an ambiguous selection.
+toolbar=next(node for node in ast.walk(tree) if isinstance(node,ast.FunctionDef) and node.name=="toolbar_tap")
+env=dict(available=lambda:True,route=NS(get_active_id=lambda:"session"),focused="game",
+         feedback=NS(records={"macro":1,"game":2},rows={"macro":{"approved":True},"game":{}}),
+         approved_revolution=lambda row:row.get("approved"),target=42,send=sent.append,
+         notify=updates.append,tap=lambda _,number:sent.append(f"fallback {number}"))
+exec(compile(ast.Module(body=[toolbar],type_ignores=[]),str(viewer_source),"exec"),env)
+sent.clear()
+for number in (1,2,3):env["toolbar_tap"](None,number)
+assert sent==["target macro 1 42","target macro 2 42","target macro 3 42"]
+env["feedback"].records["other"]=3
+env["feedback"].rows["other"]={"approved":True}
+env["toolbar_tap"](None,3)
+assert len(sent)==3 and "Select the Revolution window" in updates[-1]
+env["focused"]="macro"
+env["toolbar_tap"](None,3)
+assert sent[-1]=="target macro 3 42" and len(sent)==4
+env["available"]=lambda:False
+env["toolbar_tap"](None,3)
+assert len(sent)==4
+print("PASS actual toolbar callback sends once, refuses ambiguity, and respects viewer readiness")

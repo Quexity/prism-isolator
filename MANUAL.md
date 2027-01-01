@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.12-experimental manual
+# Prism Isolator 2.2.13-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.12-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.12-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.13-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.13-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -120,13 +120,13 @@ Verified with an offline hotfix5 client and mock browser. Actual Discord and Pat
 
 ## Function keys
 
-To change a binding, focus Revolution, open Settings → Macro → Hotkeys and start recording. With Session hotkeys selected, press and release the function key or click its toolbar button. The focused verified app now gets normal key-down and key-up events. Check that the recording indicator clears and the button shows the new binding. When a different app has focus, session shortcuts retain their protected route.
+To change a binding, focus Revolution, open Settings → Macro → Hotkeys and start recording. With Session hotkeys selected, press and release the function key or click its toolbar button. The focused verified app now gets normal key-down and key-up events. Check that the recording indicator clears and the button shows the new binding. When a different app has focus, physical shortcuts retain their protected route. Toolbar taps prefer a verified Revolution window.
 
 For Revolution, open the imported app, then choose **To Revolution Macro** (or the name you assigned it) in the Function keys dropdown. This preference is saved in the session. Leave the private game focused. The viewer briefly activates the tracked private app, sends a genuine XTEST press and release and returns to the previous private window if the destination still holds focus. The toolbar and physical F1–F12 with control enabled use the same target. An unavailable or ambiguous window is refused. Other private X11 global listeners can observe shortcuts. This does not register shortcuts outside the viewer.
 
 
 
-**Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar, or enable control for physical keys. Each tap produces a single press and release on the private X server. A temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
+**Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar to briefly focus a single verified Revolution window and send one press and release. If multiple Revolution windows are eligible, choose the app explicitly. For physical keys with Control enabled, a temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
 
 Revolution uses its private X11 XTEST hotkey option with evdev off. On the tested official hotfix5 build the defaults are F1 Start, F2 Pause and F3 Stop. Start and Stop have been exercised with the private viewer. Check your own configured bindings. F1–F12 require active private focus. Modified chords other than Num Lock and Caps Lock are suppressed in Session hotkeys. Desktop shortcuts and Fn-lock may prevent physical key delivery.
 

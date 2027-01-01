@@ -147,7 +147,7 @@ try:
             transfer(args)
             del args,line
         elif cmd=="target" and mode=="start" and len(args)==3:
-            try: tasks.route_key(args[0],int(args[1]),int(args[2]),fn)
+            try: tasks.route_key(args[0],int(args[1]),int(args[2]),fn,dashboard)
             except Exception: tasks.report("Could not route shortcut to that app")
         elif cmd=="hotkey" and len(args)==2 and mode in ("start","demo"):
             fn.shortcut(int(args[0]),int(args[1]))

@@ -292,58 +292,22 @@ def gui():
         #%end
         return choice=="focus"
     #%special
-    repeat_marker=directory.parent/"toolbar-single-tap"
-    repeat=Gtk.CheckButton(label="Double-tap Revolution F-keys")
-    repeat.set_active(not repeat_marker.exists())
-    repeat.set_tooltip_text("Toolbar only, when Revolution is selected or already focused in Session hotkeys. "
-                            "If Revolution recognises both taps, a toggle may run twice.")
-    retry=0
-
-    def cancel_repeat(*_):
-        nonlocal retry
-        if retry:
-            GLib.source_remove(retry)
-            retry=0
-
-    def repeat_changed(button):
-        cancel_repeat()
-        try:
-            if button.get_active():repeat_marker.unlink(missing_ok=True)
-            else:ss.atomic(repeat_marker,"1")
-        except OSError:notify("Could not save toolbar tap preference")
-
-    if mode=="start":
-        if not normal_mode:side.add(repeat)
-        repeat.connect("toggled",repeat_changed)
-        route.connect("changed",cancel_repeat)
-        win.connect("destroy",cancel_repeat)
-        win.connect("notify::is-active",cancel_repeat)
-        win.connect("unmap",cancel_repeat)
-
-    def revolution_route():
-        selected=route.get_active_id()
-        key=focused if selected=="session" else selected
-        if (mode=="start" and key in feedback.records and
-                approved_revolution(feedback.rows.get(key,{}))):
-            return key
-
     def toolbar_tap(button,number):
-        nonlocal retry
-        cancel_repeat()
-        key=revolution_route()
-        initial=(route.get_active_id(),target)
+        if not available():return
+        selected=route.get_active_id()
+        if selected=="session":
+            candidates=[key for key in feedback.records if approved_revolution(feedback.rows.get(key,{}))]
+            if focused in candidates:
+                selected=focused
+            elif len(candidates)==1:
+                selected=candidates[0]
+            elif candidates:
+                notify("Select the Revolution window to send the shortcut")
+                return
+            if selected!="session":
+                send(f"target {selected} {number} {target}")
+                return
         tap(button,number)
-        if not (available() and repeat.get_active() and key):return
-
-        def second():
-            nonlocal retry
-            retry=0
-            if (available() and repeat.get_active() and initial==(route.get_active_id(),target)
-                    and revolution_route()==key):
-                tap(button,number)
-            return False
-
-        retry=GLib.timeout_add(400,second)
     #%end
     def tap(b,number):
         if available():
