@@ -31,7 +31,8 @@ def decode(data):
 import os
 
 class Apps:
-    def __init__(self,box,registry,send,notify):
+    def __init__(self,box,registry,send,notify,normal_mode=False):
+        self.normal_mode=normal_mode
         self.registry=registry
         self.send=send
         self.notify=notify
@@ -67,6 +68,11 @@ class Apps:
     def reload(self):
         self.stamp=self.registry.stamp()
         self.rows=self.registry.rows()
+        #%special
+        if self.normal_mode:
+            from catalog import sober_entry
+            self.rows={k:r for k,r in self.rows.items() if not sober_entry(k,r)}
+        #%end
         self.names={k:r["name"] for k,r in self.rows.items()}
         self.rebuild()
     def enabled(self):

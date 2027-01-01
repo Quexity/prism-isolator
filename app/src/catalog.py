@@ -15,6 +15,9 @@ def pinned_cordial(row):
 def approved(row):
     return pinned_cordial(row) and row.get("private_network") is True
 
+def sober_entry(key,row):
+    return key=="sober" or row.get("ref","").split("/")[1:2]==[SOBER]
+
 def set_sober(root,enabled):
     marker=root/"sober-disabled"
     if enabled:marker.unlink(missing_ok=True)
@@ -90,6 +93,10 @@ def read_rows(root,prefs=None,fresh=False,include_removed=False):
     if not include_removed and (root/"sober-disabled").exists():rows.pop("sober",None)
     #%end
     if not include_removed:rows={k:r for k,r in rows.items() if not r.get("removed")}
+    #%special
+    if root==Path("/catalog") and os.getenv("RI_NORMAL")=="1":
+        rows={k:r for k,r in rows.items() if not sober_entry(k,r)}
+    #%end
     if prefs:
         file=prefs/"apps.json"
         settings=json.loads(file.read_text()) if file.exists() else {}

@@ -9,6 +9,10 @@ def choice(prefs):
     except (OSError,UnicodeError):return "none"
     return value if re.fullmatch("sober|[a-f0-9]{32}",value) else "none"
 
+def effective_client(prefs,rows,normal=False):
+    if not normal:return choice(prefs)
+    return next((key for key,row in sorted(rows.items()) if approved(row)),"none")
+
 def autoplay(prefs,key,setting="cordial-play"):
     """Bind consent to the selected registration in this session only."""
     if not prefs or not re.fullmatch("[a-f0-9]{32}",key):return False
@@ -36,6 +40,7 @@ def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=Fals
     pick=Gtk.ComboBoxText()
     side.add(pick)
     pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
+    if normal_mode:pick.set_tooltip_text("Normal uses Cordial. Import and approve it in Manager → App library, then restart.")
     setup=Gtk.Button(label="Prepare Roblox in Cordial")
     setup.set_no_show_all(True)
     setup.set_tooltip_text("Set up an empty Roblox store for this session. Existing builds stay in place.")
@@ -84,6 +89,7 @@ def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=Fals
         if stamp==last[0]:return
         last[0]=stamp
         items=available(registry,scope)
+        if normal_mode:items={k:v for k,v in items.items() if k==current}
         play.set_visible(bool(not normal_mode and registry.prefs and current!="sober" and current in items))
         setup.set_visible(prepare is not None and current!="sober" and current in items)
         private.set_visible(play.get_visible())
@@ -91,14 +97,14 @@ def attach(win,side,registry,current,scope,restart,prepare=None,normal_mode=Fals
         with pick.handler_block(handler):
             pick.remove_all()
             if current not in items:
-                pick.append(current,"Sober · unavailable" if current=="sober" else "Client unavailable")
+                pick.append(current,"Cordial · setup required" if normal_mode else "Sober · unavailable" if current=="sober" else "Client unavailable")
             for k,v in items.items():pick.append(k,v)
             pick.set_active_id(current)
             pick.set_sensitive(any(k!=current for k in items))
     def change(_):
         key=pick.get_active_id()
         with pick.handler_block(handler):pick.set_active_id(current)
-        if key==current or key not in available(registry,scope):return
+        if normal_mode or key==current or key not in available(registry,scope):return
         alt=key!="sober"
         d=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.NONE,text="Restart this session with "+("Cordial" if alt else "Sober")+"?")

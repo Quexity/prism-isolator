@@ -1,6 +1,6 @@
-# Prism Isolator 2.1.12-experimental
+# Prism Isolator 2.1.13-experimental
 
-A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
+A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
 ## Install
 
@@ -8,12 +8,12 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.12-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.12-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.13-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.13-experimental-Revolution.sh
 
 ## Optional clients
 
-Sober is the default for new and existing profiles. **App library → Enable Sober for all sessions** controls availability. Disabling preserves the installation, data and running windows. Stop and restart existing sessions to remove mounts and apply changes fully. Re-enable after installing stable Sober and restore its library entry if removed. Use `--without-sober` to persist a disabled preference.
+Normal uses approved Cordial. Dev retains its saved client selection and defaults to Sober when no Dev choice is saved. **App library → Enable Sober for all sessions** controls availability. Disabling preserves the installation, data and running windows. Stop and restart existing sessions to remove mounts and apply changes fully. Re-enable after installing stable Sober and restore its library entry if removed. Use `--without-sober` to persist a disabled preference.
 
 **Cordial experimental** is optional. Install fresh and Update offer [Cordial 0.37.8](https://github.com/luohoa97/cordial/releases/tag/v0.37.8) when missing. Install GNOME Platform 50 first. Choose **Download and approve** to permit private session outbound network and GPU rendering for this registered app. This checks the official x86_64 bundle SHA-256 `fab66be86350c1b9bb9d7d7ab921d546e131026eb26cc2fe2c010575cda0cdee`, deployment commit and normal user policy. No automatic game download. Later leaves the choice open. Skip future offers or `--skip-cordial` persists an opt-out. Retry with `--upgrade --offer-cordial`. A missing UI skips the offer. You can also import manually. Select the existing registration in App library to approve or revoke access in place. Close existing windows to end their access. Other imports stay offline.
 
@@ -61,7 +61,7 @@ The confirmation flag never approves system package changes or other separate co
 
 The original standalone project can stay on disk. Existing private data and the project folder are retained.
 
-The app menu entry is **Prism Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. The launcher checks that normal Sober isn't already running. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
+The app menu entry is **Prism Isolator**. The Revolution edition retains the existing `~/.local/bin/revolution-isolated` command for compatibility. Its data and menu ID are separate from the standard edition. Open it to manage your sessions. It launches no apps until you press Start. **Default** uses your existing private profile and original registration list in place. No copies or resets are required. The optional spinning gears demo uses the Default slot. When Dev selects Sober, the launcher checks for a conflicting Sober instance. You may have to sign in inside this separate profile. Never enter credentials into an untrusted guest.
 
 ## Copy diagnostics
 

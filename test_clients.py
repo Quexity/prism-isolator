@@ -460,3 +460,20 @@ with tempfile.TemporaryDirectory() as td:
     except OSError:pass
     else:raise AssertionError("followed a linked flags document")
 print("PASS Cordial FPS validation, owner-only merge, original preservation and symlink refusal")
+
+from client_menu import effective_client
+with tempfile.TemporaryDirectory() as td:
+    prefs=Path(td)
+    saved=prefs/"client"
+    saved.write_text("sober")
+    key="9"*32
+    approved_client=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True)
+    assert effective_client(prefs,{"sober":{}},True)=="none"
+    assert effective_client(prefs,{key:dict(approved_client,private_network=False)},True)=="none"
+    assert effective_client(prefs,{key:approved_client,"sober":{}},True)==key
+    assert effective_client(prefs,{key:approved_client,"sober":{}},False)=="sober"
+    assert saved.read_text()=="sober"
+    assert catalog.sober_entry("sober",{})
+    assert catalog.sober_entry(key,{"ref":"app/org.vinegarhq.Sober/x86_64/stable"})
+    assert not catalog.sober_entry(key,approved_client)
+print("PASS Normal Cordial selection, missing approval and saved Dev choice")

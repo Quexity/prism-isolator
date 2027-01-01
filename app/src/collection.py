@@ -27,6 +27,17 @@ def manage(parent):
     bar=Gtk.Box(spacing=6)
     body.add(bar)
     registry=Registry(ss.STATE/"catalog",ss.options(ss.DEFAULT))
+    def visible_rows(rows):
+        #%special
+        if ss.normal_mode():
+            from catalog import sober_entry
+            return {k:r for k,r in rows.items() if not sober_entry(k,r)}
+        #%end
+        return rows
+    #%special
+    if ss.normal_mode():
+        body.add(Gtk.Label(label="Normal uses approved Cordial. Import or approve it here, then restart the session.",xalign=0,wrap=True))
+    #%end
     def select(widget):
         key=widget.get_active_id()
         registry.prefs=ss.options(key)
@@ -74,11 +85,11 @@ def manage(parent):
     def reload(key=None):
         names.clear()
         choose.get_model().clear()
-        for k,row in registry.rows().items():
+        for k,row in visible_rows(registry.rows()).items():
             names[k]=row["name"]
             append_icon(choose,registry,k,row,"  •" if row["auto"] else "")
         if not key or not choose.set_active_id(key): choose.set_active(0)
-        restore_button.set_sensitive(bool(registry.archived()))
+        restore_button.set_sensitive(bool(visible_rows(registry.archived())))
     def edit():
         key=choose.get_active_id()
         row=registry.rows()[key]
@@ -113,7 +124,7 @@ def manage(parent):
             registry.remove(key);reload()
     remove_button=button(bar,"Remove from library",remove)
     def restore():
-        removed=registry.archived()
+        removed=visible_rows(registry.archived())
         if not removed:return
         d,b=dialog("Restore app","Restore")
         text(b,"Restore this app to all sessions with its saved settings, including startup preferences. Nothing opens now.")
@@ -145,7 +156,7 @@ def manage(parent):
             with button.handler_block(handler):button.set_active(not enabled)
             error(e)
     handler=toggle.connect("toggled",switch_sober)
-    body.add(toggle)
+    if not ss.normal_mode():body.add(toggle)
     def permissions():
         from catalog import CORDIAL_REF
         key=choose.get_active_id()

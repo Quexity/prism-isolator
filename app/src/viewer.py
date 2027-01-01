@@ -44,23 +44,23 @@ if mode in ("status","stop"):
     print("Private viewer stopped")
     sys.exit(0)
 if not managed: stop.unlink(missing_ok=True)
+normal_mode=managed and mode=="start" and ss.normal_mode()
 if mode=="start":
-    #%special
-    from client_menu import choice
-    client=choice(ss.options(sid)) if managed else "sober"
-    #%end
     from catalog import Registry
     registry=Registry(Path(Path("state-path").read_text())/"catalog",
                       ss.options(sid) if managed else None, managed and sid!=ss.DEFAULT)
     #%special
-    has_sober="sober" in registry.rows() and sp.run([sys.executable,"-B","dependencies.py","sober"],
+    from client_menu import effective_client
+    client=effective_client(ss.options(sid),registry.rows(),normal_mode) if managed else "sober"
+    if normal_mode and client=="none":
+        print("Normal requires approved Cordial. Use Manager → App library, then restart.",flush=True)
+    has_sober=not normal_mode and "sober" in registry.rows() and sp.run([sys.executable,"-B","dependencies.py","sober"],
                        stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
     os.environ["RI_CLIENT"]="none" if client=="sober" and not has_sober else client
     if client=="sober" and has_sober and "org.vinegarhq.Sober" in sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines():
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
-normal_mode=managed and mode=="start" and ss.normal_mode()
 display,geometry=resolution.load(display_file)
 if normal_mode:
     import xvfb
@@ -234,7 +234,7 @@ def gui():
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)
         #%end
-        feedback=Apps(side,registry,send,notify)
+        feedback=Apps(side,registry,send,notify,normal_mode)
     side.add(Gtk.Separator())
     clipbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
     side.pack_end(clipbox,False,False,0)
