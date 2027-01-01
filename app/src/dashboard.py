@@ -4,7 +4,7 @@ import time,re,os,stat
 from PIL import Image
 from pathlib import Path
 #%special
-from catalog import read_rows, REV, approved_revolution
+from catalog import deployment, read_rows, REV, approved_revolution
 #%generic from catalog import read_rows
 #%end
 from ownership import belongs
@@ -146,7 +146,7 @@ class Dashboard:
             root=Path("/catalog")
             # The pinned bundle has a PNG icon even when its window has none.
             # Decode inside the guest, send only the same fixed-size raw pixels.
-            store=root/key/"store"
+            store=deployment(root,key,row)/"store"
             icon=(store/row["ref"]/commit/"files/share/icons/hicolor/128x128/apps"/(REV+".png")).resolve(strict=True)
             if icon.is_relative_to(store) and icon.is_file() and icon.stat().st_size<=2**20:
                 with Image.open(icon,formats=["PNG"]) as img:

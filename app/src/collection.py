@@ -199,7 +199,7 @@ def manage(parent):
     def revolution_label(*_):
         from catalog import REV_REF,TRUSTED,approved_revolution
         row=registry.rows().get(choose.get_active_id(),{})
-        rev_permission.set_visible(row.get("ref")==REV_REF and row.get("hash") not in TRUSTED)
+        rev_permission.set_visible(row.get("ref")==REV_REF and (row.get("hash") not in TRUSTED or row.get("official_generation")))
         rev_permission.set_label(("Revoke" if approved_revolution(row) else "Approve")+" Revolution integration…")
     choose.connect("changed",revolution_label)
     revolution_label()

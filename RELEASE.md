@@ -18,7 +18,7 @@ Install and Update offer missing native packages through the existing approval f
 
 The Revolution installer offers verified Cordial when it is missing. Existing registrations are retained, including ones you archived or revoked. Use `--skip-cordial` to skip this install. Native Nix retains its graphical first-launch offer.
 
-Manager Settings checks the official Revolution GitHub release once per manager start, in the background. It shows whether the matching digest is registered or manual import is needed. This version does not download or approve Revolution updates automatically. Keep using App library for imports and permission approval.
+Manager Settings checks the official Revolution GitHub release once per manager start, in the background. Use **Official Revolution update policy** to opt in once. Prism downloads and verifies the official Flatpak and your account policy before enabling the existing private integration permissions. Updates wait until all sessions are stopped. If deferred, close and reopen the manager after stopping them. The same app registration and preferences are retained. Unrecognized existing versions, revoked access and ambiguous registrations require review in App library. Turning off the policy stops future updates. Use App library to revoke existing access.
 
 ## Hidden viewer efficiency
 

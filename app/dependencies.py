@@ -145,22 +145,145 @@ def official_release():
     if len(data)>1048576:raise ValueError("Oversized GitHub response")
     return release_asset(json.loads(data))
 
-def official_release_status(registry):
-    """Called in a daemon thread. The subprocess timeout bounds the whole request."""
-    import json,subprocess,sys
+def release_rank(tag):
+    import re
+    match=re.fullmatch(r"v([0-9]{1,4})\.([0-9]{1,4})(?:\.([0-9]{1,4}))?([a-z])?(?:-hotfix([0-9]{1,4}))?",tag)
+    if not match:return None
+    major,minor,patch,letter,hotfix=match.groups()
+    return int(major),int(minor),int(patch or 0),letter or "",int(hotfix or 0)
+
+def download_revolution(tag,expected,path):
+    import hashlib,re
+    import urllib.request as http
+    from urllib.parse import urlsplit
+    if release_rank(tag) is None or not re.fullmatch("[a-f0-9]{64}",expected):
+        raise ValueError("Invalid official release identity")
+    class AssetRedirect(http.HTTPRedirectHandler):
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            url=urlsplit(newurl)
+            if url.scheme!="https" or url.netloc not in (
+                    "release-assets.githubusercontent.com","objects.githubusercontent.com"):
+                raise ValueError("Unexpected release download redirect")
+            return super().redirect_request(req,fp,code,msg,headers,newurl)
+    url="https://github.com/"+RELEASE_REPO+"/releases/download/"+tag+"/"+RELEASE_BUNDLE
+    checksum=hashlib.sha256()
+    total=0
+    with http.build_opener(AssetRedirect()).open(url,timeout=8) as response, path.open("xb") as out:
+        while data:=response.read(1024**2):
+            total+=len(data)
+            if total>256*1024**2:raise ValueError("Official bundle exceeds size limit")
+            checksum.update(data)
+            out.write(data)
+    if checksum.hexdigest()!=expected:raise ValueError("Official bundle digest mismatch")
+
+def official_updates(registry):
     try:
-        result=subprocess.run([sys.executable,"-IB",__file__,"--official-release"],stdin=subprocess.DEVNULL,
-                              capture_output=True,timeout=8,check=True)
+        with (registry.root/"official-updates").open("rb") as policy:
+            return policy.read(8)==b"allow"
+    except OSError:return False
+
+def set_official_updates(registry,allow):
+    import tempfile
+    with registry.locked():
+        with tempfile.NamedTemporaryFile("w",dir=registry.root,delete=False) as f:
+            f.write("allow" if allow else "off")
+        os.replace(f.name,registry.root/"official-updates")
+
+def official_target(rows,tag,digest):
+    """Return a stable key to replace, or refuse an ambiguous or older update."""
+    from catalog import REV,REV_REF,TRUSTED,approved_revolution,require
+    rank=release_rank(tag)
+    require(rank is not None,"Unknown official version ordering")
+    candidates=[(k,r) for k,r in rows.items() if r.get("ref","").split("/")[1:2]==[REV]]
+    if not candidates:return None,None
+    require(len(candidates)==1,"Multiple Revolution registrations. Resolve them in App library.")
+    key,row=candidates[0]
+    require(row.get("ref")==REV_REF and not row.get("removed") and not row.get("official_paused"),
+            "Existing Revolution registration is archived, incompatible or paused.")
+    if row.get("hash")==digest:return key,row
+    previous=release_rank(row.get("official_tag") or TRUSTED.get(row.get("hash"),""))
+    require(previous is not None and rank>previous and approved_revolution(row),
+            "Existing Revolution version or approval cannot be safely replaced.")
+    return key,row
+
+def update_official(registry,tag,digest,ss):
+    """Publish one generation by switching its catalogue row atomically."""
+    from pathlib import Path
+    import fcntl,tempfile,uuid,shutil
+    from catalog import REV_REF,read_rows,require,revolution_identity,approved_revolution
+    with (registry.root/".official-check.lock").open("a") as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return "Official Revolution update already checking"
+        with ss.transaction(),registry.locked():
+            require(official_updates(registry),"Official Revolution updates are off")
+            key,old=official_target(read_rows(registry.root,include_removed=True),tag,digest)
+            if old and old.get("hash")==digest:
+                require(approved_revolution(old),"Approve the existing manual registration first.")
+                if old.get("official_tag")==tag:return "Official Revolution "+tag+" is ready"
+            if any(ss.busy(k) for k in ss.listing()):
+                return "Official Revolution update deferred. Stop sessions, then reopen the manager."
+        with tempfile.TemporaryDirectory(dir=registry.root,prefix=".official-download-") as work:
+            path=Path(work)/RELEASE_BUNDLE
+            sp.run([sys.executable,"-IB",__file__,"--download-release",tag,digest,str(path)],
+                   stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL,check=True,timeout=150)
+            def confirmed(info):
+                return (info.get("ref")==REV_REF and info.get("arch")=="x86_64"
+                        and info.get("hash")==digest)
+            with registry.stage(path,"flatpak",confirmed,replace=True) as staged:
+                require(staged is not None,"Official bundle identity did not match")
+                item,info=staged
+                with ss.transaction(),registry.locked():
+                    require(official_updates(registry),"Official updates were turned off during verification")
+                    if any(ss.busy(k) for k in ss.listing()):
+                        return "Official Revolution update deferred. Stop sessions, then reopen the manager."
+                    rows=read_rows(registry.root,include_removed=True)
+                    current_key,current=official_target(rows,tag,digest)
+                    require(current_key==key and (current or {}).get("hash")== (old or {}).get("hash"),
+                            "Revolution registration changed during verification")
+                    if current:
+                        require(approved_revolution(current),"Revolution integration approval changed during verification.")
+                    generation=uuid.uuid4().hex
+                    location=registry.root/(".official-"+generation)
+                    # The old row and deployment remain valid until apps.json is replaced.
+                    item.rename(location)
+                    info.update(official_generation=generation,official_tag=tag,
+                                version=tag+" · "+info["commit"][:12],
+                                scope="Official Revolution · existing private network, GPU and integration access",
+                                revolution_approval=revolution_identity(info))
+                    if current:
+                        info.update({name:current[name] for name in ("name","auto","args") if name in current})
+                    rows[key or uuid.uuid4().hex]=info
+                    try:registry.save(rows)
+                    except Exception:
+                        shutil.rmtree(location,ignore_errors=True)
+                        raise
+        return "Official Revolution "+tag+" verified and ready"
+
+def official_release_status(registry,ss=None):
+    """Called in a daemon thread. The subprocess timeout bounds the whole request."""
+    import json
+    try:
+        result=sp.run([sys.executable,"-IB",__file__,"--official-release"],stdin=sp.DEVNULL,
+                      capture_output=True,timeout=8,check=True)
         tag,digest=json.loads(result.stdout)
-        from catalog import REV_REF
-        if any(row.get("ref")==REV_REF and row.get("hash")==digest for row in registry.rows().values()):
-            return "Official Revolution "+tag+" is registered"
-        return "Official Revolution "+tag+" · manual import"
-    except (OSError,ValueError,subprocess.SubprocessError):
+    except (OSError,ValueError,sp.SubprocessError):
         return "Official Revolution release check unavailable"
+    if ss is not None and official_updates(registry):
+        try:return update_official(registry,tag,digest,ss)
+        except (OSError,ValueError,RuntimeError,sp.SubprocessError):
+            return "Official Revolution setup paused or failed. Existing registration kept."
+    from catalog import REV_REF
+    if any(row.get("ref")==REV_REF and row.get("hash")==digest for row in registry.rows().values()):
+        return "Official Revolution "+tag+" is registered"
+    return "Official Revolution "+tag+" · automatic updates off"
 
 if __name__=="__main__":
     import sys
+    if len(sys.argv)==5 and sys.argv[1]=="--download-release":
+        from pathlib import Path
+        try:download_revolution(sys.argv[2],sys.argv[3],Path(sys.argv[4]))
+        except (OSError,ValueError):sys.exit(1)
+        sys.exit()
     if sys.argv[1:]==["--official-release"]:
         import json
         try:print(json.dumps(official_release()))

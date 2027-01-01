@@ -39,7 +39,7 @@ def revolution_identity(row):
     return {field:row.get(field) for field in ("ref","hash","commit")}
 
 def approved_revolution(row):
-    if row.get("ref")!=REV_REF or row.get("removed"):return False
+    if row.get("ref")!=REV_REF or row.get("removed") or row.get("official_paused"):return False
     if row.get("hash") in TRUSTED:return True
     return all(re.fullmatch("[0-9a-f]{64}",row.get(field) or "") for field in ("hash","commit")) and row.get("revolution_approval")==revolution_identity(row)
 #%end
@@ -51,6 +51,16 @@ def digest(path):
     with path.open("rb") as f:
         for block in iter(lambda:f.read(1024**2),b""): h.update(block)
     return h.hexdigest()
+def deployment(root,key,row):
+    #%special
+    generation=row.get("official_generation")
+    if generation is not None:
+        require(row.get("ref")==REV_REF and isinstance(generation,str)
+                and re.fullmatch(r"[a-f0-9]{32}",generation),"Invalid official deployment")
+        return root/(".official-"+generation)
+    #%end
+    return root/key
+
 def clean(s):
     return "".join(ch for ch in s if ch.isprintable())[:110]
 def box():
@@ -232,7 +242,7 @@ class Registry:
             require(re.fullmatch("[a-f0-9]{32}",key) and row.get("ref")==REV_REF
                     and not row.get("removed") and revolution_identity(row)==expected,"Registration changed or unavailable")
             if enabled:
-                item=self.root/key
+                item=deployment(self.root,key,row)
                 payload=item/"payload"
                 store=item/"store"
                 require(not any(p.is_symlink() for p in (item,payload,store)) and
@@ -241,8 +251,10 @@ class Registry:
                 require(isolated(cmd+["flatpak","info","--user","--show-commit",REV_REF]).decode().strip()==row["commit"],
                         "Private deployment verification failed")
                 row["revolution_approval"]=expected
+                row.pop("official_paused",None)
             else:
                 row.pop("revolution_approval",None)
+                if row.get("official_generation"):row["official_paused"]=True
             self.save(rows)
     def approve_client(self,key,enabled):
         with self.locked():
@@ -298,13 +310,17 @@ class Registry:
             name=base+" ("+str(n)+")"
         return name
     def add(self,path,kind,confirm):
+        with self.stage(path,kind,confirm) as staged:
+            if staged is None:return None
+            return self.register(uuid.uuid4().hex,*staged)
+    @contextmanager
+    def stage(self,path,kind,confirm,replace=False):
         src=Path(path)
         require(kind in SPEC and src.suffix.lower()==SPEC[kind].lower(),"Choose a "+SPEC.get(kind,"supported")+" file")
         require(src.is_file() and not src.is_symlink(),"Choose a regular file, not a link")
         if kind in ("deb","appimage"):
             tool={"deb":"dpkg-deb","appimage":"unsquashfs"}[kind]
             require(shutil.which(tool),"Install "+tool+" first (dpkg or squashfs-tools)")
-        key=uuid.uuid4().hex
         with tempfile.TemporaryDirectory(dir=self.root) as tmp:
             sub=Path(tmp)/"item"; sub.mkdir(mode=0o700)
             payload=sub/"payload"
@@ -325,7 +341,7 @@ class Registry:
             scope="Offline private X11 session · persistent private home"
             if kind=="flatpak":
                 ref=info["ref"]
-                require(not any(x.get("ref")==ref for x in self.rows().values()),"This app is already registered. Remove its entry to replace it.")
+                require(replace or not any(x.get("ref")==ref for x in self.rows().values()),"This app is already registered. Remove its entry to replace it.")
                 command=["flatpak","run","--user",ref]
                 scope="Private user Flatpak store · checks your account’s installation policy · no normal desktop entry"
                 #%special
@@ -347,7 +363,9 @@ class Registry:
             elif kind=="appimage": command=["/tmp/package/AppRun"]
             else: command=["python3","-I","-B","/payload"]
             info.update(command=command,scope=scope)
-            if not confirm(info): return None
+            if not confirm(info):
+                yield None
+                return
             if kind=="flatpak":
                 runtime=info["runtime"]
                 require(sp.run(["flatpak","info","--show-ref","runtime/"+runtime],capture_output=True).returncode==0,
@@ -367,7 +385,7 @@ class Registry:
                     runtimes=store/"runtime"
                     if runtimes.is_dir() and not runtimes.is_symlink(): runtimes.rmdir()
                     runtimes.symlink_to("/run/ri-user-runtimes")
-            return self.register(key,sub,info)
+            yield sub,info
     def folder(self,source,select,confirm):
         src=Path(source)
         key=uuid.uuid4().hex

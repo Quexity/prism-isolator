@@ -280,6 +280,8 @@ class Manager:
             box.add(self.automation_item)
             self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0)
             box.add(self.official_status)
+            self.official_button=button("Official Revolution update policy…",self.switch_official_updates)
+            box.add(self.official_button)
             #%end
             popover.add(box)
             box.show_all()
@@ -310,8 +312,45 @@ class Manager:
         content.pack_start(hint,False,False,0)
         self.refresh()
         win.show_all()
+        #%special
+        self.check_official_updates()
+        #%end
         GLib.timeout_add(650,self.refresh)
     #%special
+    def switch_official_updates(self):
+        from catalog import Registry
+        from dependencies import official_updates,set_official_updates
+        registry=Registry(ss.STATE/"catalog")
+        allow=not official_updates(registry)
+        detail=("Allow Prism to install or update the official nosyliam/revolution-macro Flatpak "
+                "after verifying its published SHA-256, private Flatpak deployment and account policy. "
+                "Approved releases get the existing private-session network, GPU and Revolution integration "
+                "access, including the scoped browser sign-in and launch routes. No broader host access. "
+                "Updates wait until all sessions are stopped.") if allow else (
+                "Stop future automatic installs and updates. To revoke existing integration access, use App library.")
+        if not self.confirm("Allow official Revolution updates?" if allow else "Disable official Revolution updates?",
+                            detail,"Allow verified releases" if allow else "Disable updates"):return
+        try:set_official_updates(registry,allow)
+        except (OSError,ValueError) as e:self.error(e);return
+        if allow:self.check_official_updates()
+        else:self.official_status.set_text("Automatic Revolution updates are off")
+
+    def check_official_updates(self):
+        if not ss.MULTI_SESSION or getattr(self,"official_check_running",False):return
+        self.official_check_running=True
+        self.official_status.set_text("Checking official Revolution release…")
+        def done(status):
+            self.official_check_running=False
+            self.official_status.set_text(status)
+            return False
+        def work():
+            from dependencies import official_release_status
+            from catalog import Registry
+            try:status=official_release_status(Registry(ss.STATE/"catalog"),ss)
+            except (OSError,ValueError,RuntimeError):status="Official Revolution setup unavailable"
+            GLib.idle_add(done,status)
+        threading.Thread(target=work,daemon=True).start()
+
     def switch_automation(self):
         allow=not ss.normal_automation()
         detail=("Allow selected approved Cordial to download and verify Roblox when its private store is empty, "
@@ -466,13 +505,4 @@ def run():
                 finally:dialog.destroy()
         #%end
         manager=Manager()
-        #%special
-        if ss.MULTI_SESSION:
-            def check_official_release():
-                from dependencies import official_release_status
-                from catalog import Registry
-                result=official_release_status(Registry(ss.STATE/"catalog"))
-                GLib.idle_add(manager.official_status.set_text,result)
-            threading.Thread(target=check_official_release,daemon=True).start()
-        #%end
         Gtk.main()

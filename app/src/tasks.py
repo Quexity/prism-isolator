@@ -3,8 +3,8 @@ import os, re, sys, time, threading, subprocess as sp, queue
 from pathlib import Path
 from diagnostics import emit
 #%special
-from catalog import read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, approved_revolution, approved
-#%generic from catalog import read_rows, digest, tree_hash, require, clean, box
+from catalog import deployment, read_rows, digest, tree_hash, require, clean, box, REV, CORDIAL_REF, approved_revolution, approved
+#%generic from catalog import deployment, read_rows, digest, tree_hash, require, clean, box
 #%end
 ROOT=Path("/catalog")
 #%special
@@ -91,7 +91,7 @@ def place_args(place,key,prefs):
 #%end
 
 def private_command(key,row):
-    item=ROOT/key
+    item=deployment(ROOT,key,row)
     raw=item/"payload"
     kind=row["kind"]
     #%special

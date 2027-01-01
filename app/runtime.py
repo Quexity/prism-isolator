@@ -155,7 +155,8 @@ def check(choice):
     return selected,missing
 def approve(command):
     print("Review:",shlex.join(command),flush=True)
-    if not sys.stdin.isatty() or input("Type INSTALL to continue, or press Enter to cancel: ")!="INSTALL":
+    if not sys.stdin.isatty():raise SystemExit("Missing system packages require consent in a terminal. Rerun the installer from a terminal to review the transaction.")
+    if input("Type INSTALL to continue, or press Enter to cancel: ")!="INSTALL":
         raise SystemExit("Cancelled without running that command.")
 def system(missing):
     m=manager()

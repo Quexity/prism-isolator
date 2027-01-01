@@ -515,3 +515,102 @@ with patch("subprocess.run",return_value=SimpleNamespace(stdout=catalog.json.dum
 with patch("subprocess.run",side_effect=OSError):
     assert official_release_status(reg).endswith("check unavailable")
 print("PASS official release metadata and safe network failure")
+
+from contextlib import contextmanager,nullcontext
+from dependencies import set_official_updates,update_official,official_target
+import fcntl
+with tempfile.TemporaryDirectory() as td:
+    root=Path(td)
+    reg=Registry(root/"catalog")
+    sessions=SimpleNamespace(transaction=nullcontext,listing=lambda:["default"],busy=MagicMock(return_value=False))
+    records={}
+    wrong_arch=False
+    revoke=False
+    race=False
+    @contextmanager
+    def stage(path,kind,confirm,replace):
+        token=path.parent
+        data=dict(kind=kind,ref=catalog.REV_REF,arch="aarch64" if wrong_arch else "x86_64",
+                  hash=records["digest"],commit=records["commit"],name="Revolution",auto=False)
+        if not confirm(data):
+            yield None
+            return
+        item=token/"verified"
+        item.mkdir()
+        (item/"payload").write_text(records["digest"])
+        if revoke:set_official_updates(reg,False)
+        if race:sessions.busy.return_value=True
+        yield item,data
+    def run(tag,symbol):
+        records.update(digest=symbol*64,commit="c"*64)
+        return update_official(reg,tag,records["digest"],sessions)
+    def rejected(tag,symbol):
+        try:run(tag,symbol)
+        except (ValueError,OSError):pass
+        else:raise AssertionError("Expected refusal")
+    def rows():
+        return {k:v for k,v in reg.rows().items() if v.get("ref")==catalog.REV_REF}
+    with patch.object(reg,"stage",side_effect=stage),patch("dependencies.sp.run") as download:
+        rejected("v0.9d-hotfix7","a")
+        download.assert_not_called()
+        set_official_updates(reg,True)
+        sessions.busy.return_value=True
+        assert "deferred" in run("v0.9d-hotfix7","a")
+        download.assert_not_called()
+        sessions.busy.return_value=False
+        with (reg.root/".official-check.lock").open("a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            assert "already checking" in run("v0.9d-hotfix7","a")
+        download.assert_not_called()
+        wrong_arch=True
+        rejected("v0.9d-hotfix7","a")
+        assert not rows()
+        wrong_arch=False
+        assert run("v0.9d-hotfix7","a").endswith("ready")
+        key,row=next(iter(rows().items()))
+        prior=catalog.deployment(reg.root,key,row)
+        assert catalog.approved_revolution(row) and prior.is_dir()
+        download.reset_mock()
+        assert run("v0.9d-hotfix7","a").endswith("ready")
+        download.assert_not_called()
+        custom=dict(row,name="Renamed",args=["fixture"],auto=True)
+        reg.update_settings(key,custom)
+        settings=root/"prefs"
+        settings.mkdir()
+        (settings/"apps.json").write_text(catalog.json.dumps({key:{"name":"Session override","auto":False}}))
+        saved_preferences=(settings/"apps.json").read_bytes()
+        with patch.object(reg,"save",side_effect=OSError):
+            rejected("v0.9d-hotfix8","b")
+        assert rows()=={key:custom} and prior.is_dir()
+        revoke=True
+        rejected("v0.9d-hotfix8","b")
+        assert rows()=={key:custom}
+        revoke=False
+        set_official_updates(reg,True)
+        race=True
+        assert "deferred" in run("v0.9d-hotfix8","b")
+        assert rows()=={key:custom}
+        race=False
+        sessions.busy.return_value=False
+        assert run("v0.9d-hotfix8","b").endswith("ready")
+        updated=rows()[key]
+        assert len(rows())==1 and updated["hash"]=="b"*64 and prior.is_dir()
+        assert (updated["name"],updated["args"],updated["auto"])==("Renamed",["fixture"],True)
+        assert (settings/"apps.json").read_bytes()==saved_preferences
+        assert Registry(reg.root,settings).rows()[key]["name"]=="Session override"
+        rejected("v0.9d-hotfix7","a")
+        reg.approve_revolution(key,catalog.revolution_identity(updated),False)
+        assert not catalog.approved_revolution(rows()[key])
+        rejected("v0.9d-hotfix9","d")
+print("PASS official first install, same-key update, rollback, ABI refusal, idle race, downgrade and revocation")
+
+from io import BytesIO
+from dependencies import download_revolution
+with tempfile.TemporaryDirectory() as td:
+    dest=Path(td)/"bundle"
+    fake_http=SimpleNamespace(open=lambda *args,**kwargs:BytesIO(b"altered bundle"))
+    with patch("urllib.request.build_opener",return_value=fake_http):
+        try:download_revolution("v0.9d-hotfix7","a"*64,dest)
+        except ValueError as e:assert "digest mismatch" in str(e)
+        else:raise AssertionError("Accepted corrupted download")
+print("PASS corrupted official bundle rejected")
