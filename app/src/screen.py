@@ -56,7 +56,9 @@ def reset():
     for b in buttons.copy(): send("button",b,False)
     x.XFlush(d)
 def frame(selected=""):
-    pic=ImageGrab.grab(xdisplay=":83").convert("RGB")
+    pic=ImageGrab.grab(xdisplay=":83")
+    if pic.mode!="RGB":
+        pic=pic.convert("RGB")
     if pic.size!=(W,H): raise RuntimeError("Unexpected desktop dimensions")
     a,b=c.c_ulong(),c.c_ulong()
     u,v,i,j,m=(c.c_int() for _ in range(5))
