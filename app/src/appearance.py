@@ -4,7 +4,7 @@ import json
 THEMES={"system":"System","light":"Light","dark":"Dark"}
 ACCENTS={"system":("System",None), "blue":("Ocean blue","#275eac"),
          "teal":("Forest teal","#206657"), "violet":("Muted violet","#654896")}
-DEFAULT=("system","system")
+DEFAULT=("dark","blue")
 
 
 def valid(theme,accent):
