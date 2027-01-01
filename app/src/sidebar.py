@@ -74,9 +74,8 @@ class Apps:
         self.stamp=self.registry.stamp()
         self.rows=self.registry.rows()
         #%special
-        if self.normal_mode:
-            from catalog import sober_entry
-            self.rows={k:r for k,r in self.rows.items() if not sober_entry(k,r)}
+        from catalog import sober_entry
+        self.rows={k:r for k,r in self.rows.items() if not sober_entry(k,r)}
         #%end
         self.names={k:r["name"] for k,r in self.rows.items()}
         self.rebuild()

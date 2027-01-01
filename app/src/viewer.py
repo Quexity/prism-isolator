@@ -51,14 +51,10 @@ if mode=="start":
                       ss.options(sid) if managed else None, managed and sid!=ss.DEFAULT)
     #%special
     from client_menu import effective_client
-    client=effective_client(ss.options(sid),registry.rows(),normal_mode) if managed else "sober"
-    if normal_mode and client=="none":
-        print("Normal requires approved Cordial. Use Manager → App library, then restart.",flush=True)
-    has_sober=not normal_mode and "sober" in registry.rows() and sp.run([sys.executable,"-B","dependencies.py","sober"],
-                       stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode==0
-    os.environ["RI_CLIENT"]="none" if client=="sober" and not has_sober else client
-    if client=="sober" and has_sober and "org.vinegarhq.Sober" in sp.check_output(["flatpak","ps","--columns=application"],text=True).splitlines():
-        sys.exit("Close your normal Sober session before using start. It was left untouched.")
+    client=effective_client(ss.options(sid),registry.rows(),normal_mode) if managed else "none"
+    if client=="none":
+        print("Approve Cordial in App library, then restart the session to use it.",flush=True)
+    os.environ["RI_CLIENT"]=client
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
 display,geometry=resolution.load(display_file)
@@ -241,8 +237,7 @@ def gui():
     if mode=="start":
         #%special
         from client_menu import attach
-        update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),normal_mode)
+        update_client=attach(win,side,registry,client,normal_mode)
         fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)
@@ -283,19 +278,7 @@ def gui():
     route.set_tooltip_text("Select an app to briefly focus its private window, send a key and return to the previous private window. Global listeners can also observe X11 events.")
     keybar.pack_start(route,False,False,0)
     #%special
-    from catalog import REV,approved_revolution
-    fresh=Gtk.CheckButton(label="Close Sober before next F1")
-    fresh.set_no_show_all(True)
-    fresh.set_can_focus(False)
-    fresh.set_tooltip_text("Use at the menu. Ask this session’s Sober to quit, wait for exit, then send F1 to Revolution once. Keep the viewer active.")
-    side.add(fresh)
-    def restart_key():
-        if mode!="start" or "sober" not in feedback.rows or "sober" not in feedback.records:return
-        for key,row in feedback.rows.items():
-            if (key in feedback.records and route.get_active_id() in ("session",key)
-                    and approved_revolution(row)):
-                return key
-    route.connect("changed",lambda *_:fresh.set_active(False))
+    from catalog import approved_revolution
     #%end
     def focused_keys():
         choice=route.get_active_id()
@@ -348,15 +331,14 @@ def gui():
         cancel_repeat()
         key=revolution_route()
         initial=(route.get_active_id(),target)
-        single_start=number==1 and fresh.get_active()
         tap(button,number)
-        if not (available() and repeat.get_active() and key and not single_start):return
+        if not (available() and repeat.get_active() and key):return
 
         def second():
             nonlocal retry
             retry=0
             if (available() and repeat.get_active() and initial==(route.get_active_id(),target)
-                    and revolution_route()==key and not (number==1 and fresh.get_active())):
+                    and revolution_route()==key):
                 tap(button,number)
             return False
 
@@ -364,14 +346,6 @@ def gui():
     #%end
     def tap(b,number):
         if available():
-            #%special
-            if number==1 and fresh.get_active():
-                fresh.set_active(False)
-                key=restart_key()
-                if key:send(f"fresh {key} {target}")
-                else:notify("F1 cancelled · app changed")
-                return
-            #%end
             if focused_keys(): send(f"fn {number} tap {target}")
             elif route.get_active_id()=="session": send(f"hotkey {number} {target}")
             elif route.get_active_id() in route_names: send(f"target {route.get_active_id()} {number} {target}")
@@ -452,9 +426,6 @@ def gui():
         nonlocal target,drag
         drag=None
         target=0
-        #%special
-        fresh.set_active(False)
-        #%end
         clipboard.cancel()
         keybar.set_sensitive(False)
         physical.clear()
@@ -481,10 +452,6 @@ def gui():
             update_client()
             rate=log.fps_text()
             if fps_label.get_text()!=rate:fps_label.set_text(rate)
-        can_restart=bool(restart_key())
-        fresh.set_visible(can_restart)
-        fresh.set_sensitive(enabled)
-        if not enabled or not can_restart:fresh.set_active(False)
         cancel_login.set_visible(login.current is not None)
         if login.current:
             remaining=max(0,int(login.current.deadline-time.monotonic()))
@@ -572,9 +539,6 @@ def gui():
                 if e.type==E.KEY_PRESS and code not in physical and available():
                     number=e.keyval-Gdk.KEY_F1+1
                     direct=focused_keys()
-                    #%special
-                    if number==1 and fresh.get_active():direct=False
-                    #%end
                     if not direct:
                         physical[code]=0
                         tap(None,number)
@@ -632,7 +596,7 @@ def gui():
     #%special
     # Keep window matching independent of frame capture when the viewer is hidden.
     from startup import read as startup_setting
-    if mode=="start" and (client not in ("sober","none") or managed and startup_setting(ss.options(sid)) is not None):
+    if mode=="start" and (client!="none" or managed and startup_setting(ss.options(sid)) is not None):
         def match_tick():
             if proc.poll() is not None:return False
             try:send("match")

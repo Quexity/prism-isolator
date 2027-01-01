@@ -1,6 +1,10 @@
-# Prism Isolator 2.2.4-experimental
+# Prism Isolator 2.2.5-experimental
 
 Linux x86_64 experimental release. Stop sessions and close Prism Manager before updating. The update preserves saved profiles.
+
+## Session client
+
+Normal and Dev use approved Cordial. The legacy client no longer appears in the new-session dialog, viewer, or app library, and saved legacy startup entries are ignored. Existing profiles, installed apps and Revolution’s private compatibility routes are retained.
 
 ## Appearance
 

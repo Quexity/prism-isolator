@@ -42,10 +42,10 @@ with tempfile.TemporaryDirectory() as td:
     a,b=home/"one",home/"two"
     for d in (a,b):d.mkdir()
     reg=Registry(cat,a)
-    assert choice(a)==choice(b)=="sober" and list(available(reg,True))==["sober"]
-    assert available(reg,False)=={}
+    assert choice(a)==choice(b)=="sober" and not available(reg)
+    assert available(reg)=={}
     set_sober(cat,False)
-    assert available(reg,True)=={}
+    assert available(reg)=={}
     key="a"*32
     row=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True,name="Client",auto=False)
     item=home/"item"
@@ -53,9 +53,9 @@ with tempfile.TemporaryDirectory() as td:
     (item/"payload").write_bytes(b"corrupt")
     reg.register(key,item,row)
     (a/"client").write_text(key)
-    assert choice(a)==key and choice(b)=="sober" and list(available(reg,False))==[key]
+    assert choice(a)==key and choice(b)=="sober" and list(available(reg))==[key]
     reg.approve_client(key,False)
-    assert not approved(reg.rows()[key]) and available(reg,True)=={}
+    assert not approved(reg.rows()[key]) and available(reg)=={}
     try:reg.approve_client(key,True)
     except ValueError:pass
     else:raise AssertionError("accepted changed bundle")
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as td:
     (a/"client").write_text("../../invalid")
     assert choice(a)=="none"
     set_sober(cat,True)
-    assert list(available(reg,True))==["sober"]
+    assert not available(reg)
     assert not (cat/"sober-disabled").exists()
     with patch("dependencies.download",side_effect=AssertionError):
         try:dependencies.setup_cordial(home)
@@ -517,7 +517,7 @@ with tempfile.TemporaryDirectory() as td:
     assert effective_client(prefs,{"sober":{}},True)=="none"
     assert effective_client(prefs,{key:dict(approved_client,private_network=False)},True)=="none"
     assert effective_client(prefs,{key:approved_client,"sober":{}},True)==key
-    assert effective_client(prefs,{key:approved_client,"sober":{}},False)=="sober"
+    assert effective_client(prefs,{key:approved_client,"sober":{}},False)==key
     assert saved.read_text()=="sober"
     assert catalog.sober_entry("sober",{})
     assert catalog.sober_entry(key,{"ref":"app/org.vinegarhq.Sober/x86_64/stable"})

@@ -44,14 +44,6 @@ def check(full):
         if not os.access(helper,os.X_OK): errors.append("Missing pasta network helper at "+helper)
         if not os.access("/dev/net/tun",os.R_OK|os.W_OK): errors.append("/dev/net/tun unavailable")
         if not shutil.which("flatpak"): errors.append("Missing flatpak")
-        #%special
-        elif (Path(Path("state-path").read_text())/"catalog/sober-disabled").exists() or (cmd=="doctor" and os.getenv("RI_SETUP_DISABLED")=="1"):
-            print("Sober disabled")
-        else:
-            from dependencies import sober_scope
-            try: print("Flathub Sober",sober_scope())
-            except RuntimeError: print("Sober unavailable. Install the stable Flathub application manually to use it.")
-        #%end
     if errors:
         message("Cannot start.\n"+"\n".join(errors)+"\nSee "+str(base/"README.md"))
         sys.exit(1)

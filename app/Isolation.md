@@ -31,7 +31,7 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 **Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
 
-The Revolution edition also captures available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
+The Revolution edition captures private app output and process status. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
 ## Local Flatpak import policy
 

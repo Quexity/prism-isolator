@@ -21,7 +21,7 @@ def flatpak():
     check(re.fullmatch(r"app/[A-Za-z_][\w-]*(?:\.[\w-]+){2,}/x86_64/[A-Za-z0-9_][\w.-]*",ref,re.ASCII),"An x86_64 application bundle is required")
     _,app,arch,branch=ref.split("/")
     #%special
-    check(app!="org.vinegarhq.Sober","Sober is managed through Flathub")
+    check(app!="org.vinegarhq.Sober","This legacy client is not supported for import")
     #%end
     commit=call(fp.flatpak_ref_get_commit,[P],S,obj).decode()
     check(re.fullmatch("[a-f0-9]{64}",commit),"No valid bundle commit")

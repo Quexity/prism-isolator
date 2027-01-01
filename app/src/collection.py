@@ -25,13 +25,12 @@ def library(win):
     registry=Registry(ss.STATE/"catalog",ss.options(ss.DEFAULT))
     def visible_rows(rows):
         #%special
-        if ss.normal_mode():
-            from catalog import sober_entry
-            return {k:r for k,r in rows.items() if not sober_entry(k,r)}
+        from catalog import sober_entry
+        return {k:r for k,r in rows.items() if not sober_entry(k,r)}
+        #%generic return rows
         #%end
-        return rows
     #%special
-    normal_notice=Gtk.Label(label="Normal uses approved Cordial. Import or approve it here, then restart the session.",xalign=0,wrap=True)
+    normal_notice=Gtk.Label(label="Sessions use approved Cordial. Import or approve it here, then restart the session.",xalign=0,wrap=True)
     normal_notice.set_no_show_all(True)
     body.add(normal_notice)
     #%end
@@ -136,25 +135,6 @@ def library(win):
         finally:d.destroy()
     restore_button=button(bar,"Restore…",restore)
     #%special
-    toggle=Gtk.CheckButton(label="Enable Sober for all sessions")
-    toggle.set_active(not (registry.root/"sober-disabled").exists())
-    toggle.set_tooltip_text("Keeps installed files, startup preferences and running windows. Restart the private session to apply all changes.")
-    def switch_sober(button):
-        from catalog import set_sober
-        enabled=button.get_active()
-        try:
-            if enabled:
-                from dependencies import sober_scope
-                sober_scope()
-            set_sober(registry.root,enabled)
-            reload()
-            report.set_text("Restart the private session to apply. Removed entries still require Restore.")
-        except Exception as e:
-            with button.handler_block(handler):button.set_active(not enabled)
-            error(e)
-    handler=toggle.connect("toggled",switch_sober)
-    toggle.set_no_show_all(True)
-    body.add(toggle)
     def permissions():
         from catalog import CORDIAL_REF
         key=choose.get_active_id()
@@ -183,7 +163,7 @@ def library(win):
         grant=not approved_revolution(row)
         action="Approve" if grant else "Revoke"
         detail=("Trust this exact imported bundle? Its official provenance has not been verified. "
-                "It can use private networking, GPU and private Sober data, and request scoped browser sign-in and client launch. "
+                "It can use private networking, GPU and private session data, and request scoped browser sign-in and client launch. "
                 "Ref: "+row["ref"]+"\nSHA-256: "+row["hash"]+"\nCommit: "+row["commit"]
                 if grant else "End every running session using this bundle to remove active permissions.")
         if ask(action+" Revolution integration",detail,action):
@@ -290,10 +270,7 @@ def library(win):
             for key,name in ss.listing().items():selector.append(key,name)
             if not chosen or not selector.set_active_id(chosen):selector.set_active_id(ss.DEFAULT)
         #%special
-        normal_notice.set_visible(ss.normal_mode())
-        toggle.set_visible(not ss.normal_mode())
-        with toggle.handler_block(handler):
-            toggle.set_active(not (registry.root/"sober-disabled").exists())
+        normal_notice.set_visible(True)
         #%end
         select(selector)
     return body,refresh,lambda:importing

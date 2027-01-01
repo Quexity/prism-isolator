@@ -130,7 +130,7 @@ def rename(key,name):
             atomic(POOL/"default-name" if key==DEFAULT else root(key)/"name",name)
 
 #%special
-def create(name,sober=True):
+def create(name,sober=False):
 #%generic def create(name):
 #%end
     if not MULTI_SESSION:raise ValueError(NOTICE)
@@ -143,7 +143,7 @@ def create(name,sober=True):
         private(logs(key))
         private(root(key)/"profile")
         #%special
-        atomic(options(key)/"apps.json",json.dumps({"sober":{"auto":bool(sober)}}))
+        atomic(options(key)/"apps.json","{}")
         #%generic atomic(options(key)/"apps.json","{}")
         #%end
         atomic(root(key)/"name",name)

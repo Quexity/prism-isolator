@@ -1,6 +1,6 @@
-# Prism Isolator 2.2.4-experimental
+# Prism Isolator 2.2.5-experimental
 
-A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
+A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
 The viewer’s **Open app** tab shows registered apps as icons. Hover to see an app’s name. In Normal, Ctrl+C and Ctrl+V sync desktop text while Control is on and a private app has focus. Dev retains the clipboard preference and manual buttons.
 
@@ -8,14 +8,13 @@ The viewer’s **Open app** tab shows registered apps as icons. Hover to see an 
 
 Normal is the default when no mode has been chosen. Stop all sessions to switch using **Settings → Mode**.
 
-Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
+Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.4-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.4-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.5-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.5-experimental-Revolution.sh
 
 ## Optional clients
 
-Normal uses approved Cordial. Dev retains its saved client selection and defaults to Sober when no Dev choice is saved. **App library → Enable Sober for all sessions** controls availability. Disabling preserves the installation, data and running windows. Stop and restart existing sessions to remove mounts and apply changes fully. Re-enable after installing stable Sober and restore its library entry if removed. Use `--without-sober` to persist a disabled preference.
 
 **Cordial** is included with the Revolution edition. Install fresh and Update download and register the verified [Cordial 0.37.8](https://github.com/luohoa97/cordial/releases/tag/v0.37.8) Flatpak when missing. Setup requires GNOME Platform 50 and checks the pinned x86_64 asset digest, deployment commit and account policy. The registration allows outbound networking only through the private session and GPU rendering. The installer does not download Roblox. Existing approved registrations are reused. Resolve archived, unapproved or ambiguous entries in App library. Use `--skip-cordial` to skip Cordial for one installer run.
 
@@ -25,15 +24,15 @@ The native Nix Revolution package completes the same setup when you open the gra
 
 **Sign-in privacy.** Prism keeps the host keyring and Secret portal inaccessible. Cordial 0.37.8’s Automatic setting can store sign-ins in a plain file readable by your Linux user. Protect the session directory and any backups. Choose keyring-only storage in Cordial if you prefer to sign in each time. Prism does not choose a storage mode or transfer account data.
 
-**Session client** in the viewer selects the target for this session's supported Revolution requests. A change asks to restart the private session and closes its apps. Cancel leaves the existing session alone. A missing or revoked target never switches silently. The alternative uses a private Revolution-only launcher for the known xdg-open and flatpak-spawn forms. Private joins require the separate consent described below. A matching close or replacement requires one verified Cordial window and a graceful exit. Unsupported arguments, share links, login tickets and other callers are rejected. An application using an absolute command outside these routes may fail.
+Prism routes supported Revolution requests to approved Cordial through the private launcher. An existing legacy client preference stays on disk while Prism selects approved Cordial at startup. Private joins require separate consent. Unsupported arguments, share links, login tickets and other callers are rejected.
 
-For private **standalone X11** or **Xwayland**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The recognition checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on one verified game runtime while an approved Revolution window is present. This includes a game already open in the selected Cordial launcher. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
+For private **standalone X11** or **Xwayland**, prepare Cordial with an ordinary launch first. In Dev, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The recognition checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on one verified game runtime while an approved Revolution window is present. This includes a game already open in the selected Cordial launcher. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
 
-**Auto-play public links** is off by default. Open Cordial normally first to install the Roblox build and prepare your profile. Select Cordial under **Session client**, confirm the session restart if prompted and enable this checkbox below the selector. The next verified Revolution request for a public numeric place uses Cordial’s [documented Play command](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/adr/ADR-058-partydeck-and-gamescope.md) with that place ID and the [fullscreen flag](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It fills the private display and leaves the desktop viewer at its existing size. The checkbox applies immediately to this session and registration. Turn it off to return to the link waiting banner. Ordinary **Open app** still opens the launcher. This does not enable private links, log you in or guarantee that Revolution recognizes Cordial’s game window.
+**Auto-play public links** is off by default. Open Cordial normally first to install the Roblox build and prepare your profile. In Dev, enable this checkbox in the viewer sidebar. The next verified Revolution request for a public numeric place uses Cordial’s [documented Play command](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/adr/ADR-058-partydeck-and-gamescope.md) with that place ID and the [fullscreen flag](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It fills the private display and leaves the desktop viewer at its existing size. The checkbox applies immediately to this session and registration. Turn it off to return to the link waiting banner. Ordinary **Open app** still opens the launcher. This does not enable private links, log you in or guarantee that Revolution recognizes Cordial’s game window.
 
 ## First-run Cordial setup
 
-When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater automatically. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
+When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater automatically. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open Cordial and use Cordial's own download workflow. Complete sign-in manually if prompted.
 
 ## Private server links in the Revolution edition
 
@@ -79,7 +78,6 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 
 **Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
 
-The Revolution edition also captures available Sober output and process status when launched through the private protocol helper. If rejoin stalls, copy diagnostics soon after the failure, before relaunching multiple times. Report whether Sober was already open. Avoid sharing unfiltered files, session links or sign-in data.
 
 ## Experimental sessions
 
@@ -90,17 +88,13 @@ This build enables all saved sessions, New session and Restore. Use the ID from 
 - Each viewer has its own controls and F-key target. Only one active viewer can exchange text with the desktop at a time. Browser sign-in is tied to the requesting Revolution process. Watch which viewer you are controlling. Do not give untrusted apps access to a shared private display.
 - Use the status tooltip for the log path. Additional sessions live in sessions-v1 under the existing state directory. Do not move the directory while sessions are running.
 
-## Sober relaunch
-
-Private Roblox protocol links use the same X11 authorization as the initial Sober launch. The helper checks for an immediate launch error for up to 1.25 seconds and then returns if the process is still running. A successful dispatch does not guarantee a login, game connection or successful automatic rejoin. The launcher does not kill or restart Sober on its own.
-
 ## Choose and open apps
 
 1. In the manager, open **App library**. Choose **Flatpak**, **AppImage**, **.deb**, **.py** or **Folder**. Choose only trusted software. For folders, select the project directory, then choose the Python entry script from its tree. All files including hidden files become part of the snapshot. Keep secrets and virtual environments out of it.
 2. Check the preview, launch target, scope, architecture, version or branch, and SHA-256. The digest identifies the copy. Compare it to the publisher's release. File structure alone cannot authenticate a publisher. Cancel discards staging files. Confirming registers a private copy. No selected program is run at import.
 3. Open the viewer. Under **Open app**, select an app and click **Open**. The left panel lists running apps. **Focus** raises a private window. **×** asks a verified window to close normally, allowing prompts or refusal. For multiple windows, focus the one to close first. Window actions need the private X server to associate a window with the app process. Splash screens, daemonized apps, other client processes and windows without a close handler may need manual interaction inside the display. Window icons have a generic fallback.
-4. In **App library**, choose the session and app. Use **Edit app** to rename, change a folder entry or a supported Debian executable, set arguments for native formats, and choose autostart. A dot marks autostart. Quote arguments with spaces. There is no shell expansion. Changes apply on the next launch. Close the guest normally before relaunching. Sober starts first if enabled. Imported apps start only after Open or explicit autostart opt-in.
-5. **Remove from library** hides the entry from launch lists and startup across all sessions. **Restore…** brings back the saved entry and each session’s settings. Running windows, private app installations, files and data stay in place. The Revolution edition still requires Sober as a dependency even if hidden. For a new version, remove the registration and import the new bundle. To return to the old version, remove the replacement before restoring the old entry. A new import has a new registration ID.
+4. In **App library**, choose the session and app. Use **Edit app** to rename, change a folder entry or a supported Debian executable, set arguments for native formats, and choose autostart. A dot marks autostart. Quote arguments with spaces. There is no shell expansion. Changes apply on the next launch. Close the guest normally before relaunching. Imported apps start only after Open or explicit autostart opt-in.
+5. **Remove from library** hides the entry from launch lists and startup across all sessions. **Restore…** brings back the saved entry and each session’s settings. Running windows, private app installations, files and data stay in place. For a new version, remove the registration and import the new bundle. To return to the old version, remove the replacement before restoring the old entry. A new import has a new registration ID.
 
 The library and viewer look for local desktop metadata, theme icons, installed Flatpak exports and bounded PNGs in private bundles. Window icons take priority for running apps. Missing or unsupported artwork falls back to a type icon.
 
@@ -124,9 +118,7 @@ To change a binding, focus Revolution, open Settings → Macro → Hotkeys and s
 
 For Revolution, open the imported app, then choose **To Revolution Macro** (or the name you assigned it) in the Function keys dropdown. This preference is saved in the session. Leave the private game focused. The viewer briefly activates the tracked private app, sends a genuine XTEST press and release and returns to the previous private window if the destination still holds focus. The toolbar and physical F1–F12 with control enabled use the same target. An unavailable or ambiguous window is refused. Other private X11 global listeners can observe shortcuts. This does not register shortcuts outside the viewer.
 
-**At the Sober menu**, when both clients are open, select **To Revolution** or **Session hotkeys**, tick **Close Sober before next F1** in the sidebar and press F1 once. The check clears after one use. Keep the viewer active. Only use this if F1 is your Start key and you want Sober to quit. Ordinary F1 continues to use the selected route.
 
-The viewer verifies a single private instance and window for each app, requests a normal close, and waits up to ten seconds for Sober to exit before sending F1 directly to Revolution. Leaving the viewer cancels a pending key. A close already sent cannot be undone. Ambiguous windows, a refused close or a missing registration can prevent the key. Revolution decides whether to relaunch and join using its settings. This does not change automatic reconnects or grant access to desktop processes.
 
 **Session hotkeys** is the default. Open your imported Revolution app, then leave the private game focused. Click F1–F12 in the toolbar, or enable control for physical keys. Each tap produces a single press and release on the private X server. A temporary root key grab suppresses normal typing into the foreground game while private XInput2 global listeners receive the event. A pre-existing root shortcut takes precedence. Other apps using global raw input can also observe it. An app without a global listener may do nothing. The UI does not start or configure macros automatically.
 
@@ -154,7 +146,7 @@ Use **Apply** before starting a stopped session. To change a running session, us
 
 **Wayland** is the default. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
 
-Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Sober may run poorly or fail to launch there. Live gameplay is unverified.
+Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Live gameplay is unverified.
 
 Standalone **X11** is optional. The installer and upgrade reuse a native Xvfb or a validated private copy. On Debian-family systems without either, the installer asks APT to download xvfb from configured sources and extracts only the Xvfb executable. No sudo or package installation is involved. This step can use a few MB of network and disk. Use `--no-x11` to skip automatic setup for this run. Existing copies are kept. A failure leaves Wayland usable. Retry with `--local-x11` or install the native package yourself. See `--check` for dependencies. Native package names include xvfb on Debian and openSUSE, xorg-x11-server-Xvfb on Fedora and xorg-server-xvfb on Arch. For NixOS see the module instructions below. The private copy lives at ~/.local/share/revolution-isolated-x11. The CLI and storage paths retain their previous names for upgrades.
 
@@ -193,7 +185,7 @@ Run `prism-env bash INSTALLER.sh --check`, then `prism-env bash INSTALLER.sh`. N
 
 Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
 
-- `--with-apps` is accepted for compatibility. It never installs Sober.
+- `--with-apps` is accepted for compatibility.
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.
 - On mutable distributions, `--install-system` previews missing native packages and requires explicit typed approval before using sudo. Review your package manager's transaction. APT, DNF, pacman and zypper names are suggestions and can vary by distro. You can install them separately. No privileged setup happens by default.
 
@@ -214,7 +206,7 @@ Use the ID from list or omit it for Default. CLI stop does not prompt. Stop all 
 
 ## Window discovery in 1.4.1
 
-The sidebar reads top-level windows on the private display, including Sober launched by Revolution. Registered Flatpak classes and tracked processes share one row per app. Other windows use a short class label and an icon fallback. Class labels are hints, never proof of identity. Focus a particular window before closing a multi-window app. Only windows supporting normal close requests can be closed from the sidebar. Background processes without windows are omitted.
+The sidebar reads top-level windows on the private display, including clients launched by Revolution. Registered Flatpak classes and tracked processes share one row per app. Other windows use a short class label and an icon fallback. Class labels are hints, never proof of identity. Focus a particular window before closing a multi-window app. Only windows supporting normal close requests can be closed from the sidebar. Background processes without windows are omitted.
 
 ## Optional Discord bot
 

@@ -10,7 +10,8 @@ def choice(prefs):
     return value if re.fullmatch("sober|[a-f0-9]{32}",value) else "none"
 
 def effective_client(prefs,rows,normal=False):
-    if not normal:return choice(prefs)
+    saved=choice(prefs)
+    if not normal and approved(rows.get(saved,{})):return saved
     return next((key for key,row in sorted(rows.items()) if approved(row)),"none")
 
 def autoplay(prefs,key,setting="cordial-play"):
@@ -25,22 +26,13 @@ def autoplay(prefs,key,setting="cordial-play"):
                     and (s.st_mode & 0o022)==0 and f.read(33)==key.encode("ascii"))
     except OSError:return False
 
-def available(registry,scope):
-    rows=registry.rows()
-    choices={}
-    if scope and "sober" in rows:choices["sober"]="Sober"
-    for k,v in rows.items():
-        if approved(v):choices[k]="Cordial · experimental"
-    return choices
+def available(registry):
+    return {key:"Cordial" for key,row in registry.rows().items() if approved(row)}
 
-def attach(win,side,registry,current,scope,restart,normal_mode=False):
+def attach(win,side,registry,current,normal_mode=False):
     if normal_mode:return lambda:None
     from gi.repository import Gtk
     import sessions as ss
-    side.add(Gtk.Label(label="Session client",xalign=0))
-    pick=Gtk.ComboBoxText()
-    side.add(pick)
-    pick.set_tooltip_text("Used for supported Revolution launch requests. Changes restart this private session.")
     play=Gtk.CheckButton(label="Auto-play public links")
     play.set_tooltip_text("Let Revolution launch public places fullscreen in Cordial for this session. Download Roblox in Cordial first.")
     play.set_no_show_all(True)
@@ -50,13 +42,13 @@ def attach(win,side,registry,current,scope,restart,normal_mode=False):
     private.set_no_show_all(True)
     private.set_active(autoplay(registry.prefs,current,"cordial-private"))
     alias=Gtk.CheckButton(label="X11 macro recognition")
-    alias.set_tooltip_text("Let Revolution match its Cordial game window by using the Sober window class on this private X11 or Xwayland display while an approved Revolution window is open.")
+    alias.set_tooltip_text("Let Revolution match its Cordial game window on this private X11 or Xwayland display while an approved Revolution window is open.")
     alias.set_no_show_all(True)
     alias.set_active(autoplay(registry.prefs,current,"cordial-class"))
     def toggle(button):
         setting=settings[button]
         try:
-            if button.get_active() and current not in available(registry,scope):raise ValueError()
+            if button.get_active() and current not in available(registry):raise ValueError()
             ss.atomic(registry.prefs/setting,current if button.get_active() else "")
         except (ValueError,OSError):
             with button.handler_block(handlers[button]):button.set_active(autoplay(registry.prefs,current,setting))
@@ -67,48 +59,13 @@ def attach(win,side,registry,current,scope,restart,normal_mode=False):
     settings={play:"cordial-play",private:"cordial-private",alias:"cordial-class"}
     handlers={b:b.connect("toggled",toggle) for b in settings}
     for b in settings:side.add(b)
-    last=[None]
+    last=[object()]
     def update():
         stamp=registry.stamp()
         if stamp==last[0]:return
         last[0]=stamp
-        items=available(registry,scope)
-        play.set_visible(bool(registry.prefs and current!="sober" and current in items))
-        private.set_visible(play.get_visible())
-        alias.set_visible(play.get_visible())
-        with pick.handler_block(handler):
-            pick.remove_all()
-            if current not in items:
-                pick.append(current,"Sober · unavailable" if current=="sober" else "Client unavailable")
-            for k,v in items.items():pick.append(k,v)
-            pick.set_active_id(current)
-            pick.set_sensitive(any(k!=current for k in items))
-    def change(_):
-        key=pick.get_active_id()
-        with pick.handler_block(handler):pick.set_active_id(current)
-        if normal_mode or key==current or key not in available(registry,scope):return
-        alt=key!="sober"
-        d=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.NONE,text="Restart this session with "+("Cordial" if alt else "Sober")+"?")
-        detail="All apps in this private session will close. Other sessions keep running."
-        if alt:detail+=" Private server links require separate opt-in. Browser tickets and share links are rejected. Automatic reconnect is unverified."
-        d.format_secondary_text(detail)
-        d.add_button("Cancel",Gtk.ResponseType.CANCEL)
-        d.add_button("Restart session",Gtk.ResponseType.OK)
-        d.set_default_response(Gtk.ResponseType.CANCEL)
-        try:
-            if d.run()!=Gtk.ResponseType.OK or key not in available(registry,scope):return
-            if alt:
-                from catalog import approved
-                if not approved(registry.verify_client(key)):return
-            ss.atomic(registry.prefs/"client",key)
-            restart()
-        except Exception:
-            err=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.CLOSE,
-                 text="Could not apply the client. Check its installation and restart the session.")
-            err.run()
-            err.destroy()
-        finally:d.destroy()
-    handler=pick.connect("changed",change)
+        allowed=bool(registry.prefs and approved(registry.rows().get(current,{})))
+        for widget in settings:
+            if widget.get_visible()!=allowed:widget.set_visible(allowed)
     update()
     return update

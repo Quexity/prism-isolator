@@ -8,13 +8,13 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.4-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.5-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
     parser.add_argument("--install-system",action="store_true",help="preview missing native packages and require typed confirmation")
     #%special
-    parser.add_argument("--without-sober",action="store_true",help="install or update with Sober disabled")
+    parser.add_argument("--without-sober",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--with-apps",action="store_true",help="legacy flag, Cordial is included by default")
     offers=parser.add_mutually_exclusive_group()
     offers.add_argument("--offer-cordial",action="store_true",help="legacy flag, Cordial is included by default")
@@ -100,8 +100,6 @@ def run(src):
     state=project if (project/"isolate").is_file() else Path.home()/".local/state/revolution-isolated"
     if upgrade.present():state=Path((upgrade.base/"state-path").read_text())
     disabled=args.without_sober or (state/"catalog/sober-disabled").exists()
-    if disabled:print("Sober disabled.")
-    else:print("Sober is optional. Install stable org.vinegarhq.Sober manually from Flathub to use it.")
     #%end
     if runtime_only:
         print("Local Weston is available for the next launch. Run --upgrade separately to upgrade the application.")

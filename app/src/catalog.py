@@ -104,7 +104,7 @@ def read_rows(root,prefs=None,fresh=False,include_removed=False):
     #%end
     if not include_removed:rows={k:r for k,r in rows.items() if not r.get("removed")}
     #%special
-    if root==Path("/catalog") and os.getenv("RI_NORMAL")=="1":
+    if root==Path("/catalog"):
         rows={k:r for k,r in rows.items() if not sober_entry(k,r)}
     #%end
     if prefs:
@@ -353,7 +353,7 @@ class Registry:
                 if ref.split("/")[1]==REV:
                     if ref==f"app/{REV}/x86_64/master" and info["hash"] in TRUSTED:
                         info["version"]=TRUSTED[info["hash"]]+" · "+info["commit"][:12]
-                        scope+="\nRevolution integration uses the private session network, GPU and Sober data."
+                        scope+="\nRevolution integration uses the private session network, GPU and private session data."
                     else:
                         scope+="\nUnverified Revolution version. Opens as an ordinary offline private Flatpak. Revolution integrations are unavailable."
                 #%end
