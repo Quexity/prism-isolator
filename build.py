@@ -15,6 +15,7 @@ def read(name):
     return data
 
 def render(name,text,specific):
+    if name=='app/src/quick-login-reference.b64':return text.encode()
     if name=='icon.svg':return (ROOT/name).read_bytes()
     # Special-only blocks remain valid executable source. Generic alternatives
     # are commented lines to avoid shipping inactive integrations at runtime.
@@ -101,7 +102,7 @@ def main():
     dest.mkdir(exist_ok=True,parents=True)
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
-    assert len(names)==len(src)==65 and SPECIAL<=set(names)
+    assert len(names)==len(src)==66 and SPECIAL<=set(names)
     if len(sys.argv)>2:
         raise SystemExit("Usage: python3 build.py OUTPUT")
     assert "MULTI_SESSION=True" in src["app/src/sessions.py"]

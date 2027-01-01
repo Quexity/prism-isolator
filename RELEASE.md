@@ -6,7 +6,7 @@ Linux x86_64 experimental release. Stop sessions and close Prism Manager before 
 
 The Revolution manager opens on **Sessions**, followed by **Bot**, **Settings**, and **App library**. Leaving Bot or closing the manager applies valid bot setup changes. File pickers and safety confirmations still open when needed.
 
-After first-run Roblox setup succeeds and Cordial opens, Prism offers Quick Log In help. A visible viewer shows the notice once. Background sessions leave the help available on their manager card.
+After first-run Roblox setup succeeds and Cordial opens, Prism offers Quick Sign-in help. A visible viewer shows the notice once. Background sessions leave the help available on their manager card. The illustration shows the actual signed-out Roblox login in an isolated Cordial session, with Quick Sign-in highlighted.
 
 ## Discord controls in the Revolution edition
 
