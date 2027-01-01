@@ -60,7 +60,11 @@ if mode=="start":
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
-display,geometry=resolution.load(display_file)
+normal_mode=managed and mode=="start" and ss.MULTI_SESSION and resolution.normal(ss.options(sid))
+display,geometry=resolution.NORMAL if normal_mode else resolution.load(display_file)
+if normal_mode:
+    import xvfb
+    xvfb.require()
 if managed and mode=="demo":
     geometry=resolution.load(ss.root(sid)/"session-display")[1]
 W,H=resolution.PRESETS[geometry]
@@ -90,7 +94,7 @@ def keyboard_layout():
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
 # Keep the startup reservation in the trusted launcher until bwrap takes over.
-proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout()),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout(),RI_NORMAL="1" if normal_mode else "0",RI_DEV_THEME=resolution.theme(ss.options(sid)) if managed and ss.MULTI_SESSION else ""),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
 if mode=='start':log.start(proc)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
@@ -223,7 +227,7 @@ def gui():
         #%special
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11",lambda:send("prepare-cordial "+client))
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11",lambda:send("prepare-cordial "+client),normal_mode)
         fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)
@@ -540,7 +544,7 @@ def gui():
                 (directory/"ready").unlink(missing_ok=True)
                 shutdown()
                 log.close()
-                save_display(*new)
+                if not normal_mode:save_display(*new)
                 restart.unlink(missing_ok=True)
                 relaunch()
         if hide.exists():

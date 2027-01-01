@@ -53,6 +53,12 @@ if [[ ${RI_KEYBOARD:-us} == gb ]]; then args+=(--setenv XKB_DEFAULT_LAYOUT gb); 
 geometry=$(python3 -IB src/resolution.py ${RI_GEOMETRY+"$RI_GEOMETRY"})
 args+=(--setenv RI_GEOMETRY "$geometry")
 backend=$(<backend)
+if [[ $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
+    [[ ${RI_PRIVATE_DISPLAY:-} == x11 && $geometry == 1366x768 ]] || exit 1
+    args+=(--setenv RI_NORMAL 1 --setenv GTK_THEME Adwaita)
+elif [[ $mode == start && ${RI_DEV_THEME:-} =~ ^[A-Za-z0-9_-]{1,64}$ && -f /usr/share/themes/$RI_DEV_THEME/gtk-3.0/gtk.css ]]; then
+    args+=(--setenv GTK_THEME "$RI_DEV_THEME")
+fi
 case ${RI_PRIVATE_DISPLAY:-wayland} in
  wayland) ;;
  x11)

@@ -58,6 +58,9 @@ class Row:
         self.hide=button("Close viewer",lambda:self.action("hide"))
         for b in (self.power,self.open,self.hide): actions.add(b)
         display=Gtk.Box(spacing=8)
+        self.display_controls=display
+        self.mode_button=button("Normal / Dev…",self.switch_mode)
+        if ss.MULTI_SESSION:actions.add(self.mode_button)
         self.backend=Gtk.ComboBoxText()
         self.backend.append("wayland","Wayland")
         self.backend.append("x11","X11 · Xvfb")
@@ -80,10 +83,47 @@ class Row:
         display.add(self.restart)
         self.hint=label("",True)
         display.pack_start(self.hint,True,True,0)
+        if ss.MULTI_SESSION:
+            self.theme=Gtk.ComboBoxText()
+            self.theme.append("","Default GTK theme")
+            for name in resolution.themes():self.theme.append(name,name)
+            self.theme.set_active_id(resolution.theme(ss.options(key)))
+            self.theme.connect("changed",self.save_theme)
+            display.add(self.theme)
+        display.show_all()
+        display.set_no_show_all(True)
         body.add(display)
         self.backend.connect("changed",self.choice)
         self.resolution.connect("changed",self.choice)
         self.last=None
+    def save_theme(self,widget):
+        value=widget.get_active_id()
+        try:
+            with ss.transaction():
+                if ss.busy(self.key) or resolution.normal(ss.options(self.key)):return
+                if value=="" or value in resolution.themes():
+                    ss.atomic(ss.options(self.key)/"gtk-theme",value)
+        except Exception as e:self.manager.error(e)
+    def switch_mode(self):
+        try:
+            prefs=ss.options(self.key)
+            normal=resolution.normal(prefs)
+            if ss.busy(self.key):raise ValueError("Stop this session before changing mode.")
+            if not normal:
+                import xvfb
+                xvfb.require()
+            detail="Dev restores the saved display settings and independent app controls."
+            if not normal:
+                detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
+                #%special
+                detail+=" When you select approved Cordial, Normal enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session."
+                #%end
+            if not self.manager.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
+            with ss.transaction():
+                if ss.busy(self.key):raise ValueError("Stop this session before changing mode.")
+                ss.atomic(prefs/"session-mode","dev" if normal else "normal")
+            self.manager.refresh()
+        except Exception as e:self.manager.error(e)
     def diagnostics(self):
         from diagnostics import report
         self.copy.set_sensitive(False)
@@ -113,6 +153,7 @@ class Row:
         self.restart.set_label("Restart…" if busy else "Apply")
         self.restart.set_sensitive((busy and self.ready or not busy and pending) and not self.changing)
     def switch(self):
+        if ss.MULTI_SESSION and resolution.normal(ss.options(self.key)):return
         value=self.backend.get_active_id()
         size=self.resolution.get_active_id()
         try:
@@ -168,7 +209,12 @@ class Row:
         stopped=running and (self.path/"stop-request").exists()
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
-        selected=resolution.load(display)
+        normal=ss.MULTI_SESSION and resolution.normal(ss.options(self.key))
+        selected=resolution.NORMAL if normal else resolution.load(display)
+        self.display_controls.set_visible(not normal)
+        self.mode_button.set_sensitive(not running)
+        if ss.MULTI_SESSION:self.theme.set_sensitive(not running)
+        self.mode_button.set_label("Normal · Change…" if normal else "Dev · Change…")
         backend="X11 · software" if selected[0]=="x11" else "Wayland"
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)
         state=(running,visible,self.ready,stopped,failed,selected,self.changing)

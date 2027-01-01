@@ -167,3 +167,18 @@ def check_atomic_layout():
             else:assert option("--tmpfs","/home")
 check_atomic_layout()
 print("PASS sandbox args for ordinary and Atomic homes, spaces and private shim mounts")
+
+import resolution
+with tempfile.TemporaryDirectory() as tmp:
+    prefs=Path(tmp)
+    display=prefs/"session-display"
+    display.write_text("wayland 1920x1080")
+    assert resolution.effective(display,prefs)==("wayland","1920x1080")
+    (prefs/"session-mode").write_text("normal")
+    assert resolution.effective(display,prefs)==("x11","1366x768")
+    assert display.read_text()=="wayland 1920x1080"
+    (prefs/"session-mode").write_text("dev")
+    assert resolution.effective(display,prefs)==("wayland","1920x1080")
+    (prefs/"gtk-theme").write_text("../../host")
+    assert resolution.theme(prefs)==""
+print("PASS Normal display enforcement and restoration of saved Dev display")

@@ -396,3 +396,15 @@ with tempfile.TemporaryDirectory() as td:
             (store/"existing").unlink()
         update.assert_not_called()
 print("PASS approved selected Cordial setup, failure, and no repeat download with existing build data")
+
+from client_menu import autoplay
+with tempfile.TemporaryDirectory() as tmp:
+    key="a"*32
+    prefs=Path(tmp)
+    with patch.dict(os.environ,RI_NORMAL="1",RI_CLIENT=key):
+        for setting in ("cordial-play","cordial-private","cordial-class"):
+            assert autoplay(prefs,key,setting) and not autoplay(prefs,"b"*32,setting)
+    with patch.dict(os.environ,RI_NORMAL="0",RI_CLIENT=key):
+        assert not autoplay(prefs,key)
+    assert not list(prefs.iterdir())
+print("PASS Normal Cordial consent applies only to the selected session client and keeps Dev settings")

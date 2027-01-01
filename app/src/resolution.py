@@ -23,6 +23,32 @@ def load(path):
     except (OSError,ValueError): pass
     return "wayland",DEFAULT
 
+NORMAL=("x11","1366x768")
+
+def normal(prefs):
+    try:
+        with (prefs/"session-mode").open("rb") as marker:
+            return marker.read(16)==b"normal"
+    except OSError:return False
+
+def effective(path,prefs):
+    return NORMAL if normal(prefs) else load(path)
+
+def themes():
+    import re
+    from pathlib import Path
+    try:
+        return sorted(p.name for p in Path("/usr/share/themes").iterdir()
+                      if re.fullmatch(r"[A-Za-z0-9_-]{1,64}",p.name) and (p/"gtk-3.0/gtk.css").is_file())
+    except OSError:return []
+
+def theme(prefs):
+    try:
+        with (prefs/"gtk-theme").open("rb") as marker:
+            value=marker.read(65).decode("ascii")
+    except (OSError,UnicodeError):return ""
+    return value if value in themes() else ""
+
 def title(size):
     return size.replace("x"," × ")
 

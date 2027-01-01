@@ -1,10 +1,18 @@
-# Prism Isolator 2.1.4-experimental
+# Prism Isolator 2.1.5-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## Normal and Dev modes
+
+Stop the session and use its mode button in the manager. Existing sessions start in Dev. Normal requires standalone X11 at 1366 × 768 and requests Adwaita for private GTK apps. Revolution edition asks for consent to enable all three Cordial options for the approved selected client. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
+
+Cordial's game FPS setting remains in its Graphics settings. This version does not apply a game FPS cap or control Qt and other non-GTK themes.
+
+Tobias verified signed-in public and intended private-server arrival using Revolution hotfix7 and a direct game-page `privateServerLinkCode` link. Cordial 0.37.8 does not accept modern Roblox `/share` invites.
 
 ## First-run Cordial setup
 
