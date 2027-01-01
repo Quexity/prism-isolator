@@ -59,8 +59,6 @@ class Row:
         for b in (self.power,self.open,self.hide): actions.add(b)
         display=Gtk.Box(spacing=8)
         self.display_controls=display
-        self.mode_button=button("Normal / Dev…",self.switch_mode)
-        if ss.MULTI_SESSION:actions.add(self.mode_button)
         self.backend=Gtk.ComboBoxText()
         self.backend.append("wayland","Wayland")
         self.backend.append("x11","X11 · Xvfb")
@@ -115,7 +113,7 @@ class Row:
     def save_fps(self,widget):
         try:
             with ss.transaction():
-                if ss.busy(self.key) or resolution.normal(ss.options(self.key)):return
+                if ss.busy(self.key) or ss.normal_mode():return
                 value=widget.get_value_as_int()
                 ss.atomic(ss.options(self.key)/"cordial-fps",str(value) if 10<=value<=240 else "")
         except Exception as e:self.manager.error(e)
@@ -124,29 +122,9 @@ class Row:
         value=widget.get_active_id()
         try:
             with ss.transaction():
-                if ss.busy(self.key) or resolution.normal(ss.options(self.key)):return
+                if ss.busy(self.key) or ss.normal_mode():return
                 if value=="" or value in resolution.themes():
                     ss.atomic(ss.options(self.key)/"gtk-theme",value)
-        except Exception as e:self.manager.error(e)
-    def switch_mode(self):
-        try:
-            prefs=ss.options(self.key)
-            normal=resolution.normal(prefs)
-            if ss.busy(self.key):raise ValueError("Stop this session before changing mode.")
-            if not normal:
-                import xvfb
-                xvfb.require()
-            detail="Dev restores the saved display settings and independent app controls."
-            if not normal:
-                detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
-                #%special
-                detail+=" Normal sets the Cordial game cap to 30 FPS. When you select approved Cordial, it enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session. On startup, Cordial may download and verify Roblox if its private build store is empty."
-                #%end
-            if not self.manager.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
-            with ss.transaction():
-                if ss.busy(self.key):raise ValueError("Stop this session before changing mode.")
-                ss.atomic(prefs/"session-mode","dev" if normal else "normal")
-            self.manager.refresh()
         except Exception as e:self.manager.error(e)
     def diagnostics(self):
         from diagnostics import report
@@ -177,7 +155,7 @@ class Row:
         self.restart.set_label("Restart…" if busy else "Apply")
         self.restart.set_sensitive((busy and self.ready or not busy and pending) and not self.changing)
     def switch(self):
-        if ss.MULTI_SESSION and resolution.normal(ss.options(self.key)):return
+        if ss.MULTI_SESSION and ss.normal_mode():return
         value=self.backend.get_active_id()
         size=self.resolution.get_active_id()
         try:
@@ -233,15 +211,13 @@ class Row:
         stopped=running and (self.path/"stop-request").exists()
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
-        normal=ss.MULTI_SESSION and resolution.normal(ss.options(self.key))
+        normal=ss.MULTI_SESSION and ss.normal_mode()
         selected=resolution.NORMAL if normal else resolution.load(display)
         self.display_controls.set_visible(not normal)
-        self.mode_button.set_sensitive(not running)
         if ss.MULTI_SESSION:self.theme.set_sensitive(not running)
         #%special
         if ss.MULTI_SESSION:self.fps.set_sensitive(not running)
         #%end
-        self.mode_button.set_label("Normal · Change…" if normal else "Dev · Change…")
         backend="X11 · software" if selected[0]=="x11" else "Wayland"
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)
         state=(running,visible,self.ready,stopped,failed,selected,self.changing)
@@ -293,6 +269,16 @@ class Manager:
         heading.set_markup("<big><b>Prism Isolator</b></big>")
         head.pack_start(heading,True,True,0)
         if ss.MULTI_SESSION:head.pack_end(button("New session",self.create,"suggested-action"),False,False,0)
+        if ss.MULTI_SESSION:
+            settings=Gtk.MenuButton(label="Settings")
+            popover=Gtk.Popover.new(settings)
+            box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,margin=12)
+            self.mode_item=button("Change mode…",self.switch_mode)
+            box.add(self.mode_item)
+            popover.add(box)
+            box.show_all()
+            settings.set_popover(popover)
+            head.pack_end(settings,False,False,0)
         self.library=button("App library",self.manage)
         self.library.set_image(Gtk.Image.new_from_icon_name("view-grid-symbolic",Gtk.IconSize.BUTTON))
         self.library.set_always_show_image(True)
@@ -319,6 +305,23 @@ class Manager:
         self.refresh()
         win.show_all()
         GLib.timeout_add(650,self.refresh)
+    def switch_mode(self):
+        try:
+            normal=ss.normal_mode()
+            if not normal:
+                import xvfb
+                xvfb.require()
+            detail="Dev restores the saved display settings and independent app controls."
+            if not normal:
+                detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
+                #%special
+                detail+=" Normal sets the Cordial game cap to 30 FPS. When you select approved Cordial, it enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in every session. On startup, Cordial may download and verify Roblox if its private build store is empty."
+                #%end
+            detail+=" This applies to all sessions. Stop any running sessions before switching."
+            if not self.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
+            ss.set_mode("dev" if normal else "normal")
+            self.refresh()
+        except Exception as e:self.error(e)
     def manage(self):
         try:
             from collection import manage
@@ -392,6 +395,7 @@ class Manager:
                 except Exception as e: self.error(e)
         finally: d.destroy()
     def refresh(self):
+        if ss.MULTI_SESSION:self.mode_item.set_label("Mode · "+("Normal" if ss.normal_mode() else "Dev")+"…")
         marker=ss.POOL/"present"
         if marker.exists():
             marker.unlink(missing_ok=True)

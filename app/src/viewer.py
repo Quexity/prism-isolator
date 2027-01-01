@@ -60,7 +60,7 @@ if mode=="start":
         sys.exit("Close your normal Sober session before using start. It was left untouched.")
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
-normal_mode=managed and mode=="start" and ss.MULTI_SESSION and resolution.normal(ss.options(sid))
+normal_mode=managed and mode=="start" and ss.normal_mode()
 display,geometry=resolution.NORMAL if normal_mode else resolution.load(display_file)
 if normal_mode:
     import xvfb

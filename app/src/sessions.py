@@ -79,6 +79,23 @@ def atomic(p,content):
         f.write(content)
     os.replace(f.name,p)
 
+def normal_mode():
+    # Legacy per-session consent does not authorize all sessions. Upgrades
+    # start in Dev until the user explicitly chooses a global mode.
+    import resolution
+    return MULTI_SESSION and resolution.normal(STATE)
+
+def set_mode(mode):
+    if not MULTI_SESSION or mode not in ("normal","dev"):
+        raise ValueError("Unsupported application mode")
+    with transaction():
+        if any(busy(key) for key in listing()):
+            raise ValueError("Stop all sessions before changing the application mode.")
+        if mode=="normal":
+            import xvfb
+            xvfb.require()
+        atomic(STATE/"session-mode",mode)
+
 def listing():
     private(POOL)
     result={DEFAULT:"Default"}

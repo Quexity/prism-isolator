@@ -58,6 +58,30 @@ with tempfile.TemporaryDirectory() as path:
     with patch.object(ss,"MULTI_SESSION",True):
         ss.restore(archived)
         assert set(ss.listing())=={extra,archived,"default"}
+        old=ss.options(ss.DEFAULT)/"session-mode"
+        old.write_text("normal")
+        alternate=ss.options(extra)/"session-mode"
+        alternate.write_text("dev")
+        for key in ss.listing():
+            (ss.root(key)/"session-display").write_text("wayland 1920x1080")
+        assert not ss.normal_mode()
+        with patch("xvfb.require") as require:
+            with (ss.POOL/extra/"logs/viewer.lock").open("a") as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                rejects(lambda:ss.set_mode("normal"),ValueError,"Stop all sessions")
+                assert not (root/"session-mode").exists()
+                require.assert_not_called()
+            ss.set_mode("normal")
+            require.assert_called_once()
+            assert ss.normal_mode() and (root/"session-mode").read_text()=="normal"
+            import resolution
+            for key in ss.listing():
+                assert resolution.effective(ss.root(key)/"session-display",root)==("x11","1366x768")
+            ss.set_mode("dev")
+            assert not ss.normal_mode()
+            assert old.read_text()=="normal" and alternate.read_text()=="dev"
+            for key in ss.listing():
+                assert resolution.effective(ss.root(key)/"session-display",root)==("wayland","1920x1080")
 print("PASS legacy profile and lock preservation")
 
 boot={"booted":True}
