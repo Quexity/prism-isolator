@@ -98,7 +98,7 @@ stdenvNoCC.mkDerivation {
       --replace-fail 'STATE=Path((BASE/"state-path").read_text())' "STATE=$state"
     substituteInPlace app/src/viewer.py \
       --replace-fail 'Path(Path("state-path").read_text())' "$state"
-    # These two reads only exist on the experimental branch
+    # These two reads are used by the multi-session build
     substituteInPlace app/desktop \
       --replace-quiet 'Path(Path("state-path").read_text())' "$state"
     substituteInPlace app/src/sandbox \

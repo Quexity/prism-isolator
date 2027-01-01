@@ -12,12 +12,12 @@ Run `python3 -B test_installer.py` to exercise consent, active locks, changed fi
 
 Run `python3 -B test_stable.py` for fail-closed policy responses, profile locking and simulated package decisions. The source ZIP contains the files in payload.txt, icon.png, prism.nix, flake.nix, flake.lock, package.nix, the build script, edition-specific docs and offline tests. It excludes installed stores, test logs, packages and local paths. The PNG is added as app/icon.png to each installer. The SVG is the launcher icon. The embedded module can be printed without Python with `--nixos-module`.
 
-For proposed future public experimental release assets, see the [draft publishing checklist](docs/PUBLISHING.md).
+For the two public release assets, see the [publishing checklist](docs/PUBLISHING.md).
 
 ## Branches and promotion
 
 The reviewed **stable** branch is frozen between explicitly approved, tested promotions. Create **experimental** from the exact approved stable commit and record that base. Merge every subsequently approved stable change forward into experimental. Resolve conflicts there, preserve opt-in features and retest both variants. Never automatically merge experimental into stable. Promote individual reviewed changes only with approval. Do not rewrite history, change main, tags, releases, the default branch or repository name as part of this process.
 
-This branch descends from stable 2.0.1 fbd6ede6f6132f98328e0ceae8a0a034f83e0670. Build normally with python3 -B build.py dist. MULTI_SESSION=True is compiled in for this channel. The stable code path remains available for tests and stable fixes should be merged forward.
+Stable 2.2.5 promotes the multi-session behavior from 2.2.5-experimental. Build with `python3 -B build.py dist`. Merge subsequently approved stable fixes forward.
 
 Run `python3 -B test_clients.py` to check client selection, launch restrictions, bundle integrity and data location precedence. It also checks private XDG mounts, permission changes and refusal of linked storage using temporary profiles. Public place tests cover automatic Play consent, scope and rejection of unsafe input.

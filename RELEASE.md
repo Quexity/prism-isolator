@@ -1,6 +1,14 @@
-# Prism Isolator 2.2.5-experimental
+# Prism Isolator 2.2.5
 
-Linux x86_64 experimental release. Stop sessions and close Prism Manager before updating. The update preserves saved profiles.
+Stable release for Linux x86-64. This brings the features from 2.2.5-experimental to stable. Before updating from 2.0.1, stop all sessions and close Prism Manager. Choose **Update** in the Revolution Bash installer to keep saved profiles, app data and settings.
+
+## What changed since stable 2.0.1
+
+- **Multi-account sessions.** Start multiple independent Cordial sessions from one manager. Each has its own profile and viewer. Closing a viewer leaves its session running. Use **Startup configuration** to choose whether to open Revolution and send a startup key.
+- **Normal and Dev modes.** Normal simplifies setup, targets 40 FPS in Cordial and prefers GPU-backed KWin/Xwayland on compatible NVIDIA systems, with a standalone X11 fallback. Dev exposes display, input and other session controls. Normal prepares Roblox in a new session when the approved Cordial build store is empty.
+- **Session memory monitoring.** The manager shows estimated memory use and, for an active memory trial, swap use when available. The opt-in soft target applies to each session when supported. It uses existing swap and can cause disk activity or stutter. One user observed around 1 GB of resident RAM with swap enabled. Results depend on the workload and system.
+- **Setup and maintenance.** The Revolution installer provisions the verified Cordial bundle if needed. The manager checks for supported official Revolution releases when enabled and defers installation until sessions are stopped. The release source includes the native Nix flake and the reviewed FHS wrapper.
+- **Viewer and Discord controls.** Open apps from the viewer’s icon grid and control sessions remotely with the optional bot. Direct private game-page links work through the approved Cordial integration. Modern Roblox share invites remain unsupported.
 
 ## Session client
 
@@ -26,7 +34,7 @@ The optional bot offers **/start**, **/stop**, **/restart**, **/config**, **/sta
 
 **Normal** posts results in the channel, allows screenshots, and saves the token in the local desktop keyring for reconnecting. Anyone who can see the channel can see posted session names, stats, and images, including sensitive text visible in a screenshot. **Dev** lets you choose private replies, disable screenshots, or use a memory-only connection. Earlier single-server setups stay disconnected until you review the disclosure and close settings with the existing masked token present.
 
-The Bash installer requires **discord.py 2.x** in the manager's system Python for this optional feature. The Revolution Nix package declares it. Keyring reconnect requires an unlocked Secret Service and **secret-tool**. If a keyring is unavailable, use Dev's memory-only option. See the README for package names.
+The Bash installer requires **discord.py 2.x** in the manager's system Python for this optional feature. The Revolution Nix package declares it. Keyring reconnect requires an unlocked Secret Service and **secret-tool**. If a keyring is unavailable, use Dev's memory-only option. See the [Revolution edition manual](MANUAL.md#optional-discord-bot) for package names.
 
 ## Revolution startup readiness
 

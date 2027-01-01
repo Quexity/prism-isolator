@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.5-experimental manual
+# Prism Isolator 2.2.5 manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.5-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.5-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.5-Revolution.sh --check
+    bash Prism-Isolator-2.2.5-Revolution.sh
 
 ## Cordial setup
 
@@ -79,7 +79,7 @@ Enable **Control** in the active viewer and choose **Settings → Presets → Im
 **Export to File** creates a new timestamped Preset-*.yaml in that session’s private profile under .local/share/RevolutionMacro. Find the profile beside the logs directory shown by the session status tooltip. Keep exported files private. The private file service only responds to the supported Revolution builds. It needs the Flatpak sandbox helper service from the system Flatpak installation for GTK icon loading. No desktop bus or home directory is mounted.
 
 
-## Experimental sessions
+## Sessions
 
 This build enables all saved sessions, New session and Restore. Use the ID from list to address a specific session. Close every manager and stop all sessions of this edition before changing builds. An upgrade replaces that edition’s launcher in place. Back up your data before testing. Do not run stable and experimental against the same profiles concurrently.
 

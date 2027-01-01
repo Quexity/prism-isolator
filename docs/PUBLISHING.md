@@ -1,11 +1,11 @@
-# Draft release checklist
+# Release checklist
 
-For future approved **experimental** releases, upload two files manually.
+For approved Prism releases, upload two files manually.
 
-- `Prism-Isolator-<version>-experimental-Revolution.sh`
-- `Prism-Isolator-<version>-experimental-source.zip`
+- `Prism-Isolator-<version>-Revolution.sh`
+- `Prism-Isolator-<version>-source.zip`
 
-Put the SHA-256 of both files in the GitHub release body. GitHub automatically adds its own tag-based **Source code (zip)** and **Source code (tar.gz)** links. The Prism source ZIP is the build’s documented, reproducible source bundle and includes the Nix flake. Keep the Standard installer, separate checksum file and standalone notes file in local build output. This checklist applies to new releases. Existing releases and the stable workflow are unchanged.
+Put the SHA-256 of both files in the GitHub release body. GitHub automatically adds its own tag-based **Source code (zip)** and **Source code (tar.gz)** links. The Prism source ZIP is the build’s documented, reproducible source bundle and includes the Nix flake. Keep the Standard installer, separate checksum file and standalone notes file in local build output. This checklist applies to new releases. Existing releases stay as published. For an experimental release, include the channel suffix in the version and add `--prerelease` to the command.
 
 ## Prepare and review
 
@@ -17,7 +17,7 @@ Put the SHA-256 of both files in the GitHub release body. GitHub automatically a
 The following command is for a future approved release. Set `dist` to the output directory and `notes` to the reviewed release-body file.
 
 ```bash
-version='<version>-experimental'
+version='<version>'
 tag="v${version}"
 installer="Prism-Isolator-${version}-Revolution.sh"
 source_zip="Prism-Isolator-${version}-source.zip"
@@ -29,6 +29,6 @@ source_zip="Prism-Isolator-${version}-source.zip"
 
 gh release create "$tag" \
   "$dist/$installer" "$dist/$source_zip" \
-  --repo Quexity/prism-isolator --verify-tag --draft --prerelease \
+  --repo Quexity/prism-isolator --verify-tag --draft \
   --title "Prism Isolator ${version}" --notes-file "$notes"
 ```

@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.5-experimental
+# Prism Isolator 2.2.5
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -8,8 +8,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Prism-Isolator-2.2.5-experimental.sh --check
-    bash Prism-Isolator-2.2.5-experimental.sh
+    bash Prism-Isolator-2.2.5.sh --check
+    bash Prism-Isolator-2.2.5.sh
 
 ## Installer choices
 
@@ -43,7 +43,7 @@ Each session records local filtered output from the apps it launches, including 
 
 The filter removes recognizable credentials, private links, addresses, paths and long identifiers. Some useful details may be omitted. Arbitrary text, names and values printed by apps may still be sensitive or misleading. Review the report before sending. Apps that suppress output or write exclusively to their own files may provide no details. Forced shutdown can prevent final exit messages. The collector never searches profiles or system journals.
 
-## Experimental sessions
+## Sessions
 
 This build enables all saved sessions, New session and Restore. Use the ID from list to address a specific session. Close every manager and stop all sessions of this edition before changing builds. An upgrade replaces that edition’s launcher in place. Back up your data before testing. Do not run stable and experimental against the same profiles concurrently.
 
@@ -82,7 +82,7 @@ Missing policy services, unreadable account filters, a denied request or an unre
 
 ### Native Nix flake
 
-Thanks to @rbn0000 for the native flake and packaging contribution. From the experimental source root, use `nix flake check --no-build`, `nix build .#default` for Standard. Run the corresponding executable in `result/bin` with `doctor`. The flake pins Nixpkgs in flake.lock. The NixOS module option `programs.prism-isolator.enable` and edition option are opt-in. Review the module before activating it. Keep the desktop portal, graphics driver, Flatpak, AccountsService, malcontent and unprivileged namespaces available. The native package checks its own dependency tree and keeps the manager outside the display sandbox for filtered policy checks. It shares the corresponding Bash installation's session data, including a recognized legacy path. Close other managers first. Native Nix launches do not run the Bash installer or download applications. The separate FHS option below remains available.
+Thanks to @rbn0000 for the native flake and packaging contribution. From the source root, use `nix flake check --no-build`, `nix build .#default` for Standard. Run the corresponding executable in `result/bin` with `doctor`. The flake pins Nixpkgs in flake.lock. The NixOS module option `programs.prism-isolator.enable` and edition option are opt-in. Review the module before activating it. Keep the desktop portal, graphics driver, Flatpak, AccountsService, malcontent and unprivileged namespaces available. The native package checks its own dependency tree and keeps the manager outside the display sandbox for filtered policy checks. It shares the corresponding Bash installation's session data, including a recognized legacy path. Close other managers first. Native Nix launches do not run the Bash installer or download applications. The separate FHS option below remains available.
 
 **NixOS x86_64** uses a declarative FHS environment. On a current graphical NixOS system, print the module with `bash INSTALLER.sh --nixos-module` using this edition’s filename. Save it to a new file named prism.nix and review before importing it. The same module ships in the source ZIP. Use a configuration pinned to the revision in the module header, or review the closure against your own Nixpkgs. Include `./prism.nix` in your existing configuration’s imports. Retain the portal backend and graphics driver for your desktop. The module enables Flatpak, portals, graphics, malcontent and AccountsService, and provides prism-env with Weston, Xwayland, Xvfb, Marco and GTK. Review and activate the configuration yourself. The installer does not edit or rebuild NixOS. Ensure unprivileged namespaces, a graphical login, system D-Bus, a render node and /dev/net/tun work.
 
