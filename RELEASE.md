@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.29-experimental
+# Prism Isolator 2.1.30-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -36,6 +36,8 @@ Public Discord results now reply directly to the slash command, with no private 
 Startup waits for Revolution’s current-process hotkey, runtime, and frontend readiness signals, then settles briefly before sending one verified private key tap. With Cordial selected, Prism then waits for a verified game runtime window or reports a timeout. Automatic retries remain disabled because the runtime does not provide a verified idle signal.
 
 Discord replies use native embeds with status colours, timestamps and a Prism footer. Screenshots are displayed inline. Action requests remain distinct from confirmed session state.
+
+Discord bot setup accepts a list of authorized users and works across the servers the bot joins. Normal enables public results, screenshots and keyring reconnect. Dev keeps individual switches. Existing single-server setups require confirmation before reconnecting.
 
 ## Private session memory trial
 

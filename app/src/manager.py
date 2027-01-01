@@ -416,6 +416,7 @@ class Manager:
         self.names={}
         #%special
         self.discord_control=None
+        self.discord_saved=None
         self.discord_generation=0
         self.discord_keyring_lock=threading.Lock()
         self.discord_note="Disconnected"
@@ -503,7 +504,9 @@ class Manager:
         GLib.timeout_add(650,self.refresh)
     #%special
     def discord_settings(self):
-        from discord_control import snowflake
+        from discord_control import Settings,user_ids
+        normal=ss.normal_mode()
+        saved=self.discord_saved
         dialog=Gtk.Dialog(title="Discord bot",transient_for=self.win,modal=True)
         dialog.add_button("Close",Gtk.ResponseType.CANCEL)
         dialog.add_button("Disconnect and forget",10)
@@ -514,27 +517,36 @@ class Manager:
         body.set_spacing(8)
         previous=self.discord_control
         body.add(label(previous.status if previous else self.discord_note))
-        owner=Gtk.Entry(placeholder_text="Authorized Discord user ID",max_length=20)
-        server=Gtk.Entry(placeholder_text="Discord server ID",max_length=20)
-        token=Gtk.Entry(placeholder_text="Bot token",visibility=False,max_length=200)
-        for title,field in (("Authorized Discord user ID",owner),("Discord server ID",server),("Bot token",token)):
-            field.get_accessible().set_name(title)
-            body.add(field)
+        body.add(label("Authorized bot users"))
+        users=Gtk.TextView(wrap_mode=Gtk.WrapMode.CHAR)
+        users.get_accessible().set_name("Authorized bot users")
+        users.get_buffer().set_text("\n".join(map(str,saved.users)) if saved else "")
+        scroll=Gtk.ScrolledWindow(min_content_height=75)
+        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        scroll.add(users)
+        body.add(scroll)
+        body.add(label("Paste user IDs separated by lines, spaces or commas.",True))
+        token=Gtk.Entry(placeholder_text="Bot token (blank keeps saved token)" if saved else "Bot token",
+                        visibility=False,max_length=200)
+        token.get_accessible().set_name("Bot token")
+        body.add(token)
         capture=Gtk.CheckButton(label="Allow private session screenshots")
-        body.add(capture)
-        public=Gtk.CheckButton(label="Post successful bot results in the channel")
-        public.set_active(bool(previous and previous.public))
-        body.add(public)
-        body.add(Gtk.Label(label="Anyone with channel access can see public session names, stats and "
-                           "screenshots if enabled. Only the requester can use the controls.",
-                           wrap=True,max_width_chars=55,xalign=0))
+        capture.set_active(bool(saved and saved.screenshots))
+        public=Gtk.CheckButton(label="Post results in the channel")
+        public.set_active(bool(saved and saved.public))
         remember=Gtk.CheckButton(label="Save in desktop keyring and reconnect when manager opens")
         remember.set_active((ss.STATE/"discord-keyring").is_file())
-        body.add(remember)
-        body.add(Gtk.Label(label="Leave keyring saving off for a memory-only connection. The authorized user "
-            "can start, stop, restart and configure sessions in the selected server. If enabled, "
-            "screenshots are uploaded to Discord and may contain sensitive on-screen text.",
-            wrap=True,max_width_chars=55,xalign=0))
+        if not normal:
+            for option in (capture,public,remember):body.add(option)
+        notice=("By connecting, you allow the listed users to control sessions from any server this bot joins. "
+                "Direct messages are disabled. Only the person who requested a panel can use its controls.")
+        if normal:
+            notice+=(" Normal posts results and screenshots in the channel for everyone with access to see. "
+                     "The bot token is saved in the local desktop keyring and Prism reconnects when the manager opens.")
+        else:
+            notice+=(" Public results and enabled screenshots can contain private session details. "
+                     "Leave keyring saving off for a memory-only connection.")
+        body.add(Gtk.Label(label=notice,wrap=True,max_width_chars=55,xalign=0))
         dialog.show_all()
         try:
             response=dialog.run()
@@ -542,11 +554,13 @@ class Manager:
                 self.discord_setup("clear")
                 return
             if response!=Gtk.ResponseType.OK:return
-            secret=token.get_text().strip()
+            secret=token.get_text().strip() or (saved.token if saved else "")
             if not secret or any(ch.isspace() for ch in secret):raise ValueError("Enter a Discord bot token.")
-            settings=(snowflake(owner.get_text().strip()),snowflake(server.get_text().strip()),
-                      capture.get_active(),public.get_active(),secret)
-            self.discord_setup("store" if remember.get_active() else "memory",settings)
+            buffer=users.get_buffer()
+            ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
+            settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
+                              "normal" if normal else "dev",secret)
+            self.discord_setup("store" if normal or remember.get_active() else "memory",settings)
         except ValueError as exc:self.error(exc)
         finally:
             token.set_text("")
@@ -557,15 +571,20 @@ class Manager:
         self.close_discord()
         self.discord_control=None
         generation=self.discord_generation
+        if action=="clear":self.discord_saved=None
         if action=="lookup" and not (ss.STATE/"discord-keyring").is_file():return
         self.discord_note="Preparing Discord connection…" if action!="clear" else "Disconnecting…"
         def ready(values,error):
             if generation!=self.discord_generation:return False
             self.discord_note=error or "Disconnected"
             if values:
-                owner,server,captures,public,secret=values
-                control=Control(self,GLib.idle_add,owner,server,captures,public)
-                try:control.launch(secret)
+                self.discord_saved=values
+                mode="normal" if ss.normal_mode() else "dev"
+                if values.mode!=mode:
+                    self.discord_note="Review the server access and visibility changes, then choose Connect."
+                    return False
+                control=Control(self,GLib.idle_add,values.users,values.screenshots,values.public)
+                try:control.launch(values.token)
                 except ImportError:
                     self.discord_note="Discord controls need discord.py 2.x for the manager’s Python. See the README."
                 else:self.discord_control=control
@@ -703,6 +722,12 @@ class Manager:
             detail+=" This applies to all sessions. Stop any running sessions before switching."
             if not self.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
             ss.set_mode("dev" if normal else "normal")
+            #%special
+            if self.discord_saved or self.discord_control:
+                self.close_discord()
+                self.discord_control=None
+                self.discord_note="Mode changed. Review the Discord settings, then choose Connect."
+            #%end
             self.refresh()
         except Exception as e:self.error(e)
     def manage(self):

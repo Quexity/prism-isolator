@@ -1,4 +1,4 @@
-"""Optional owner-only Discord controls for the running GTK manager."""
+"""Optional allowlisted Discord controls for the running GTK manager."""
 import asyncio
 import io
 import json
@@ -7,6 +7,7 @@ import logging
 import re
 import threading
 import time
+from dataclasses import asdict,dataclass,field
 
 import sessions as ss
 from startup import CONFIG, read
@@ -14,8 +15,42 @@ from startup import CONFIG, read
 
 def snowflake(value):
     if not re.fullmatch(r"[1-9][0-9]{14,19}",value) or int(value)>=2**64:
-        raise ValueError("Enter a valid Discord user or server ID.")
+        raise ValueError("Enter valid Discord user IDs.")
     return int(value)
+
+
+def user_ids(text):
+    if len(text)>4096:raise ValueError("The authorized bot users list is too long.")
+    parts=re.split(r"[\s,]+",text.strip()) if text.strip() else []
+    ids=tuple(dict.fromkeys(snowflake(value) for value in parts))
+    if not 1<=len(ids)<=50:raise ValueError("Enter between 1 and 50 authorized Discord user IDs.")
+    return ids
+
+
+@dataclass(frozen=True)
+class Settings:
+    users:tuple
+    screenshots:bool
+    public:bool
+    mode:str
+    token:str=field(repr=False)
+
+
+def decode_settings(value):
+    if isinstance(value,list) and len(value) in (4,5):
+        owner,_,captures,*tail=value
+        public,token=tail if len(tail)==2 else (False,tail[0])
+        users=(snowflake(str(owner)),)
+        mode="legacy"
+    else:
+        users=user_ids(" ".join(map(str,value["users"])))
+        captures,public,mode,token=(value[k] for k in ("screenshots","public","mode","token"))
+        if mode not in ("normal","dev") or (mode=="normal" and not (captures and public)):
+            raise ValueError()
+    if (type(captures) is not bool or type(public) is not bool or not isinstance(token,str)
+            or not 1<=len(token)<=200 or any(ch.isspace() for ch in token)):
+        raise ValueError()
+    return Settings(users,captures,public,mode,token)
 
 
 def keyring(action,settings=None):
@@ -31,32 +66,23 @@ def keyring(action,settings=None):
     option=["--label=Prism Isolator bot"] if action=="store" else []
     try:
         answer=sp.run(["secret-tool",action,*option,*attrs],text=True,
-                      input=json.dumps(settings) if action=="store" else "",
+                      input=json.dumps(asdict(settings)) if action=="store" else "",
                       stdout=sp.PIPE,stderr=sp.DEVNULL,timeout=12,check=True)
     except (OSError,sp.SubprocessError):
         raise ValueError("Desktop keyring unavailable. Use a memory-only connection or unlock the keyring.") from None
     if action=="store":
         ss.atomic(marker,"remember")
     elif action=="lookup":
-        try:
-            values=json.loads(answer.stdout)
-            if isinstance(values,list) and len(values)==4:values.insert(3,False)
-            owner,guild,captures,public,token=values
-            if type(public) is not bool:raise ValueError()
-            if type(captures) is not bool or not isinstance(token,str) or not 1<=len(token)<=200:
-                raise ValueError()
-            if any(ch.isspace() for ch in token):raise ValueError()
-            return snowflake(str(owner)),snowflake(str(guild)),captures,public,token
-        except (TypeError,ValueError):
+        try:return decode_settings(json.loads(answer.stdout))
+        except (TypeError,ValueError,KeyError):
             raise ValueError("Saved bot setup is invalid. Enter the settings again.") from None
 
 
 class Control:
-    def __init__(self,manager,idle,owner,guild,screenshots,public=False):
+    def __init__(self,manager,idle,users,screenshots,public=False):
         self.manager=manager
         self.idle=idle
-        self.owner=owner
-        self.guild=guild
+        self.users=frozenset(users)
         self.screenshots=screenshots
         self.public=public
         self.stopped=threading.Event()
@@ -68,8 +94,8 @@ class Control:
         self.inflight=set()
 
     def allows(self,interaction):
-        return (not self.stopped.is_set() and self.owner and self.guild and
-                interaction.user.id==self.owner and interaction.guild_id==self.guild)
+        return (not self.stopped.is_set() and interaction.guild_id is not None and
+                interaction.user.id in self.users)
 
     async def local(self,interaction,action):
         if not self.allows(interaction):raise ValueError("Discord controls are unavailable.")
@@ -115,7 +141,7 @@ class Control:
             async with client:await client.start(token,reconnect=True)
         try:asyncio.run(serve())
         except asyncio.CancelledError:pass
-        except Exception:self.status="Disconnected. Check the bot token, server ID and invite."
+        except Exception:self.status="Disconnected. Check the bot token and invite."
         finally:self.stopped.set()
 
     def session(self,key):
@@ -185,11 +211,10 @@ class Control:
 
     def client(self,discord):
         control=self
-        guild=discord.Object(id=self.guild)
         app=discord.app_commands
         class Bot(discord.Client):
             async def setup_hook(self):
-                await tree.sync(guild=guild)
+                await tree.sync()
             async def on_ready(self):
                 if not control.stopped.is_set():control.status="Connected"
             async def on_disconnect(self):
@@ -235,7 +260,7 @@ class Control:
             title="Request could not be completed" if kind=="error" else "Session controls"
             await success(interaction,embed=card(title,text,kind))
 
-        def config_view(row,requester,session_name):
+        def config_view(row,requester,source_guild,session_name):
             key=row.key
             prefs=ss.options(key)
             selected=read(prefs)
@@ -247,7 +272,7 @@ class Control:
                 return card("Startup configuration · "+safe_name(session_name),description,"error" if error else "info")
             async def change(interaction,value):
                 nonlocal selected
-                if not self.allows(interaction) or interaction.user.id!=requester:
+                if not self.allows(interaction) or interaction.user.id!=requester or interaction.guild_id!=source_guild:
                     await deny(interaction)
                     return
                 def save():
@@ -322,8 +347,8 @@ class Control:
             finally:
                 self.inflight.discard("status")
 
-        tree.add_command(app.Command(name="status",description="List Prism sessions and current resource estimates.",
-                                     callback=status),guild=guild)
+        tree.add_command(app.guild_only()(app.Command(name="status",
+            description="List Prism sessions and current resource estimates.",callback=status)))
 
         def register(name,description):
             async def command(interaction:discord.Interaction,session:str):
@@ -346,7 +371,7 @@ class Control:
                 try:
                     if name=="config":
                         row=await self.local(interaction,lambda:self.session(key))
-                        embed,view=config_view(row,interaction.user.id,display_name)
+                        embed,view=config_view(row,interaction.user.id,interaction.guild_id,display_name)
                         if self.allows(interaction):
                             await success(interaction,embed=embed,view=view)
                     elif name=="screenshot":
@@ -365,7 +390,7 @@ class Control:
                 finally:self.inflight.discard(key)
             spec=app.Command(name=name,description=description,callback=command)
             spec.autocomplete("session")(autocomplete)
-            tree.add_command(spec,guild=guild)
+            tree.add_command(app.guild_only()(spec))
         for name,description in (
             ("start","Start a configured Prism session"),("stop","Stop a Prism session"),
             ("restart","Restart a running Prism session"),("config","Configure session startup"),
