@@ -294,6 +294,61 @@ def gui():
             return approved_revolution(row)
         #%end
         return choice=="focus"
+    #%special
+    repeat_marker=directory.parent/"toolbar-single-tap"
+    repeat=Gtk.CheckButton(label="Double-tap Revolution F-keys")
+    repeat.set_active(not repeat_marker.exists())
+    repeat.set_tooltip_text("Toolbar only, when Revolution is selected or already focused in Session hotkeys. "
+                            "If Revolution recognises both taps, a toggle may run twice.")
+    retry=0
+
+    def cancel_repeat(*_):
+        nonlocal retry
+        if retry:
+            GLib.source_remove(retry)
+            retry=0
+
+    def repeat_changed(button):
+        cancel_repeat()
+        try:
+            if button.get_active():repeat_marker.unlink(missing_ok=True)
+            else:ss.atomic(repeat_marker,"1")
+        except OSError:notify("Could not save toolbar tap preference")
+
+    if mode=="start":
+        if not normal_mode:side.add(repeat)
+        repeat.connect("toggled",repeat_changed)
+        route.connect("changed",cancel_repeat)
+        win.connect("destroy",cancel_repeat)
+        win.connect("notify::is-active",cancel_repeat)
+        win.connect("unmap",cancel_repeat)
+
+    def revolution_route():
+        selected=route.get_active_id()
+        key=focused if selected=="session" else selected
+        if (mode=="start" and key in feedback.records and
+                approved_revolution(feedback.rows.get(key,{}))):
+            return key
+
+    def toolbar_tap(button,number):
+        nonlocal retry
+        cancel_repeat()
+        key=revolution_route()
+        initial=(route.get_active_id(),target)
+        single_start=number==1 and fresh.get_active()
+        tap(button,number)
+        if not (available() and repeat.get_active() and key and not single_start):return
+
+        def second():
+            nonlocal retry
+            retry=0
+            if (available() and repeat.get_active() and initial==(route.get_active_id(),target)
+                    and revolution_route()==key and not (number==1 and fresh.get_active())):
+                tap(button,number)
+            return False
+
+        retry=GLib.timeout_add(400,second)
+    #%end
     def tap(b,number):
         if available():
             #%special
@@ -317,7 +372,10 @@ def gui():
             b.set_can_focus(False)
             b.set_focus_on_click(False)
             b.set_tooltip_text(f"Send F{number} using the selected private destination")
-            b.connect("clicked",tap,number)
+            #%special
+            b.connect("clicked",toolbar_tap if mode=="start" else tap,number)
+            #%generic b.connect("clicked",tap,number)
+            #%end
             group.pack_start(b,True,True,0)
     from clipboard_actions import ClipboardActions
     clipboard=ClipboardActions(clipbox,send,lambda:target if available() and has_clip else 0,notify,

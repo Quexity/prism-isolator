@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.18-experimental
+# Prism Isolator 2.1.19-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -16,6 +16,8 @@ The viewer’s **Open app** tab shows registered apps as icons. Hover to see an 
 The manager shows **Installing Revo** during download, private Flatpak verification and installation. Progress is indeterminate. Release checks, no-ops and updates deferred because sessions are busy leave the manager visible.
 
 The viewer shows Running apps and Open app in separate boxes, with square launch buttons. Normal hides the session client selector. Clicking the viewer while Control is off briefly highlights the Control button when GTK animations are enabled. Rename any session from its manager card, including Default, without moving its data or restarting it.
+
+Revolution toolbar F-keys now send two complete taps, 400 ms apart, when Revolution is selected or already focused in Session hotkeys. Dev can turn off **Double-tap Revolution F-keys**. A macro can toggle twice if it recognises both taps. Physical keys and **Close Sober before next F1** still send one tap.
 
 ## Assisted installation
 
