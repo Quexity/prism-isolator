@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.14-experimental manual
+# Prism Isolator 2.2.15-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.14-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.14-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.15-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.15-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -220,7 +220,7 @@ Create a dedicated bot in the Discord Developer Portal. Keep privileged intents 
 
 In Prism Manager, open **Bot** tab. Add each user ID under **Authorised users** with ✓ or Enter. Use × to remove an ID. Enter the bot token in the masked local field and leave the tab to apply. Normal enables public replies, screenshots and reconnect using the local desktop keyring. Dev provides separate switches and supports memory-only connections. Anyone with channel access can see public results, including session names, stats and any sensitive information visible in an enabled screenshot. Older single-server credentials are retained in the keyring and require opening and leaving the Bot tab with the masked token present before the bot can act in any server. Changing mode also requires reviewing and closing settings again.
 
-Authorized users can use **/start**, **/stop**, **/restart**, **/config**, and **/screenshot** with session autocomplete. **/status** shows session state, RAM and swap estimates when available, and small previews when screenshot sharing is enabled. Use a trusted channel. Only the person who opened a configuration panel can interact with it. Clear the token and leave the tab to disconnect and clear saved setup. Closing the manager disconnects the bot, while sessions keep running. Keyring reconnect needs Secret Service and `secret-tool`, commonly available through the `libsecret-tools` or `libsecret` package. Never paste the bot token into chat.
+Authorized users can use **/start**, **/stop**, **/restart**, **/config**, and **/screenshot** with session autocomplete. **/status** shows session state and CPU, GPU, VRAM, RAM and swap estimates, and small previews when screenshot sharing is enabled. Use a trusted channel. Only the person who opened a configuration panel can interact with it. Clear the token and leave the tab to disconnect and clear saved setup. Closing the manager disconnects the bot, while sessions keep running. Keyring reconnect needs Secret Service and `secret-tool`, commonly available through the `libsecret-tools` or `libsecret` package. Never paste the bot token into chat.
 
 The Revolution Bash installer prefers a compatible system discord.py. Debian and Ubuntu can install `python3-discord` when APT offers 2.x. On Fedora, Arch and other supported mutable Linux systems, the installer can set up a verified Python bundle from the installer itself. It requests permission first and keeps the files within Prism’s managed installation. This private option needs standard CPython 3.10–3.14 on x86-64 glibc Linux. If you decline or setup fails, the bot stays optional and sessions still work.
 

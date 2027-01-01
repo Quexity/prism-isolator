@@ -84,6 +84,22 @@ def keyring(action,settings=None):
             raise ValueError("Saved bot setup is invalid. Enter the settings again.") from None
 
 
+def format_status(state,sample):
+    lines=[state]
+    for field,title in (("cpu","CPU"),("gpu","GPU"),("vram","VRAM"),("ram","RAM"),("swap","Swap")):
+        reading=getattr(sample,field) if sample is not None else None
+        if reading is None or reading.value is None:
+            value="N/A"
+        else:
+            value=(f"{reading.value:,.1f}%" if field in ("cpu","gpu") else f"{reading.value/1024**2:,.1f} MiB")
+            if reading.basis:
+                value+=f" · {reading.basis}"
+            if reading.partial:
+                value+=" · partial"
+        lines.append(f"**{title}**  {value}")
+    return "\n".join(lines)
+
+
 class Control:
     def __init__(self,manager,idle,users,screenshots,public=False):
         self.manager=manager
@@ -182,6 +198,10 @@ class Control:
         dest.seek(0)
         return dest
 
+    def request_status_metrics(self):
+        active=[key for key in ss.listing() if ss.busy(key) and (ss.logs(key)/"ready").exists()]
+        return self.manager.refresh_metrics(active)
+
     def status_rows(self):
         from session_memory import worker
         rows=[]
@@ -190,15 +210,17 @@ class Control:
             running=ss.busy(key)
             ready=running and (ss.logs(key)/"ready").exists()
             state="Active" if ready else "Starting" if running else "Stopped"
-            details="RAM unavailable"
-            identity=None
+            sample=identity=None
             if ready and row:
-                if row.memory_token()==row.memory_generation and row.memory_generation is not None:
-                    details=row.usage.get_text() or details
-                if self.screenshots:
-                    try:identity=worker(row.path)
-                    except (OSError,ValueError):pass
-            rows.append((key,name,state,details,identity))
+                try:
+                    generation=row.memory_token()
+                    identity=worker(row.path)
+                    current=self.manager.metrics.get(key,generation)
+                    if current and current.worker==identity and generation==row.memory_token():
+                        sample=current
+                except (OSError,ValueError,IndexError):
+                    pass
+            rows.append((key,name,state,sample,identity if self.screenshots else None))
         return rows
 
     def status_preview(self,key,identity):
@@ -321,6 +343,9 @@ class Control:
             self.last["status"]=now
             first=True
             try:
+                pending=await self.local(interaction,self.request_status_metrics)
+                if pending is not None:
+                    await asyncio.to_thread(pending.wait,4)
                 rows=await self.local(interaction,self.status_rows)
                 if not rows:
                     await reply(interaction,"No sessions are configured.")
@@ -337,7 +362,7 @@ class Control:
                     for i,((key,_,_,_,identity),png) in enumerate(zip(batch,previews)):
                         if key not in latest:continue
                         _,name,state,details,current=latest[key]
-                        description=state+("\n"+details if state!="Stopped" else "")
+                        description=format_status(state,details)
                         embed=card(safe_name(name),description,"success" if state=="Active" else "pending" if state=="Starting" else "info")
                         if png and current==identity and state=="Active":
                             filename=f"session-{i+1}.png"

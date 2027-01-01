@@ -62,7 +62,6 @@ class Row:
         self.memory=label("",True)
         self.memory.set_no_show_all(True)
         body.add(self.memory)
-        self.usage=label("",True)
         self.session_data=Gtk.Expander(label="Session data")
         details=Gtk.Grid(column_spacing=16,row_spacing=3,margin_top=4,margin_start=12)
         self.values={}
@@ -349,16 +348,6 @@ class Row:
         def amount(value):
             return f"{value/1024**2:,.1f} MiB"
 
-        if sample and sample.ram.value is not None:
-            ram=sample.ram
-            text=f"RAM estimate · {amount(ram.value)} ({ram.basis})"
-            if ram.partial:
-                text+=" · partial"
-            if sample.swap.value is not None:
-                text+=f" · Swap {amount(sample.swap.value)}"
-            self.usage.set_text(text)
-        else:
-            self.usage.set_text("RAM unavailable")
         if not self.session_data.get_expanded():
             return
         for metric,widget in self.values.items():
@@ -446,7 +435,7 @@ class Manager:
         self.rows={}
         self.names={}
         self.metrics=Sampler()
-        self.metric_pending=False
+        self.metric_pending=None
         self.next_metrics=0.
         #%special
         self.discord_control=None
@@ -997,22 +986,20 @@ class Manager:
                 except Exception as e: self.error(e)
         finally: d.destroy()
     def metrics_result(self,results):
-        self.metric_pending=False
+        completed=self.metric_pending
+        self.metric_pending=None
         for key,(generation,sample) in results.items():
             row=self.rows.get(key)
             if row is not None and row.ready and row.memory_token()==generation:
                 self.metrics.cache[key]=(generation,sample)
+        completed.set()
         return False
 
-    def refresh_metrics(self):
+    def refresh_metrics(self,remote=()):
         requests={}
         visible=(self.tabs.get_current_page()==0 and self.win.get_mapped())
         if visible and self.win.get_window():
             visible=not bool(self.win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
-        need_legacy=False
-        #%special
-        need_legacy=self.discord_control is not None
-        #%end
         for key in self.metrics.cache.keys()-self.rows.keys():
             del self.metrics.cache[key]
         for key,row in self.rows.items():
@@ -1022,12 +1009,14 @@ class Manager:
                 self.metrics.cache.pop(key,None)
             row.render_metrics(sample)
             detailed=visible and row.session_data.get_expanded()
-            if generation and (detailed or need_legacy):
-                requests[key]=(row.path,generation,detailed)
+            if generation and (detailed or (key in remote and sample is None)):
+                requests[key]=(row.path,generation,True)
         now=time.monotonic()
-        if not requests or self.metric_pending or now<self.next_metrics:
-            return
-        self.metric_pending=True
+        if not requests:
+            return None
+        if self.metric_pending or now<self.next_metrics:
+            return self.metric_pending
+        completed=self.metric_pending=threading.Event()
         self.next_metrics=now+INTERVAL
 
         def collect():
@@ -1038,6 +1027,7 @@ class Manager:
             GLib.idle_add(self.metrics_result,results)
 
         threading.Thread(target=collect,daemon=True).start()
+        return completed
 
     def refresh(self):
         #%special

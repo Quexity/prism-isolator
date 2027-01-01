@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.14-experimental
+# Prism Isolator 2.2.15-experimental
+
+Discord /status shows CPU, GPU, VRAM, RAM and swap for each session. It uses the same estimates as Session data, including when the memory trial is off. Unknown readings show N/A. Status replies and previews follow the existing Discord privacy and screenshot settings.
+
+## Previous experimental release 2.2.14
 
 Expand **Session data** on a manager card to see the session's CPU, GPU, dedicated VRAM, RAM and swap in either mode. The panel starts collapsed. Resource accounting covers the verified private worker and its descendants, including the compositor and viewer when they belong to that session. CPU is a share of all logical CPUs. RAM uses a cache-adjusted cgroup working set or proportional resident memory. Swap is available even with the memory trial off when the OS exposes proportional swap. GPU stats depend on the driver. Engine totals can exceed 100%, and partial or unavailable results are marked.
 
