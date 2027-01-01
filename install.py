@@ -33,7 +33,11 @@ if not os.access(helper,os.X_OK): helper=Path(shutil.which("pasta") or "/usr/bin
 if not os.access(helper,os.X_OK):
     sys.exit("Missing dependency: pasta from Debian passt or the existing isolated project. Nothing installed.")
 for p in (base,entry,icon,command): p.parent.mkdir(parents=True,exist_ok=True)
-state.mkdir(parents=True,exist_ok=True)
+#%special
+from app.src.revolution_theme import create_state
+create_state(state)
+#%generic state.mkdir(parents=True,exist_ok=True)
+#%end
 (state/"logs").mkdir(exist_ok=True)
 created=[]
 try:

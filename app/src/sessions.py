@@ -138,11 +138,12 @@ def create(name,sober=False):
         key=uuid.uuid4().hex
         root(key).mkdir(mode=0o700)
         private(logs(key))
-        private(root(key)/"profile")
         #%special
-        atomic(options(key)/"apps.json","{}")
-        #%generic atomic(options(key)/"apps.json","{}")
+        from revolution_theme import create_profile
+        create_profile(root(key)/"profile")
+        #%generic private(root(key)/"profile")
         #%end
+        atomic(options(key)/"apps.json","{}")
         atomic(root(key)/"name",name)
         return key
 

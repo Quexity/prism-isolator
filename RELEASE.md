@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.7-experimental
+# Prism Isolator 2.2.8-experimental
+
+New Revolution edition profiles start with Revolution’s dark theme. Prism writes the initial setting before the first launch. Existing profiles and later changes are preserved, and deleting the settings file does not cause Prism to recreate it. A disposable official Hotfix 7 test verified the initial dark setting.
+
+## Previous experimental release 2.2.7
 
 Normal tries private KWin with Xwayland on supported GPU setups. It checks private geometry, DRI3, direct rendering and an actual captured GL frame. If the check fails, it tries Weston when available before standalone X11. Standalone X11 does not provide accelerated DRI3. The host desktop stays unchanged and Dev keeps its saved display choice.
 

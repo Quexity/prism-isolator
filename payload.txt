@@ -66,3 +66,4 @@ app/src/discord_control.py
 app/src/quick_login.py
 app/src/quick-login-reference.b64
 app/src/appearance.py
+app/src/revolution_theme.py

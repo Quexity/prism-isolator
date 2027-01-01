@@ -65,6 +65,15 @@ with tempfile.TemporaryDirectory() as path:
         for key in ss.listing():
             (ss.root(key)/"session-display").write_text("wayland 1920x1080")
         assert ss.normal_mode()
+        new=ss.create("New profile")
+        another=ss.create("Another new profile")
+        for key in (new,another): (ss.root(key)/"session-display").write_text("wayland 1920x1080")
+        theme_path=Path("profile/.config/RevolutionMacro/settings.yaml")
+        assert (ss.root(new)/theme_path).read_text()=="theme: dark\n"
+        assert (ss.root(another)/theme_path).read_text()=="theme: dark\n"
+        (ss.root(new)/theme_path).write_text("theme: light\n")
+        assert (ss.root(another)/theme_path).read_text()=="theme: dark\n"
+        assert not (ss.root(ss.DEFAULT)/theme_path).exists()
         with patch("xvfb.require") as require:
             with (ss.POOL/extra/"logs/viewer.lock").open("a") as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
@@ -269,3 +278,27 @@ for distro in ("apt-get","dnf","pacman","zypper"):
     assert {"malcontent","accountsservice","xdg-dbus-proxy"} <= set(
         rt.plan(distro,["malcontent","accountsservice","xdg-dbus-proxy"]))
 print("PASS native prerequisite package plans")
+
+# Changes and deletions must survive all later opens and installs.
+from revolution_theme import create_state, create_profile
+with tempfile.TemporaryDirectory() as tmp:
+    top=Path(tmp)
+    default=top/"fresh"
+    path=default/"profile/.config/RevolutionMacro/settings.yaml"
+    create_state(default)
+    assert path.read_bytes()==b"theme: dark\n" and path.stat().st_mode&0o777==0o600
+    path.write_text("theme: light\nother: keep\n")
+    create_state(default)
+    rejects(lambda:create_profile(default/"profile"),FileExistsError)
+    assert path.read_text()=="theme: light\nother: keep\n"
+    path.unlink()
+    create_state(default)
+    assert not path.exists()
+    old=top/"existing"
+    old.mkdir()
+    create_state(old)
+    assert not (old/"profile").exists()
+    with patch("revolution_theme.os.link",side_effect=OSError("simulated failed write")):
+        rejects(lambda:create_state(top/"failed"),OSError,"simulated")
+    assert not (top/"failed").exists()
+print("PASS named sessions, new Default, no overwrite or recreation, and rollback")

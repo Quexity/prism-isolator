@@ -12,6 +12,10 @@ if (base/"native-usr").is_dir():
     target=native_state(Path.home())
     os.environ["RI_NATIVE_STATE"]=str(target)
     if cmd not in ("doctor","uninstall"):
+        #%special
+        from src.revolution_theme import create_state
+        create_state(target)
+        #%end
         (target/"logs").mkdir(parents=True,exist_ok=True,mode=0o700)
 interactive=cmd in ("open","menu-show","menu-stop","menu-demo")
 def message(text,question=False):
