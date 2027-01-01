@@ -1,8 +1,16 @@
-# Prism Isolator 2.2.5
+# Prism Isolator 2.2.6-experimental
+
+Prism accepts the root-owned system alias /home → /var/home for session logs and project folder imports. It continues to refuse other symlinks and overlapping import paths. Tests cover a simulated Atomic layout. Native Bazzite testing is pending.
+
+If you previously edited the installed Python files, the managed updater will refuse the modified installation. Preserve your session data and back up your edits separately. Restore the exact files from the installer version you changed and move any backup files out of the managed program directory before running Update. Keep the original installed manifest.
+
+[Stable 2.2.5 release notes](https://github.com/Quexity/prism-isolator/releases/tag/v2.2.5)
+
+## Previous stable release 2.2.5
 
 Stable release for Linux x86-64. This brings the features from 2.2.5-experimental to stable. Before updating from 2.0.1, stop all sessions and close Prism Manager. Choose **Update** in the Revolution Bash installer to keep saved profiles, app data and settings.
 
-## What changed since stable 2.0.1
+### What changed since stable 2.0.1
 
 - **Multi-account sessions.** Start multiple independent Cordial sessions from one manager. Each has its own profile and viewer. Closing a viewer leaves its session running. Use **Startup configuration** to choose whether to open Revolution and send a startup key.
 - **Normal and Dev modes.** Normal simplifies setup, targets 40 FPS in Cordial and prefers GPU-backed KWin/Xwayland on compatible NVIDIA systems, with a standalone X11 fallback. Dev exposes display, input and other session controls. Normal prepares Roblox in a new session when the approved Cordial build store is empty.
@@ -10,21 +18,21 @@ Stable release for Linux x86-64. This brings the features from 2.2.5-experimenta
 - **Setup and maintenance.** The Revolution installer provisions the verified Cordial bundle if needed. The manager checks for supported official Revolution releases when enabled and defers installation until sessions are stopped. The release source includes the native Nix flake and the reviewed FHS wrapper.
 - **Viewer and Discord controls.** Open apps from the viewer’s icon grid and control sessions remotely with the optional bot. Direct private game-page links work through the approved Cordial integration. Modern Roblox share invites remain unsupported.
 
-## Session client
+### Session client
 
 Normal and Dev use approved Cordial. The legacy client no longer appears in the new-session dialog, viewer, or app library, and saved legacy startup entries are ignored. Existing profiles, installed apps and Revolution’s private compatibility routes are retained.
 
-## Appearance
+### Appearance
 
 Dark with Ocean blue is the default; choose System, Light, or Dark and an accent colour in Settings in either mode. Existing appearance preferences are retained. The manager updates immediately. Reopen a viewer to pick up the change. Explicit Light and Dark use Adwaita. Captured content and the private desktop theme are unaffected.
 
-## Manager tabs
+### Manager tabs
 
 The Revolution manager opens on **Sessions**, followed by **Bot**, **Settings**, and **App library**. Leaving Bot or closing the manager applies valid bot setup changes. File pickers and safety confirmations still open when needed.
 
 After first-run Roblox setup succeeds and Cordial opens, Prism offers Quick Sign-in help. A visible viewer shows the notice once. Background sessions leave the help available on their manager card. The illustration shows the actual signed-out Roblox login in an isolated Cordial session, with Quick Sign-in highlighted.
 
-## Discord controls in the Revolution edition
+### Discord controls in the Revolution edition
 
 The optional bot offers **/start**, **/stop**, **/restart**, **/config**, **/status**, and **/screenshot**. Session arguments autocomplete. The bot uses Discord embeds and replies directly to commands. Action replies confirm a request, and **/status** shows the current state, available RAM and trial swap estimates, and small previews when enabled. **/screenshot** returns a fresh full-resolution PNG of the running private session, even with the viewer hidden.
 
@@ -36,6 +44,6 @@ The optional bot offers **/start**, **/stop**, **/restart**, **/config**, **/sta
 
 The Bash installer requires **discord.py 2.x** in the manager's system Python for this optional feature. The Revolution Nix package declares it. Keyring reconnect requires an unlocked Secret Service and **secret-tool**. If a keyring is unavailable, use Dev's memory-only option. See the [Revolution edition manual](MANUAL.md#optional-discord-bot) for package names.
 
-## Revolution startup readiness
+### Revolution startup readiness
 
 When a configured session opens Revolution and sends a startup F-key, Prism waits for that process's hotkey, runtime, and frontend readiness signals. It allows a short settling delay and sends one tap to the verified private Revolution window. With Cordial selected, Prism waits for a verified game window and reports a timeout if none appears. Automatic retries remain disabled because the available signals cannot reliably distinguish an ignored keystroke from a macro that has started.

@@ -85,3 +85,70 @@ with tempfile.TemporaryDirectory() as scratch:
     with patch.object(d.time,"monotonic",return_value=56):
         assert "unavailable" in recorder.fps_text()
 print("PASS Cordial FPS through Recorder pipe, session isolation, malformed data, stale and reset")
+
+# Simulate the root-owned Fedora Atomic layout without changing the real /home.
+from unittest.mock import patch
+import stat
+import host_paths
+from catalog import copy_project
+
+with tempfile.TemporaryDirectory() as temp:
+    root=Path(temp)
+    (root/"var/home/person/logs").mkdir(parents=True,mode=0o700)
+    (root/"var/home/person/project").mkdir(mode=0o700)
+    real=root/"var/home/person"
+    (real/"project/main.py").write_text("print('fixture')\n")
+    (root/"outside").mkdir()
+    (root/"outside/other").symlink_to(real/"project")
+    lstat=Path.lstat
+    trusted={root,root/"home",root/"var",root/"var/home"}
+    untrusted=set()
+
+    def metadata(path):
+        info=lstat(path)
+        if path not in trusted or path in untrusted:
+            return info
+        fields=list(info)
+        fields[4]=0
+        return os.stat_result(fields)
+
+    def refused(action):
+        try:action()
+        except (OSError,ValueError):return
+        raise AssertionError("Unsafe path was accepted")
+
+    with patch.object(host_paths,"ROOT",root), patch.object(Path,"lstat",metadata):
+        for i,alias in enumerate(("var/home","/var/home")):
+            link=root/"home"
+            link.unlink(missing_ok=True)
+            link.symlink_to(alias)
+            with d.desktop(Path("/home/person/logs")) as output:
+                output.write(b"FATAL fixture\n")
+            assert "FATAL fixture" in d.report(Path("/var/home/person/logs"),"x11","1280x720",False)
+            dest=Path(f"/home/person/copy-{i}")
+            assert copy_project(Path("/home/person/project"),dest)==["main.py"]
+            assert (real/dest.name/"main.py").read_bytes()==(real/"project/main.py").read_bytes()
+        refused(lambda:copy_project("/home/person/project","/var/home/person/project/nested"))
+        refused(lambda:copy_project("/var/home/person/project","//home/person/project/nested"))
+        assert not (real/"project/nested").exists()
+        refused(lambda:copy_project("/home/person/project","/outside/other/ignored"))
+        refused(lambda:copy_project("/outside/other","/home/person/ignored"))
+        refused(lambda:copy_project("/home/person/project","/home/person/../ignored"))
+        refused(lambda:d.desktop("/home/person/project/../logs"))
+        (real/"bad-logs").symlink_to(real/"logs")
+        refused(lambda:d.desktop("/home/person/bad-logs"))
+        (real/"project/child.py").symlink_to("main.py")
+        refused(lambda:copy_project("/home/person/project","/home/person/symlink-child"))
+        (real/"logs").chmod(0o777)
+        refused(lambda:d.desktop("/home/person/logs"))
+        (real/"logs").chmod(0o700)
+        (root/"var").chmod(0o777)
+        refused(lambda:d.desktop("/home/person/logs"))
+        (root/"var").chmod(0o755)
+        untrusted.add(root/"home")
+        refused(lambda:d.desktop("/home/person/logs"))
+        untrusted.clear()
+        link.unlink()
+        link.symlink_to("/var/home/person")
+        refused(lambda:d.desktop("/home/logs"))
+print("PASS system home alias, ownership and permissions, nofollow, traversal, and canonical overlap")

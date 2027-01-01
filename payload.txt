@@ -14,6 +14,7 @@ app/src/collection.py
 app/src/compositor
 app/src/dashboard.py
 app/src/diagnostics.py
+app/src/host_paths.py
 app/src/dns_plan.py
 app/src/dummy.py
 app/src/execute.py

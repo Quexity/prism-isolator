@@ -1,6 +1,7 @@
 """Registry owned by the viewer. The private session gets a read-only mount."""
 import os, sys, stat, subprocess as sp, hashlib, tempfile, json, shutil, re, uuid, shlex
 from pathlib import Path
+from host_paths import DIRECTORY_FLAGS, open_directory, system_path
 #%special
 SOBER="org.vinegarhq.Sober"
 REV="com.revolutionmacro.RevolutionMacro"
@@ -118,13 +119,11 @@ def read_rows(root,prefs=None,fresh=False,include_removed=False):
             row.update(settings.get(key,{}))
     return rows
 def copy_project(src,dst):
-    # All source opens are relative to pinned directory descriptors.
-    src=Path(src)
+    # Both trees are accessed relative to pinned directory descriptors.
     entries=[]; total=0; count=0
-    def walk(fd,folder,rel):
+    def walk(fd,folder_fd,rel):
         nonlocal count,total
         require(len(rel.parts)<=48,"Too many directory levels")
-        folder.mkdir(mode=0o700)
         for name in sorted(os.listdir(fd)):
             count+=1
             require(count<=20000,"Project exceeds 20,000 entries")
@@ -134,7 +133,11 @@ def copy_project(src,dst):
             mode=os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK
             if stat.S_ISDIR(st.st_mode):
                 directory=os.open(name,mode|os.O_DIRECTORY,dir_fd=fd)
-                try: walk(directory,folder/name,file)
+                try:
+                    os.mkdir(name,mode=0o700,dir_fd=folder_fd)
+                    child=os.open(name,DIRECTORY_FLAGS,dir_fd=folder_fd)
+                    try: walk(directory,child,file)
+                    finally: os.close(child)
                 finally: os.close(directory)
             else:
                 require(stat.S_ISREG(st.st_mode) and st.st_nlink==1,"Links or special files are unsupported: "+str(file))
@@ -143,22 +146,22 @@ def copy_project(src,dst):
                     require(stat.S_ISREG(actual.st_mode) and actual.st_nlink==1,"Unsafe file")
                     total+=actual.st_size
                     require(total<=512*1024**2,"Folder exceeds 512 MiB")
-                    with (folder/name).open("xb") as out:
+                    output=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,
+                                   0o600,dir_fd=folder_fd)
+                    with os.fdopen(output,"wb") as out:
                         while block:=f.read(1024**2):
                             require(out.tell()+len(block)<=actual.st_size,"Source changed during import")
                             out.write(block)
                 if name.endswith(".py"): entries.append(str(file))
-    flags=os.O_DIRECTORY|os.O_RDONLY|os.O_NOFOLLOW
-    absolute=src.absolute()
-    require(".." not in absolute.parts and absolute!=Path("/"),"Choose a project directory")
-    require(not dst.absolute().is_relative_to(absolute),"Choose the project alone, outside the app registry")
-    fd=os.open("/",flags)
-    try:
-        for component in absolute.parts[1:]:
-            other=os.open(component,flags,dir_fd=fd)
-            os.close(fd); fd=other
-        walk(fd,dst,Path("."))
-    finally: os.close(fd)
+    source=system_path(src)
+    target=system_path(dst)
+    require(source!=Path("/"),"Choose a project directory")
+    require(not target.is_relative_to(source),"Choose the project alone, outside the app registry")
+    with open_directory(source) as fd, open_directory(target.parent) as parent:
+        os.mkdir(target.name,mode=0o700,dir_fd=parent)
+        folder=os.open(target.name,DIRECTORY_FLAGS,dir_fd=parent)
+        try: walk(fd,folder,Path("."))
+        finally: os.close(folder)
     require(entries,"The selected folder contains no .py entry script")
     return entries
 

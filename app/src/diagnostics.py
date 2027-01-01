@@ -2,8 +2,9 @@
 from contextlib import contextmanager
 from pathlib import Path
 import datetime, hashlib, os, re, stat, threading, time
+from host_paths import open_directory, system_path
 
-VERSION="2.2.5"
+VERSION="2.2.6-experimental"
 APP=re.compile(r"app-[a-f0-9]{16}\.log")
 LIMIT=65536
 ERROR=re.compile(r"(?i)error|fatal|panic|exception|traceback|assert|crash(?! recovery)|abort|denied|refused|failed|failure|unavailable|not found|no such|missing|not ready|not installed|session ended|close your normal|cannot|couldn.t|invalid|timed? out|segfault|segmentation fault|core dumped|killed|signal |sigsegv|sigabrt|sigbus|sigill|sigkill|segmentation violation|incompatible|no default|exit(?:ed)? (?:status |code )?-?[1-9]|sl_result|incomplete_attachment|warning\b")
@@ -40,19 +41,10 @@ def emit(key,line):
 
 @contextmanager
 def directory(path,private=True):
-    # Walk from / with no symlink traversal, including the session and logs directories.
-    flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
-    fd=os.open("/",flags)
-    try:
-        for part in Path(path).absolute().parts[1:]:
-            if part in ("..","."):raise ValueError("Invalid directory")
-            child=os.open(part,flags,dir_fd=fd)
-            os.close(fd)
-            fd=child
+    with open_directory(system_path(path)) as fd:
         st=os.fstat(fd)
         if private and (st.st_uid!=os.getuid() or st.st_mode&0o022):raise ValueError("Unsafe log directory")
         yield fd
-    finally:os.close(fd)
 
 def regular(st):
     return stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_nlink==1
