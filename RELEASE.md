@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.13-experimental
+# Prism Isolator 2.2.14-experimental
+
+Expand **Session data** on a manager card to see the session's CPU, GPU, dedicated VRAM, RAM and swap in either mode. The panel starts collapsed. Resource accounting covers the verified private worker and its descendants, including the compositor and viewer when they belong to that session. CPU is a share of all logical CPUs. RAM uses a cache-adjusted cgroup working set or proportional resident memory. Swap is available even with the memory trial off when the OS exposes proportional swap. GPU stats depend on the driver. Engine totals can exceed 100%, and partial or unavailable results are marked.
+
+## Previous experimental release 2.2.13
 
 Toolbar F-keys use one press and release. Session hotkeys direct a toolbar tap to a single verified Revolution window when available, including while the game has focus. Ambiguous targets require choosing the app explicitly. Focus is restored after delivery when safe. Physical shortcut handling is unchanged. Live macro acknowledgement is still to be tested.
 

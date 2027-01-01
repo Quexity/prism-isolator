@@ -1,6 +1,5 @@
-"""Read-only memory accounting for a verified Prism worker and its descendants."""
+"""Read-only process ownership and memory accounting for Prism sessions."""
 from pathlib import Path
-from subprocess import TimeoutExpired
 import os
 
 PROC=Path("/proc")
@@ -8,8 +7,13 @@ RECORD="memory-worker"
 
 
 def identity(pid):
+    parent,born,_=process_counters(pid)
+    return parent,born
+
+
+def process_counters(pid):
     fields=(PROC/str(pid)/"stat").read_text().rsplit(")",1)[1].split()
-    return int(fields[1]),int(fields[19])
+    return int(fields[1]),int(fields[19]),int(fields[11])+int(fields[12])
 
 
 def worker(directory):
@@ -23,54 +27,54 @@ def worker(directory):
     return pid,born
 
 
-def tree_pss(root,born):
+def process_tree(root,born):
     pending=[(root,None,born)]
-    seen={}
-    total=0
+    found={}
     while pending:
         pid,parent,expected=pending.pop()
-        if pid in seen:continue
-        current,start=identity(pid)
+        if pid in found:
+            continue
+        current,start,ticks=process_counters(pid)
         if (parent is not None and current!=parent) or (expected is not None and start!=expected):
             raise ValueError("Session process moved")
-        seen[pid]=(current,start)
-        if len(seen)>512:raise ValueError("Process count exceeds sample limit")
-        proc=PROC/str(pid)
-        with (proc/"smaps_rollup").open() as f:
-            value=next((int(line.split()[1]) for line in f if line.startswith("Pss:")),None)
-        if value is None:raise ValueError("No PSS reading")
-        total+=value*1024
+        found[pid]=(current,start,ticks)
+        if len(found)>512:
+            raise ValueError("Process count exceeds sample limit")
         children=set()
-        for thread in (proc/"task").iterdir():
+        for index,thread in enumerate((PROC/str(pid)/"task").iterdir()):
+            if index>=1024:
+                raise ValueError("Thread count exceeds sample limit")
             with (thread/"children").open() as f:
                 raw=f.read(8193)
-            if len(raw)>8192:raise ValueError("Process count exceeds sample limit")
+            if len(raw)>8192:
+                raise ValueError("Process count exceeds sample limit")
             children.update(map(int,raw.split()))
-        pending.extend((child,pid,None) for child in children if child not in seen)
-    if any(identity(pid)!=info for pid,info in seen.items()):
+        pending.extend((child,pid,None) for child in children if child not in found)
+    return found
+
+
+def verify_tree(tree):
+    if any(identity(pid)!=info[:2] for pid,info in tree.items()):
         raise ValueError("Session process changed during sampling")
-    return total
 
 
-def measure(directory):
-    """Return (estimate, kind, charged, swap) in bytes, or None."""
-    try:
-        pid,born=worker(directory)
-        trial=directory/"private-memory-scope"
-        if trial.exists():
-            from memory_trial import current,read_limits
-            with trial.open() as f:
-                _,scope_pid=f.read(200).split()
-            if int(scope_pid)!=pid:raise ValueError("Scope and worker disagree")
-            _,path=current(directory)
-            high,cap=read_limits(path)
-            charged=int((path/"memory.current").read_text())
-            stats=dict(line.split() for line in (path/"memory.stat").read_text().splitlines())
-            inactive=int(stats["inactive_file"])
-            swap=int((path/"memory.swap.current").read_text()) if high.isdecimal() and cap.isdecimal() else None
-            data=(max(0,charged-inactive),"working set",charged,swap)
-        else:
-            data=(tree_pss(pid,born),"PSS",None,None)
-        return data if worker(directory)==(pid,born) else None
-    except (OSError,ValueError,KeyError,IndexError,TimeoutExpired):
-        return None
+def process_memory(pid):
+    with (PROC/str(pid)/"smaps_rollup").open() as f:
+        data={}
+        for line in f:
+            field,_,value=line.partition(":")
+            if field in ("Pss","SwapPss"):
+                number,unit=value.split()
+                if unit!="kB" or not number.isdecimal():
+                    raise ValueError("Invalid process memory counter")
+                data[field]=int(number)*1024
+    return data.get("Pss"),data.get("SwapPss")
+
+
+def scope(directory,pid):
+    from memory_trial import current
+    with (directory/"private-memory-scope").open() as f:
+        _,scope_pid=f.read(200).split()
+    if int(scope_pid)!=pid:
+        raise ValueError("Scope and worker disagree")
+    return current(directory)[1]

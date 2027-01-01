@@ -5,6 +5,7 @@ gi.require_version("Gtk","3.0")
 from gi.repository import Gtk, GLib, GdkPixbuf, Gdk
 import sessions as ss
 import resolution
+from session_metrics import INTERVAL, Sampler
 
 def label(text,dim=False):
     w=Gtk.Label(label=text,xalign=0,ellipsize=3)
@@ -22,8 +23,6 @@ class Row:
         self.manager,self.key,self.name=manager,key,name
         self.next_frame=0
         self.pending=False
-        self.memory_pending=False
-        self.next_memory=0.
         self.memory_generation=None
         self.ready=False
         self.path=ss.logs(key)
@@ -64,8 +63,26 @@ class Row:
         self.memory.set_no_show_all(True)
         body.add(self.memory)
         self.usage=label("",True)
-        self.usage.set_no_show_all(True)
-        body.add(self.usage)
+        self.session_data=Gtk.Expander(label="Session data")
+        details=Gtk.Grid(column_spacing=16,row_spacing=3,margin_top=4,margin_start=12)
+        self.values={}
+        for index,(metric,title,tip) in enumerate((
+            ("cpu","CPU usage","Share of all logical CPUs. Process-only accounting can miss short-lived processes."),
+            ("gpu","GPU usage","Attributed activity summed across engines or NVIDIA SM readings. This is not whole-device utilization."),
+            ("vram","VRAM","Reported dedicated GPU memory for session processes. Shared system memory is excluded."),
+            ("ram","RAM","Working set excludes inactive file cache. PSS divides shared resident pages among processes."),
+            ("swap","Swap","Current cgroup swap or proportional swap of the private process tree."),
+        )):
+            heading=label(title)
+            value=label("N/A",True)
+            heading.set_tooltip_text(tip)
+            value.set_tooltip_text(tip)
+            details.attach(heading,0,index,1,1)
+            details.attach(value,1,index,1,1)
+            self.values[metric]=value
+        self.session_data.add(details)
+        body.add(self.session_data)
+        self.session_data.connect("notify::expanded",lambda *_:manager.refresh_metrics())
         actions=Gtk.Box(spacing=8)
         body.add(actions)
         #%special
@@ -328,33 +345,40 @@ class Row:
             pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(buf),GdkPixbuf.Colorspace.RGB,False,8,*ss.SIZE,ss.SIZE[0]*3)
             self.image.set_from_pixbuf(pix)
         return False
-    def usage_result(self,generation,data):
-        self.memory_pending=False
-        if self.manager.rows.get(self.key) is not self or self.memory_token()!=generation:
-            return False
-        if data is None:
-            self.usage.set_text("Session memory unavailable")
-            self.usage.set_tooltip_text("The complete private process tree or scope could not be verified.")
-            return False
-        total,kind,charged,swap=data
-        fmt=lambda amount:f"{amount/1024**2:,.0f} MiB"
-        text=f"RAM estimate · {fmt(total)} ({kind})"
-        if swap is not None:text+=f"   ·   Swap {fmt(swap)}"
-        detail=("Cgroup memory minus inactive file cache. Charged memory: "+fmt(charged)
-                if charged is not None else "Proportional resident memory of the verified session process tree.")
-        self.usage.set_text(text)
-        self.usage.set_tooltip_text(detail+" GPU VRAM is excluded.")
-        return False
+    def render_metrics(self,sample):
+        def amount(value):
+            return f"{value/1024**2:,.1f} MiB"
+
+        if sample and sample.ram.value is not None:
+            ram=sample.ram
+            text=f"RAM estimate · {amount(ram.value)} ({ram.basis})"
+            if ram.partial:
+                text+=" · partial"
+            if sample.swap.value is not None:
+                text+=f" · Swap {amount(sample.swap.value)}"
+            self.usage.set_text(text)
+        else:
+            self.usage.set_text("RAM unavailable")
+        if not self.session_data.get_expanded():
+            return
+        for metric,widget in self.values.items():
+            reading=getattr(sample,metric) if sample else None
+            if reading is None or reading.value is None:
+                text="N/A"
+            else:
+                text=(f"{reading.value:,.1f}%" if metric in ("cpu","gpu") else amount(reading.value))
+                if reading.basis:
+                    text+=f" · {reading.basis}"
+                if reading.partial:
+                    text+=" · partial"
+            if widget.get_text()!=text:
+                widget.set_text(text)
 
     def memory_token(self):
         try:
             info=(self.path/"memory-worker").stat()
             return info.st_ino,info.st_mtime_ns
         except OSError:return None
-
-    def sample_usage(self,generation):
-        from session_memory import measure
-        GLib.idle_add(self.usage_result,generation,measure(self.path))
 
     def update(self):
         running=ss.busy(self.key)
@@ -364,17 +388,7 @@ class Row:
         self.memory.set_visible(bool(memory))
         visible=running and (self.path/"visible").exists()
         self.ready=running and (self.path/"ready").exists()
-        generation=self.memory_token() if self.ready else None
-        if generation!=self.memory_generation:
-            self.memory_generation=generation
-            self.next_memory=0.
-            self.usage.set_text("Measuring session memory…" if generation else "Session memory unavailable")
-        self.usage.set_visible(self.ready)
-        if self.ready and not generation:self.usage.set_text("Session memory unavailable")
-        if generation and not self.memory_pending and time.monotonic()>=self.next_memory:
-            self.next_memory=time.monotonic()+10
-            self.memory_pending=True
-            threading.Thread(target=self.sample_usage,args=(generation,),daemon=True).start()
+        self.memory_generation=self.memory_token() if self.ready else None
         stopped=running and (self.path/"stop-request").exists()
         failed=not running and (self.path/"failed").exists()
         display=ss.root(self.key)/"session-display"
@@ -431,6 +445,9 @@ class Manager:
     def __init__(self):
         self.rows={}
         self.names={}
+        self.metrics=Sampler()
+        self.metric_pending=False
+        self.next_metrics=0.
         #%special
         self.discord_control=None
         self.discord_saved=None
@@ -979,6 +996,49 @@ class Manager:
                     break
                 except Exception as e: self.error(e)
         finally: d.destroy()
+    def metrics_result(self,results):
+        self.metric_pending=False
+        for key,(generation,sample) in results.items():
+            row=self.rows.get(key)
+            if row is not None and row.ready and row.memory_token()==generation:
+                self.metrics.cache[key]=(generation,sample)
+        return False
+
+    def refresh_metrics(self):
+        requests={}
+        visible=(self.tabs.get_current_page()==0 and self.win.get_mapped())
+        if visible and self.win.get_window():
+            visible=not bool(self.win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
+        need_legacy=False
+        #%special
+        need_legacy=self.discord_control is not None
+        #%end
+        for key in self.metrics.cache.keys()-self.rows.keys():
+            del self.metrics.cache[key]
+        for key,row in self.rows.items():
+            generation=row.memory_generation
+            sample=self.metrics.get(key,generation) if generation else None
+            if sample is None:
+                self.metrics.cache.pop(key,None)
+            row.render_metrics(sample)
+            detailed=visible and row.session_data.get_expanded()
+            if generation and (detailed or need_legacy):
+                requests[key]=(row.path,generation,detailed)
+        now=time.monotonic()
+        if not requests or self.metric_pending or now<self.next_metrics:
+            return
+        self.metric_pending=True
+        self.next_metrics=now+INTERVAL
+
+        def collect():
+            try:
+                results=self.metrics.collect(requests)
+            except Exception:
+                results={}
+            GLib.idle_add(self.metrics_result,results)
+
+        threading.Thread(target=collect,daemon=True).start()
+
     def refresh(self):
         #%special
         if self.bot_active and self.bot_editor and not self.discord_busy and self.discord_control:
@@ -1005,6 +1065,7 @@ class Manager:
             self.list.show_all()
             self.names=sessions
         count=sum(r.update() for r in self.rows.values())
+        self.refresh_metrics()
         self.summary.set_text(f"{count} running   ·   {len(sessions)} total      ·      Previews refresh every 20 seconds")
         return True
 

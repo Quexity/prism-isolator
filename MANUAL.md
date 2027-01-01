@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.13-experimental manual
+# Prism Isolator 2.2.14-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.13-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.13-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.14-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.14-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -92,7 +92,9 @@ This build enables all saved sessions, New session and Restore. Use the ID from 
 
 Use **Startup configuration** on a session card to choose whether to open Revolution and whether to send a startup key. Prism waits for current Revolution readiness before sending one tap to the verified private window. It then waits for a verified Cordial game window. A sent key does not confirm that the macro started.
 
-Use **Settings → Session memory trial…** to opt in to per-session memory pressure and choose a swap limit. The setting applies on subsequent session starts when the host supports a verified session-specific scope and has active swap. A soft target allows Linux reclaim and may throttle the session. Expect results to vary by workload, available RAM and storage speed. The manager shows a working-memory estimate for the session and shows swap usage for an active memory trial where supported. Swap is disk-backed memory and the target does not limit GPU VRAM.
+Use **Settings → Session memory trial…** to opt in to per-session memory pressure and choose a swap limit. The setting applies on subsequent session starts when the host supports a verified session-specific scope and has active swap. A soft target allows Linux reclaim and may throttle the session. Expect results to vary by workload, available RAM and storage speed. Swap is disk-backed memory and the target does not limit GPU VRAM.
+
+Expand **Session data** on a manager card for CPU, GPU, VRAM, RAM and swap. CPU is reported as a share of all logical CPUs. RAM is an estimate from the private cgroup, excluding inactive file cache, or proportional memory of verified session processes. Swap is measured even with the trial off when the kernel provides proportional swap. GPU engine totals can exceed 100%. Missing or partial counters are labelled.
 
 ## Choose and open apps
 

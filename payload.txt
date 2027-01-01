@@ -62,6 +62,7 @@ app/src/client_port.py
 app/src/memory_trial.py
 app/src/startup.py
 app/src/session_memory.py
+app/src/session_metrics.py
 app/src/discord_control.py
 app/src/quick_login.py
 app/src/quick-login-reference.b64
