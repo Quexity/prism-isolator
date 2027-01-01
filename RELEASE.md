@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.8-experimental
+# Prism Isolator 2.2.9-experimental
+
+This private test disables WebKitGTK’s DMA-BUF renderer only for the approved Revolution launcher on KWin or Weston with private Xwayland. Test whether Revolution’s window content renders correctly. Standalone X11 and other apps retain their existing settings. See [WebKit issue 280210](https://bugs.webkit.org/show_bug.cgi?id=280210).
+
+## Previous experimental release 2.2.8
 
 New Revolution edition profiles start with Revolution’s dark theme. Prism writes the initial setting before the first launch. Existing profiles and later changes are preserved, and deleting the settings file does not cause Prism to recreate it. A disposable official Hotfix 7 test verified the initial dark setting.
 

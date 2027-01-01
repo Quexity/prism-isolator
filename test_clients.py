@@ -681,3 +681,28 @@ with tempfile.TemporaryDirectory() as td:
         except ValueError as e:assert "digest mismatch" in str(e)
         else:raise AssertionError("Accepted corrupted download")
 print("PASS corrupted official bundle rejected")
+
+with tempfile.TemporaryDirectory() as tmp:
+    import json
+    import os
+    import subprocess
+    lab=Path(tmp)
+    src=Path(__file__).resolve().parent/"app/src"
+    (lab/"options").write_bytes((src/"options").read_bytes())
+    (lab/"backend").write_text("exit 0\n")
+    flatpak=lab/"flatpak"
+    flatpak.write_text("#!/usr/bin/env python3\nimport json,os,sys\n"
+                       'print(json.dumps([sys.argv[1:],os.getenv("WEBKIT_DISABLE_DMABUF_RENDERER")]))\n')
+    flatpak.chmod(0o700)
+    launch=lab/"launch"
+    launch.write_text((src/"launch").read_text().replace("/lab/",str(lab)+"/")
+                      .replace("/catalog/sober-disabled",str(lab/"sober-disabled")))
+    env={"PATH":str(lab)+":/usr/bin:/bin","XDG_RUNTIME_DIR":tmp,"LAB_PRIVATE":"1","DISPLAY":":83"}
+    flag="--env=WEBKIT_DISABLE_DMABUF_RENDERER=1"
+    for backend in ("kwin","weston","local-weston","xvfb",""):
+        for action in ("macro","game","config"):
+            args,global_value=json.loads(subprocess.check_output(
+                ["bash",str(launch),action],env=dict(env,PRIVATE_BACKEND=backend),text=True))
+            assert (flag in args)==(action=="macro" and backend in ("kwin","weston","local-weston"))
+            assert global_value is None
+print("PASS per-app WebKit argument through the Revolution launcher only on private Xwayland")
