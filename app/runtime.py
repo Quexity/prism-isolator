@@ -36,7 +36,7 @@ PKGS={
 "malcontent":"malcontent",
 "accountsservice":"accountsservice", "xdg-dbus-proxy":"xdg-dbus-proxy",
 "libmalcontent-0.so.0":"libmalcontent-0-0|malcontent-libs|malcontent|libmalcontent-0-0",
-"kwin_wayland":"kwin-wayland|/usr/bin/kwin_wayland|kwin|kwin6",
+"kwin_wayland":"kwin-wayland|kwin-wayland|kwin|kwin6",
 "Xwayland":"xwayland|xorg-x11-server-Xwayland|xorg-xwayland|xwayland",
 "flatpak":"flatpak","libflatpak.so.0":"libflatpak0|flatpak-libs|flatpak|libflatpak0",
 "bwrap":"bubblewrap","pasta":"passt","marco":"marco","xdotool":"xdotool",
@@ -153,21 +153,47 @@ def check(choice):
         if cmd: print("Package preview:",shlex.join(cmd))
         elif host is None: print("No supported package manager found. Install the listed tools separately.")
     return selected,missing
-def approve(command):
+def approve(command,optional=False):
     print("Review:",shlex.join(command),flush=True)
-    if not sys.stdin.isatty():raise SystemExit("Missing system packages require consent in a terminal. Rerun the installer from a terminal to review the transaction.")
-    if input("Type INSTALL to continue, or press Enter to cancel: ")!="INSTALL":
-        raise SystemExit("Cancelled without running that command.")
-def system(missing):
+    if not sys.stdin.isatty():
+        if optional:return False
+        raise SystemExit("Missing system packages require consent in a terminal. Rerun the installer from a terminal to review the transaction.")
+    try: approved=input("Type INSTALL to continue, or press Enter to cancel: ")=="INSTALL"
+    except EOFError: approved=False
+    if not approved and not optional:raise SystemExit("Cancelled without running that command.")
+    return approved
+
+def system(missing,optional=False):
     m=manager()
     cmd=plan(m,missing)
-    if m=="rpm-ostree":return platforms.layer(cmd)
+    if m=="rpm-ostree":return platforms.layer(cmd,optional=optional)
     if m=="nixos":raise SystemExit("Review --nixos-module and your NixOS configuration. No automatic rebuild.")
-    if not cmd: raise SystemExit("Cannot plan packages on this system")
+    if not cmd:
+        if optional:return False
+        raise SystemExit("Cannot plan packages on this system")
     if platforms.host(): raise SystemExit("Host type changed. Review the package preview again.")
     cmd=["/usr/bin/sudo","--","/usr/bin/"+cmd[0]]+cmd[1:]
-    approve(cmd)
+    if approve(cmd,optional=optional) is False:return False
     sp.run(cmd,check=True)
+    return True
+
+def offer_kwin(check_only):
+    if installed("kwin_wayland"):return
+    print("Preferred private compositor: KWin Wayland. The package manager shows the download and dependencies before confirming.")
+    m=manager()
+    if m not in (*MANAGERS,"rpm-ostree"):
+        print("KWin is unavailable. For NixOS review the pinned module; Weston remains available if installed.")
+        return
+    if check_only:
+        cmd=plan(m,["kwin_wayland"])
+        if cmd:print("Preferred compositor preview:",shlex.join(cmd))
+        return
+    try:
+        if system(["kwin_wayland"],optional=True):return
+    except (OSError,sp.CalledProcessError):
+        print("KWin package setup failed.")
+    print("KWin setup was not completed. Prism can try Weston. On non-Atomic systems, rerun in a terminal to review package changes.")
+
 def provision_local():
     if LOCAL.exists(): raise SystemExit("A private runtime already exists. It was left unchanged.")
     if manager()!="apt-get": raise SystemExit("Local extraction currently requires Debian-family APT.")

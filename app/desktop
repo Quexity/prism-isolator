@@ -33,10 +33,10 @@ def message(text,question=False):
         if shutil.which("zenity") and not question: sp.run(["zenity","--error","--no-markup","--text="+text])
         return False
 
-def check(full):
+def check(full,compositor=None):
     errors=[]
     from runtime import check as inspect_runtime
-    selected,missing=inspect_runtime(Path("backend").read_text())
+    selected,missing=inspect_runtime(compositor or Path("backend").read_text())
     if missing: errors.append("Missing dependencies: "+", ".join(missing))
     if not list(Path("/dev/dri").glob("renderD*")): errors.append("No GPU render node")
     if full:
@@ -92,7 +92,7 @@ if cmd=="worker":
     record=failed.parent/RECORD
     try:
         ss.atomic(record,f"{os.getpid()} {identity(os.getpid())[1]} {reservation}")
-        check(mode=="start")
+        check(mode=="start","xvfb" if mode=="start" and ss.normal_mode() else None)
         if mode=="start" and ss.MULTI_SESSION:
             from memory_trial import apply,preferences
             trial=preferences(ss.STATE)

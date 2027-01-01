@@ -5,7 +5,7 @@ import json,os,shlex,subprocess as sp,sys
 OSTREE="/usr/bin/rpm-ostree"
 RPM="/usr/bin/rpm"
 # Fedora 43 uses separate X11 utility packages. rpm-ostree takes names, not paths.
-PACKAGES={"kwin_wayland":"kwin","setxkbmap":"setxkbmap","xdpyinfo":"xdpyinfo","xprop":"xprop",
+PACKAGES={"kwin_wayland":"kwin-wayland","setxkbmap":"setxkbmap","xdpyinfo":"xdpyinfo","xprop":"xprop",
     "xset":"xset","xsetroot":"xsetroot","glxinfo":"glx-utils","glxgears":"glx-utils",
     "mouse-schema":"mate-settings-daemon","desktop-schemas":"mate-desktop","marco-schemas":"marco"}
 def host():
@@ -68,10 +68,13 @@ def approve(cmd):
         finally:d.destroy()
     except (ValueError,ImportError,RuntimeError):return False
 
-def layer(cmd):
+def layer(cmd,optional=False):
     if not cmd or cmd[:2]!=[OSTREE,"install"] or host()!="rpm-ostree":
+        if optional and not cmd:return False
         raise SystemExit("Cannot stage these prerequisites. Review rpm-ostree status and --check.")
-    if not approve(cmd):raise SystemExit("No layering approved. Run --install-system in a terminal to review the package list.")
+    if not approve(cmd):
+        if optional:return False
+        raise SystemExit("No layering approved. Run --install-system in a terminal to review the package list.")
     if preview(cmd[2:])!=cmd:raise SystemExit("Deployment or package set changed. Rerun --check first.")
     sp.run(cmd,check=True,stdin=sp.DEVNULL)
     raise SystemExit("Layering requested. Review rpm-ostree status. After manually booting the new deployment, rerun --check and setup.")

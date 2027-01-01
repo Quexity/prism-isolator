@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as path:
                 assert not (root/"session-mode").exists()
                 require.assert_not_called()
             ss.set_mode("normal")
-            require.assert_called_once()
+            require.assert_not_called()
             assert ss.normal_mode() and (root/"session-mode").read_text()=="normal"
             import resolution
             for key in ss.listing():
@@ -208,39 +208,62 @@ with tempfile.TemporaryDirectory() as tmp:
 print("PASS Normal display enforcement and restoration of saved Dev display")
 
 with tempfile.TemporaryDirectory() as tmp:
-    root=Path(tmp)
-    config=root/"backend"
-    config.write_text("kwin")
-    gpu=root/"renderD128/device"
-    gpu.mkdir(parents=True)
-    (root/"nvidia").mkdir()
-    (gpu/"driver").symlink_to(root/"nvidia")
-    (gpu/"vendor").write_text("0x10de")
-    (gpu/"device").write_text("0x2484")
+    drm=Path(tmp)
+    (drm/"renderD128").touch()
+    (drm/"renderD129").touch()
     with patch("os.access",return_value=True):
-        assert resolution.normal_display(config,root)[0]==("wayland","1366x768")
-        (root/"renderD129").mkdir()
-        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
-        (root/"renderD129").rmdir()
-        (gpu/"device").write_text("0x2684")
-        assert resolution.normal_display(config,root)[0]==("wayland","1366x768")
-        (gpu/"vendor").write_text("0x1002")
-        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
-        config.write_text("weston")
-        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
+        for backend in ("kwin_wayland","weston"):
+            assert resolution.normal_display(lambda tool:tool in (backend,"Xwayland","glxgears"),drm=drm)[0]==("wayland","1366x768")
+        assert resolution.normal_display(lambda tool:tool in ("Xwayland","glxgears"),True,drm)[0]==("wayland","1366x768")
+        assert resolution.normal_display(lambda _:False,drm=drm)[0]==resolution.NORMAL
     with patch("os.access",return_value=False):
-        config.write_text("kwin")
-        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
-# Execute the exact startup dispatch with fake display startup results.
+        assert resolution.normal_display(lambda _:True,drm=drm)[0]==resolution.NORMAL
+
 source=(base/"src/session").read_text()
-dispatch=source[source.index("normal_fallback()"):source.index('if [[ ${XKB_DEFAULT_LAYOUT',source.index("normal_fallback()"))]
-for normal,backend,fail,expected in (("1","kwin","1","xvfb"),("0","xvfb","0","xvfb"),("1","xvfb","0","xvfb")):
-    stub='start_display() { [[ "$PRIVATE_BACKEND" != kwin || "$FIX_FAIL" == 0 ]]; }\n'
-    env=dict(os.environ,RI_NORMAL=normal,PRIVATE_BACKEND=backend,FIX_FAIL=fail)
-    result=sp.check_output(["bash","-ec",stub+dispatch+'echo "$PRIVATE_BACKEND"'],env=env,text=True)
-    assert result.splitlines()[-1]==expected
-    if backend=="kwin":assert "Normal backend fallback" in result
-print("PASS conservative Normal GPU selection and standalone X11 retry")
+a=source.index("normal_start()")
+dispatch=source[a:source.index('if [[ ${XKB_DEFAULT_LAYOUT',a)]
+with tempfile.TemporaryDirectory() as tmp:
+    executable=Path(tmp)/"xvfb"
+    executable.touch(mode=0o700)
+    dispatch=dispatch.replace("/private-Xvfb",str(executable))
+    stub="""start_display() { echo "TRY $PRIVATE_BACKEND"; [[ $PRIVATE_BACKEND != "$BOOT_FAIL" ]]; }
+frame_probe() { [[ $PRIVATE_BACKEND != "$FRAME_FAIL" ]]; }
+stop_display() { echo CLEAN; }
+"""
+    for normal,backend,fallback,boot_fail,frame_fail,attempts in (
+        ("1","kwin","weston","","",["kwin"]),
+        ("1","kwin","weston","kwin","",["kwin","weston"]),
+        ("1","kwin","local-weston","","kwin",["kwin","local-weston"]),
+        ("1","kwin","weston","kwin","weston",["kwin","weston","xvfb"]),
+        ("1","weston","","weston","",["weston","xvfb"]),
+        ("1","xvfb","","","",["xvfb"]),
+        ("0","weston","","","",["weston"]),
+        ("0","xvfb","","","",["xvfb"]),
+    ):
+        env=dict(os.environ,RI_NORMAL=normal,PRIVATE_BACKEND=backend,RI_FALLBACK=fallback,
+                 BOOT_FAIL=boot_fail,FRAME_FAIL=frame_fail)
+        lines=sp.check_output(["bash","-ec",stub+dispatch],text=True,env=env).splitlines()
+        assert [line[4:] for line in lines if line.startswith("TRY ")]==attempts,lines
+    executable.unlink()
+    env=dict(os.environ,RI_NORMAL="1",PRIVATE_BACKEND="kwin",RI_FALLBACK="",BOOT_FAIL="kwin",FRAME_FAIL="")
+    result=sp.run(["bash","-ec",stub+dispatch],text=True,env=env,capture_output=True)
+    assert result.returncode and "standalone X11 is unavailable" in result.stdout
+print("PASS Normal GPU candidates, frame failure and cleanup, Weston/Xvfb fallback and explicit Dev")
+
+for distro,package in (("apt-get","kwin-wayland"),("dnf","kwin-wayland"),("pacman","kwin"),("zypper","kwin6")):
+    assert rt.plan(distro,["kwin_wayland"])[-1]==package
+with patch.object(p,"preview",side_effect=lambda names:names):
+    assert rt.plan("rpm-ostree",["kwin_wayland"])==["kwin-wayland"]
+with (patch.object(rt,"installed",return_value=False),patch.object(rt,"manager",return_value="apt-get"),
+      patch.object(rt,"system",return_value=False) as system):
+    rt.offer_kwin(True)
+    system.assert_not_called()
+    rt.offer_kwin(False)
+    system.assert_called_once_with(["kwin_wayland"],optional=True)
+with patch.object(rt,"installed",return_value=True),patch.object(rt,"system") as system:
+    rt.offer_kwin(False)
+    system.assert_not_called()
+print("PASS KWin plans, read-only checks, explicit transaction and existing installation reuse")
 
 for distro in ("apt-get","dnf","pacman","zypper"):
     assert {"malcontent","accountsservice","xdg-dbus-proxy"} <= set(

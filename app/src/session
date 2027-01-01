@@ -35,7 +35,8 @@ for ((i=0;i<160;i++)); do
   sleep .05
 done
 export WAYLAND_DISPLAY=private-wl
-wayland-info | grep -Ei 'dmabuf|wl_output|wl_seat' || return 1
+timeout 4 wayland-info >/tmp/ri-wayland-info || return 1
+grep -q wl_output /tmp/ri-wayland-info || return 1
 fi
 export DISPLAY=:83 XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth"
 mkdir -p /tmp/.X11-unix
@@ -54,69 +55,98 @@ fi
 if [[ $PRIVATE_BACKEND == xvfb ]]; then x=$k; fi
 for ((i=0;i<160;i++)); do
   kill -0 "$x" || return 1
-  xdpyinfo >/dev/null 2>&1 && break
+  if [[ -S /tmp/.X11-unix/X83 ]]; then break; fi
   sleep .05
 done
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
-xdpyinfo >/tmp/extensions || return 1
+timeout 3 xdpyinfo >/tmp/extensions || return 1
 actual=$(awk '/dimensions:/ {print $2; exit}' /tmp/extensions)
 [[ $actual == "$RI_GEOMETRY" ]] || { echo "Expected private resolution $RI_GEOMETRY, got $actual"; return 73; }
 echo "Private display resolution $actual"
 for ext in XTEST MIT-SHM Composite; do grep -w "$ext" /tmp/extensions || return 1; done
-glxinfo -B >/tmp/gpu || return 1
+timeout 5 glxinfo -B >/tmp/gpu || return 1
 grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu || return 1
 if [[ $PRIVATE_BACKEND != xvfb ]]; then
 grep -w DRI3 /tmp/extensions || return 1
 grep -q 'direct rendering: Yes' /tmp/gpu || return 1
-if grep -qiE 'llvmpipe|softpipe' /tmp/gpu; then echo 'Software GPU, stopping'; return 1; fi
+if grep -qiE 'llvmpipe|softpipe|swrast|software rasterizer|Accelerated: no' /tmp/gpu; then echo 'Software GPU, stopping'; return 1; fi
 fi
  }
-normal_fallback() {
-    echo "Normal backend fallback: $1"
-    for process in "${x:-}" "${k:-}"; do
-        if [[ $process ]]; then kill "$process" 2>/dev/null || true; fi
+stop_display() {
+    local pid
+    for pid in "${x:-}" "${k:-}"; do
+        [[ -z $pid ]] || kill -KILL "$pid" 2>/dev/null || true
+        [[ -z $pid ]] || wait "$pid" 2>/dev/null || true
     done
-    for process in "${x:-}" "${k:-}"; do
-        if [[ $process ]]; then wait "$process" 2>/dev/null || true; fi
-    done
-    unset DISPLAY XAUTHORITY WAYLAND_DISPLAY
-    PRIVATE_BACKEND=xvfb
-    start_display
+    unset x k DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
+    rm -f /tmp/ri-gl-fault /tmp/.X11-unix/X83 /tmp/.X83-lock "$XDG_RUNTIME_DIR/private-wl"
 }
-if [[ ${RI_NORMAL:-0} == 1 && $PRIVATE_BACKEND == kwin ]]; then
-    if ! start_display || ! grep -Eq '^OpenGL vendor string: NVIDIA Corporation$' /tmp/gpu || ! grep -Eq '^OpenGL renderer string: NVIDIA ' /tmp/gpu; then
-        normal_fallback "private KWin, DRI3 or verified NVIDIA renderer check failed"
+
+frame_probe() {
+    local gears result
+    glxgears -geometry 160x120+5+5 >/dev/null 2>&1 &
+    gears=$!
+    result=0
+    timeout 4 python3 -IB - <<'PROBE' || result=1
+from PIL import ImageChops, ImageGrab
+from time import sleep
+
+previous = None
+for _ in range(12):
+    sleep(.12)
+    frame = ImageGrab.grab(bbox=(5, 5, 165, 125), xdisplay=":83").convert("RGB")
+    if previous is not None and frame.getbbox() and ImageChops.difference(previous, frame).getbbox():
+        break
+    previous = frame
+else:
+    raise SystemExit("Private GL frame did not reach Xwayland capture")
+PROBE
+    kill -KILL "$gears" 2>/dev/null || true
+    wait "$gears" 2>/dev/null || true
+    [[ $result == 0 && ! -f /tmp/ri-gl-fault ]]
+}
+
+normal_start() {
+    if [[ $PRIVATE_BACKEND != xvfb ]]; then
+        local candidate
+        for candidate in "$PRIVATE_BACKEND" "${RI_FALLBACK:-}"; do
+            [[ -n $candidate ]] || continue
+            PRIVATE_BACKEND=$candidate
+            if start_display && frame_probe; then
+                echo "Normal backend active: private GPU $candidate and Xwayland"
+                return 0
+            fi
+            echo "Normal backend fallback: $candidate failed the private display, DRI3, renderer or frame check"
+            stop_display
+        done
+        PRIVATE_BACKEND=xvfb
     fi
+    [[ -x /private-Xvfb ]] || { echo "No compatible private Wayland backend and standalone X11 is unavailable. See --check."; return 1; }
+    start_display || return 1
+    echo "Normal backend active: standalone X11 (no accelerated DRI3)"
+}
+
+if [[ ${RI_NORMAL:-0} == 1 ]]; then
+    normal_start
 else
     start_display
-fi
-if [[ $PRIVATE_BACKEND == kwin ]]; then
-  # Force real damage before launching any registered application.
-  glxgears -geometry 160x120+5+5 >/dev/null 2>&1 &
-  smoke=$!
-  sleep .7
-  kill "$smoke" 2>/dev/null || true
-  wait "$smoke" 2>/dev/null || true
-  if [[ -f /tmp/ri-gl-fault ]]; then
-    echo "KWin framebuffer incompatible. No private apps launched."
-    if [[ ${RI_NORMAL:-0} == 1 ]]; then
-      normal_fallback "private KWin framebuffer check failed"
-    else
-    [[ -n ${RI_FALLBACK:-} ]] || { echo "Install Weston or run the installer --local-weston and retry."; exit 72; }
-    echo "Retrying Wayland with $RI_FALLBACK"
-    kill "$x" "$k" 2>/dev/null || true
-    wait "$x" "$k" 2>/dev/null || true
-    unset DISPLAY XAUTHORITY WAYLAND_DISPLAY
-    PRIVATE_BACKEND=$RI_FALLBACK
-    start_display
+    if [[ $PRIVATE_BACKEND == kwin ]]; then
+        glxgears -geometry 160x120+5+5 >/dev/null 2>&1 &
+        smoke=$!
+        sleep .7
+        kill "$smoke" 2>/dev/null || true
+        wait "$smoke" 2>/dev/null || true
+        if [[ -f /tmp/ri-gl-fault ]]; then
+            echo "KWin framebuffer incompatible. No private apps launched."
+            [[ -n ${RI_FALLBACK:-} ]] || { echo "Install Weston or run the installer --local-weston and retry."; exit 72; }
+            echo "Retrying Wayland with $RI_FALLBACK"
+            stop_display
+            PRIVATE_BACKEND=$RI_FALLBACK
+            start_display
+        fi
     fi
-  fi
-fi
-if [[ ${RI_NORMAL:-0} == 1 ]]; then
-    if [[ $PRIVATE_BACKEND == kwin ]]; then echo "Normal backend active: private GPU KWin and Xwayland";
-    else echo "Normal backend active: standalone X11"; fi
 fi
 if [[ ${XKB_DEFAULT_LAYOUT:-} == gb ]]; then
   setxkbmap -display "$DISPLAY" -layout gb || echo 'Private UK keymap unavailable. Check setxkbmap.'

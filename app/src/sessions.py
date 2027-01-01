@@ -90,9 +90,6 @@ def set_mode(mode):
     with transaction():
         if any(busy(key) for key in listing()):
             raise ValueError("Stop all sessions before changing the application mode.")
-        if mode=="normal":
-            import xvfb
-            xvfb.require()
         atomic(STATE/"session-mode",mode)
 
 def listing():

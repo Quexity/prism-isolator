@@ -17,7 +17,7 @@ let
       adwaita-icon-theme hicolor-icon-theme gdk-pixbuf pango cairo
       bash coreutils findutils gnugrep gnused gawk which file procps util-linux
       dbus dbus.lib bubblewrap flatpak xdg-dbus-proxy malcontent.out
-      xdg-utils passt wayland-utils weston xwayland xorg-server xkbcomp xkeyboard-config
+      xdg-utils passt wayland-utils kdePackages.kwin weston xwayland xorg-server xkbcomp xkeyboard-config
       xauth setxkbmap xdotool xdpyinfo xprop xset xsetroot mesa-demos
       libx11 libxfixes libxtst libxres libxcb libglvnd mesa
       marco mate-settings-daemon mate-desktop

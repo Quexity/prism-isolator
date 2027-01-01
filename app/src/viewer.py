@@ -59,9 +59,12 @@ if mode=="start":
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
 display,geometry=resolution.load(display_file)
 if normal_mode:
-    import xvfb
-    xvfb.require()
-    (display,geometry),reason=resolution.normal_display(ss.BASE/"backend")
+    bin_dir=Path("native-usr/bin")
+    if not bin_dir.is_dir():bin_dir=Path("/usr/bin")
+    local=Path.home()/".local/share/revolution-isolated-runtime"
+    local_weston=(local/".revolution-runtime").is_file() and os.access(local/"usr/bin/weston",os.X_OK)
+    (display,geometry),reason=resolution.normal_display(
+        lambda name:os.access(bin_dir/name,os.X_OK),local_weston=local_weston)
     print("Normal backend selection: "+reason,flush=True)
 if managed and mode=="demo":
     geometry=resolution.load(ss.root(sid)/"session-display")[1]

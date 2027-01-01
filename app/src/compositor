@@ -2,8 +2,10 @@
 # This file is sourced inside the new namespaces. Never use the host compositor.
 case "$PRIVATE_BACKEND" in
  kwin)
-    caps=$(kwin_wayland --help 2>&1)
-    [[ $caps == *--virtual* ]] || { echo "KWin lacks --virtual; use Weston"; return 1; }
+    caps=$(timeout 4 kwin_wayland --help 2>&1 || true)
+    for opt in --virtual --width --height --socket; do
+      [[ $caps == *"$opt"* ]] || { echo "KWin lacks $opt; try Weston"; return 1; }
+    done
     extra=()
     for opt in --no-lockscreen --no-global-shortcuts --no-kactivities; do
       if [[ $caps == *"$opt"* ]]; then extra+=("$opt"); fi
@@ -25,16 +27,19 @@ case "$PRIVATE_BACKEND" in
     if [[ $PRIVATE_BACKEND == local-weston ]]; then
         l=/runtime/lib/x86_64-linux-gnu
         modules=("$l"/libweston-*/headless-backend.so)
-        [[ ${#modules[@]} == 1 && -f ${modules[0]} ]]
+        [[ ${#modules[@]} == 1 && -f ${modules[0]} ]] || return 1
         d=${modules[0]%/*}
         weston_cmd=(env "LD_LIBRARY_PATH=$l:$l/weston" WESTON_DATA_DIR=/runtime/share/weston
           "WESTON_MODULE_MAP=headless-backend.so=$d/headless-backend.so;gl-renderer.so=$d/gl-renderer.so;kiosk-shell.so=$l/weston/kiosk-shell.so"
           /runtime/bin/weston)
     fi
-    caps=$("${weston_cmd[@]}" --help 2>&1)
+    caps=$(timeout 4 "${weston_cmd[@]}" --help 2>&1 || true)
     extra=()
     if [[ $caps == *--fake-seat* ]]; then extra+=(--fake-seat); fi
-    "${weston_cmd[@]}" --no-config --backend=headless-backend.so --use-gl --shell=kiosk-shell.so --idle-time=0 --width="$width" --height="$height" --socket=private-wl "${extra[@]}" &
+    if [[ $caps == *--renderer* ]]; then extra+=(--renderer=gl)
+    elif [[ $caps == *--use-gl* ]]; then extra+=(--use-gl)
+    else echo "Weston lacks an available GL renderer option"; return 1; fi
+    "${weston_cmd[@]}" --no-config --backend=headless-backend.so --shell=kiosk-shell.so --idle-time=0 --width="$width" --height="$height" --socket=private-wl "${extra[@]}" &
     k=$! ;;
  *) echo "Unknown private display backend"; exit 1 ;;
 esac

@@ -902,12 +902,9 @@ class Manager:
     def switch_mode(self):
         try:
             normal=ss.normal_mode()
-            if not normal:
-                import xvfb
-                xvfb.require()
             detail="Dev restores the saved display settings and independent app controls."
             if not normal:
-                detail="Normal tries private GPU-backed KWin when a single compatible NVIDIA render node is detected and falls back to standalone X11. Both use 1366 × 768 and the private GTK Adwaita theme."
+                detail="Normal tries private GPU-backed KWin and then available Weston before falling back to standalone X11. Both use 1366 × 768 and the private GTK Adwaita theme."
                 #%special
                 detail+=" Normal sets the Cordial game cap to 40 FPS. Approved Cordial automatically prepares an empty Roblox store, plays supported links and enables verified macro recognition."
                 #%end

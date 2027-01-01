@@ -8,7 +8,7 @@ def run(src):
     #%special
     from dependencies import CORDIAL_SETUP,REVOLUTION_SETUP,initialize_official_updates,setup_cordial
     #%end
-    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.6-experimental • Linux desktop installer")
+    parser=argparse.ArgumentParser(allow_abbrev=False,description="Prism Isolator 2.2.7-experimental • Linux desktop installer")
     parser.add_argument("--check",action="store_true",help="read-only prerequisite report")
     parser.add_argument("--backend",choices=["auto","weston","kwin","local-weston"],default=None)
     parser.add_argument("--local-weston",action="store_true",help="extract Weston from configured APT sources for this user")
@@ -80,6 +80,8 @@ def run(src):
                 if action=="update" and not args.local_weston and not args.backend:mode=backend
             else:upgrade.vacant()
     if args.local_weston and not args.check and not rt.LOCAL.exists(): rt.provision_local()
+    if not runtime_only and args.backend in (None,"auto") and not args.local_weston:
+        rt.offer_kwin(args.check)
     selected,missing=rt.check(mode)
     if missing and not args.check and (args.install_system or not runtime_only) and rt.manager() not in (None,"nixos"):
         if selected=="local-weston" and "weston" in missing: raise SystemExit("Use --local-weston for a local runtime.")

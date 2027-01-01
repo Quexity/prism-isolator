@@ -2,7 +2,7 @@
 , gtk3, glib, pango, gdk-pixbuf, cairo, at-spi2-core, harfbuzz, librsvg
 , adwaita-icon-theme, hicolor-icon-theme, gsettings-desktop-schemas
 , bashInteractive, coreutils, findutils, gnugrep, gnused, gawk, which, file, procps, util-linux
-, weston, xwayland, xorg-server, xkbcomp, xkeyboard-config
+, kdePackages, weston, xwayland, xorg-server, xkbcomp, xkeyboard-config
 , xauth, setxkbmap, xdotool, xdpyinfo, xprop, xset, xsetroot, mesa-demos, wayland-utils
 , libx11, libxcb, libxfixes, libxres, libxtst
 , dbus, bubblewrap, flatpak, xdg-dbus-proxy, xdg-utils, passt, malcontent
@@ -28,7 +28,7 @@ let
     name = "${name}-usr";
     paths = [
       python bashInteractive coreutils findutils gnugrep gnused gawk which file procps util-linux
-      weston xwayland xorg-server xkbcomp xkeyboard-config
+      kdePackages.kwin weston xwayland xorg-server xkbcomp xkeyboard-config
       xauth setxkbmap xdotool xdpyinfo xprop xset xsetroot mesa-demos wayland-utils
       dbus bubblewrap flatpak xdg-dbus-proxy xdg-utils passt
       marco mate-desktop mate-settings-daemon
@@ -144,7 +144,7 @@ stdenvNoCC.mkDerivation {
     cp -r app/. $app/
     ln -s ${usr} $app/native-usr
     cp README.md $app/
-    echo -n weston > $app/backend
+    echo -n kwin > $app/backend
     echo -n ${passt}/bin/pasta > $app/pasta-path
     chmod +x $app/desktop $app/isolate $app/src/xdg-open
 

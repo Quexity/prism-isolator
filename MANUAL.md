@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.6-experimental manual
+# Prism Isolator 2.2.7-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.6-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.6-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.7-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.7-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -150,7 +150,7 @@ Choose **Resolution** on the session row in the manager. Normal uses **1366 × 7
 
 Use **Apply** before starting a stopped session. To change a running session, use **Restart…** and confirm the display type and resolution. Save work first. Cancel keeps the running apps and previous settings. Every profile keeps its own choice. The manager previews stay at 192 × 108.
 
-Normal prefers private GPU-backed KWin/Xwayland on compatible NVIDIA systems and falls back to standalone X11 when its private startup checks fail or the setup is unsupported. Dev lets you choose the backend. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
+Normal tries GPU-backed private KWin/Xwayland first, then an available private Weston before falling back to standalone X11. Actual DRI3, direct rendering and a captured changing frame must pass before Prism starts apps on KWin or Weston. Standalone X11 lacks accelerated DRI3 and may not run clients that require it. Dev lets you choose the backend. A private KWin or Weston instance runs rootful Xwayland, which provides the apps' X11 input and capture. **X11 (Xvfb)** uses a standalone virtual X server with no Wayland compositor. Select the display on that session’s manager row. Use **Apply** when stopped or **Restart…** while running. Confirmation closes all private apps before restart. Cancel leaves the current session alone. The same registry, profiles and autostart settings are reused. Switch back by selecting Wayland and confirming Restart. A failed Xvfb startup before the first frame resets the next launch to Wayland. The switch leaves your host login session unchanged.
 
 Xvfb used software rendering in tests. It has no hardware DRI3 guarantee. Live gameplay is unverified.
 
@@ -185,7 +185,7 @@ The separate Nix guide in docs/NIX.md covers the native flake, the NixOS module 
 
 ## Dependencies and desktops
 
-Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. The launcher prefers KWin with virtual output if available. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
+Linux x86_64, Python 3.10+, a hardware-accelerated GPU, working unprivileged Bubblewrap namespaces, /dev/net/tun, pasta, Flatpak, GTK 3, Xwayland, Marco and a suitable private compositor are required. Check the installer report for additional command and library dependencies. A GTK-capable host desktop is enough. Fresh setup and updates offer the native KWin Wayland compositor on supported package managers. The transaction requests the compositor package with its dependencies, and does not request a Plasma desktop metapackage or change your login desktop. Package download size depends on which Qt and KDE dependencies are already installed. Review the package manager’s transaction summary before confirming. On mutable distributions use a terminal to approve this step. Otherwise it looks for the local Weston runtime or native Weston with headless GL and kiosk support. It never changes the login session. Force a backend with `--backend kwin` or `--backend weston`.
 
 - `--with-apps` is accepted for compatibility.
 - `--local-weston` on supported Debian-family systems downloads and extracts Weston, matched libweston and if necessary passt into the user runtime directory using configured APT sources. Other libraries and tools must already be present.

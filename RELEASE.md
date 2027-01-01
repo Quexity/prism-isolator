@@ -1,4 +1,14 @@
-# Prism Isolator 2.2.6-experimental
+# Prism Isolator 2.2.7-experimental
+
+Normal tries private KWin with Xwayland on supported GPU setups. It checks private geometry, DRI3, direct rendering and an actual captured GL frame. If the check fails, it tries Weston when available before standalone X11. Standalone X11 does not provide accelerated DRI3. The host desktop stays unchanged and Dev keeps its saved display choice.
+
+The installer offers the native KWin Wayland compositor for fresh installs and updates. You review and approve any package-manager changes. No Plasma desktop metapackage is requested. APT uses `kwin-wayland` without recommended packages. Fedora and Atomic use `kwin-wayland`, and Arch uses `kwin`. Atomic layering requires booting the approved deployment manually. Both Nix paths declare `kdePackages.kwin` alongside Weston.
+
+Download size depends on the libraries the host already has. Account for the full transaction shown by the package manager, especially on desktops that have few Qt or KDE libraries installed.
+
+[Debian package](https://packages.debian.org/trixie/amd64/kwin-wayland) · [Ubuntu package](https://packages.ubuntu.com/resolute/kwin-wayland) · [Fedora package](https://packages.fedoraproject.org/pkgs/kwin/kwin-wayland/) · [Arch package](https://archlinux.org/packages/extra/x86_64/kwin/)
+
+## Previous experimental release 2.2.6
 
 Prism accepts the root-owned system alias /home → /var/home for session logs and project folder imports. It continues to refuse other symlinks and overlapping import paths. Tests cover a simulated Atomic layout. Native Bazzite testing is pending.
 
