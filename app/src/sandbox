@@ -6,14 +6,33 @@ mode=${1:?mode}
 case $mode in test|diagnose|check|demo|start|ui-test) ;; *) exit 2;; esac
 outer=$(readlink /proc/self/ns/net)
 prefix=()
+# Keep the host spelling for installer paths and runtime discovery. Only the
+# private home mount and its environment need the Atomic canonical path.
+private_home=$HOME
+home_layout=(--tmpfs /home)
+if [[ $(realpath -e /home) == /var/home && -L /home ]]; then
+  home_layout=(--dir /var/home --symlink /var/home /home)
+  if [[ $HOME == /home/* || $HOME == /var/home/* ]]; then
+    private_home=$(realpath -e -- "$HOME")
+    [[ $private_home == /var/home/* && -d $private_home ]] || exit 1
+  fi
+fi
+# On Atomic /usr/local points into /var. Create only the private target
+# directory. Never bind the host's /var/usrlocal or preserve its executables.
+shim=/usr/local/bin
+shim_layout=()
+if [[ -L /usr/local && $(realpath -m /usr/local) == /var/usrlocal ]]; then
+  shim=/var/usrlocal/bin
+  shim_layout=(--dir "$shim")
+fi
 args=(--unshare-all --die-with-parent --new-session --clearenv
   --ro-bind /usr /usr --ro-bind /etc /etc --ro-bind /sys /sys
   --symlink usr/bin /bin --symlink usr/sbin /sbin
-  --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --tmpfs /home
-  --dir "/run/user/$UID" --dir "$HOME" --dir /var/tmp
+  --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run "${home_layout[@]}"
+  --dir "/run/user/$UID" --dir "$private_home" --dir /var/tmp
   --ro-bind "$PWD/isolate" /entry --ro-bind "$PWD/src" /lab --chdir /lab
-  --tmpfs /usr/local/bin --ro-bind "$PWD/src/xdg-open" /usr/local/bin/xdg-open
-  --setenv HOME "$HOME" --setenv USER "$(id -un)" --setenv LANG C.UTF-8
+  "${shim_layout[@]}" --tmpfs "$shim" --ro-bind "$PWD/src/xdg-open" "$shim/xdg-open"
+  --setenv HOME "$private_home" --setenv USER "$(id -un)" --setenv LANG C.UTF-8
   --setenv PATH /usr/local/bin:/usr/bin:/bin --setenv XDG_RUNTIME_DIR "/run/user/$UID"
   --setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/run/no-system-bus
   --setenv GSETTINGS_BACKEND memory --setenv NO_AT_BRIDGE 1
@@ -86,7 +105,7 @@ if [[ $mode == start ]]; then
   [[ ! -L "$data/profile" && $(stat -c %a "$data/profile") == 700 ]]
   mkdir -p "$library"
   [[ ! -L "$library" && $(stat -c %a "$library") == 700 ]]
-  args+=(--bind "$data/profile" "$HOME" --ro-bind "$library" /catalog)
+  args+=(--bind "$data/profile" "$private_home" --ro-bind "$library" /catalog)
 fi
 if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
   #%special
@@ -102,15 +121,17 @@ if [[ $mode != test && $mode != demo && $mode != ui-test ]]; then
   #%end
   # Share installed runtimes. Only mount an approved app deployment when selected.
   for store in /var/lib/flatpak "$HOME/.local/share/flatpak"; do
-    args+=(--tmpfs "$store")
+    dest=$store
+    if [[ $store != /var/lib/flatpak ]]; then dest=$private_home/.local/share/flatpak; fi
+    args+=(--tmpfs "$dest")
     [[ -d $store ]] || continue
     for part in runtime repo; do
-      if [[ -e $store/$part ]]; then args+=(--ro-bind "$store/$part" "$store/$part"); fi
+      if [[ -e $store/$part ]]; then args+=(--ro-bind "$store/$part" "$dest/$part"); fi
     done
     #%special
     if [[ ( $scope == --system && $store == /var/lib/flatpak ) || ( $scope == --user && $store != /var/lib/flatpak ) ]]; then
       target="$store/app/org.vinegarhq.Sober"
-      args+=(--ro-bind "$target" "$target")
+      args+=(--ro-bind "$target" "$dest/app/org.vinegarhq.Sober")
     fi
     #%end
   done
@@ -124,7 +145,7 @@ if [[ $mode == check || $mode == start ]]; then
   # Retain Default's existing identity. Give each additional private login
   # a stable local Unix name, without changing its numeric UID or machine ID.
   if [[ $mode == start && $session != default ]]; then
-    alias_name=$(python3 -IB src/session_user.py "$session" "$resolver/passwd")
+    alias_name=$(HOME="$private_home" python3 -IB src/session_user.py "$session" "$resolver/passwd")
     [[ $alias_name =~ ^ri-[0-9a-f]{10}$ ]]
     args+=(--ro-bind "$resolver/passwd" /etc/passwd
            --setenv USER "$alias_name" --setenv LOGNAME "$alias_name")

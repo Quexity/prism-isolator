@@ -1,10 +1,16 @@
-# Prism Isolator 2.1.2-experimental
+# Prism Isolator 2.1.3-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## Bazzite and Fedora Atomic paths
+
+The private launcher recognizes `/home → /var/home` and `/usr/local → /var/usrlocal` while retaining existing installer and profile paths. The launcher creates a private `xdg-open` shim at the mapped destination without mounting the host's local tools. Flatpak import uses the same account policy checks.
+
+The sandbox argument tests cover both home spellings and the ordinary directory layout. Native Atomic validation is pending. On Bazzite, run the matching installer with `--check`, then try a disposable session using your normal login environment. Confirm that the viewer opens, a trusted test app starts and the session stops cleanly. If it fails, share the filtered **Copy diagnostics** output. Check profile retention separately after an upgrade.
 
 ## Private server links in the Revolution edition
 

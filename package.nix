@@ -107,8 +107,8 @@ stdenvNoCC.mkDerivation {
       --replace-fail 'data=$(<state-path)' 'data=$RI_NATIVE_STATE' \
       --replace-fail '--ro-bind /usr /usr' \
         '--ro-bind ${usr} /usr --ro-bind /nix/store /nix/store --setenv GI_TYPELIB_PATH /usr/lib/girepository-1.0 --setenv GDK_PIXBUF_MODULE_FILE ${librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache' \
-      --replace-fail '--tmpfs /run --tmpfs /home' \
-        '--tmpfs /run --tmpfs /home --ro-bind-try /run/opengl-driver /run/opengl-driver' \
+      --replace-fail '--tmpfs /run "''${home_layout[@]}"' \
+        '--tmpfs /run "''${home_layout[@]}" --ro-bind-try /run/opengl-driver /run/opengl-driver' \
       --replace-fail '/usr/bin/bwrap "''${args[@]}"' '${bubblewrap}/bin/bwrap "''${args[@]}"'
 
     substituteInPlace app/src/catalog.py \

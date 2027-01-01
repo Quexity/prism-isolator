@@ -120,3 +120,50 @@ with patch.object(p,"deployment",return_value={"malcontent"}), patch.object(p,"m
 with patch.object(p,"deployment",return_value=None), patch.object(p,"missing_packages",return_value=["malcontent"]):
     assert runtime.plan("rpm-ostree",["malcontent"])==[p.OSTREE,"install","malcontent"]
 print("PASS AppFilter detection, denied probe, package mapping and pending deployment")
+
+# Capture sandbox argv with synthetic filesystem probes. No host tree is
+# mounted by this test and no user directories or package state are changed.
+def check_atomic_layout():
+    source=(base/"src/sandbox").read_text()
+    probe="""realpath() {
+        case "${*: -1}" in
+          /home) printf '%s\\n' /var/home;;
+          /home/*) printf '/var%s\\n' "${*: -1}";;
+          /var/home/*) printf '%s\\n' "${*: -1}";;
+          /usr/local) printf '%s\\n' /var/usrlocal;;
+          *) command realpath "$@";;
+        esac
+    }
+    capture() { printf '%s\\0' "$@"; }
+"""
+    source=source.replace("prefix=()",probe+"\\nprefix=()".replace("\\n","\n"))
+    source=source.replace("-L /home",'-n "${ATOMIC_FIXTURE:-}"').replace("-L /usr/local",'-n "${ATOMIC_FIXTURE:-}"')
+    source=source.replace('-d $private_home','-n "$private_home"')
+    source=source.replace('/usr/bin/bwrap "${args[@]}"','capture "${args[@]}"')
+    with tempfile.TemporaryDirectory() as td:
+        app=Path(td)
+        (app/"src").symlink_to(base/"src")
+        shell=app/"src-fixture"/"sandbox"
+        shell.parent.mkdir()
+        shell.write_text(source)
+        (app/"backend").write_text("fixture")
+        for atomic,home,canonical,shim in [
+                (False,"/home/Test User","/home/Test User","/usr/local/bin"),
+                (True,"/home/Test User","/var/home/Test User","/var/usrlocal/bin"),
+                (True,"/var/home/Test User","/var/home/Test User","/var/usrlocal/bin")]:
+            env=dict(os.environ,HOME=home,ATOMIC_FIXTURE="1" if atomic else "",RI_CLIENT="none",
+                     RI_PRIVATE_DISPLAY="wayland",RI_GEOMETRY="1280x720")
+            args=sp.check_output(["bash",str(shell),"diagnose"],env=env).decode().split("\0")
+            def option(*opts):
+                return any(args[i:i+len(opts)]==list(opts) for i in range(len(args)))
+            assert option("--setenv","HOME",canonical) and option("--dir",canonical)
+            assert option("--tmpfs",shim) and option("--ro-bind",str(app/"src/xdg-open"),shim+"/xdg-open")
+            assert option("--tmpfs",canonical+"/.local/share/flatpak")
+            assert not option("--ro-bind","/var/usrlocal")
+            if atomic:
+                assert option("--dir","/var/home","--symlink","/var/home","/home")
+                assert option("--dir",shim,"--tmpfs",shim)
+                assert not option("--tmpfs","/home")
+            else:assert option("--tmpfs","/home")
+check_atomic_layout()
+print("PASS sandbox args for ordinary and Atomic homes, spaces and private shim mounts")
