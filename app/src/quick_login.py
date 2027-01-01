@@ -27,8 +27,8 @@ def reference():
     except (OSError,ValueError,GLib.Error):
         return None
     pix=loader.get_pixbuf()
-    if (pix.get_width(),pix.get_height())!=(1366,768):return None
-    width=620
+    if (pix.get_width(),pix.get_height())!=(680,560):return None
+    width=520
     height=round(width*pix.get_height()/pix.get_width())
     picture=Gtk.Image.new_from_pixbuf(pix.scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR))
     picture.get_accessible().set_name("Roblox login running in Cordial, with Quick Sign-in circled in red.")
