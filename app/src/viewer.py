@@ -61,10 +61,12 @@ if mode=="start":
     #%end
 display_file=((ss.root(sid) if managed else registry.root.parent)/"session-display" if mode=="start" else directory/"demo-display")
 normal_mode=managed and mode=="start" and ss.normal_mode()
-display,geometry=resolution.NORMAL if normal_mode else resolution.load(display_file)
+display,geometry=resolution.load(display_file)
 if normal_mode:
     import xvfb
     xvfb.require()
+    (display,geometry),reason=resolution.normal_display(ss.BASE/"backend")
+    print("Normal backend selection: "+reason,flush=True)
 if managed and mode=="demo":
     geometry=resolution.load(ss.root(sid)/"session-display")[1]
 W,H=resolution.PRESETS[geometry]

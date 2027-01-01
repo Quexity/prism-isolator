@@ -3,11 +3,11 @@ from contextlib import contextmanager
 from pathlib import Path
 import datetime, hashlib, os, re, stat, threading, time
 
-VERSION="2.1.8-experimental"
+VERSION="2.1.9-experimental"
 APP=re.compile(r"app-[a-f0-9]{16}\.log")
 LIMIT=65536
 ERROR=re.compile(r"(?i)error|fatal|panic|exception|traceback|assert|crash(?! recovery)|abort|denied|refused|failed|failure|unavailable|not found|no such|missing|not ready|not installed|session ended|close your normal|cannot|couldn.t|invalid|timed? out|segfault|segmentation fault|core dumped|killed|signal |sigsegv|sigabrt|sigbus|sigill|sigkill|segmentation violation|incompatible|no default|exit(?:ed)? (?:status |code )?-?[1-9]|sl_result|incomplete_attachment|warning\b")
-INFO=re.compile(r"(?i)session start|private (?:display|compositor|server|network)|retrying wayland|direct rendering|renderer string|^(?:.{21})?(?:launch |last launch |app |process |session exit)|window .* mapped|starting .* on :83")
+INFO=re.compile(r"(?i)session start|normal backend|private (?:display|compositor|server|network)|retrying wayland|direct rendering|renderer string|^(?:.{21})?(?:launch |last launch |app |process |session exit)|window .* mapped|starting .* on :83")
 SECRET=re.compile(r"(?i)pass(?:word|wd|phrase)|\bpwd\b|cookie|bearer|authorization|credential|secret|token|webhook|session[-_ ]?(?:id|key)|client[-_ ]?secret|(?:mfa|otp|pin|code)\s*[:=]|x-auth|bearer|auth[-_ ]?header|\b(?:access|secret)[-_ ]?key|api[-_ ]?key|private[-_ ]?(?:key|server)|invite|clipboard|paste(?:d)? text|auth(?:entication)?[ _-]?(?:code|key|ticket|data)|callback|ticket|(?:access|join|link)[-_ ]?code|sign[-_ ]?in|login|e-?mail|username|account[-_ ]?id|(?:https?|ftp|file|data):|[a-z][a-z0-9+.-]*://|www\.|\b[a-z0-9.-]+\.(?:com|gg|net|org|io)/|[?&]\w+=|\w+%3a%2f|[\w.+-]+@[\w.-]+|-----BEGIN |^ *[\[{].*?\".*?:")
 #%special
 PRIVATE=re.compile(r"(?i)roblox(?:-player)?:|roblosecurity|roblox\.com/|placeid|jobid|--join-url|gameinfo|\bprivate [0-9]+ ")

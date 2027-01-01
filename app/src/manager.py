@@ -218,7 +218,7 @@ class Row:
         #%special
         if ss.MULTI_SESSION:self.fps.set_sensitive(not running)
         #%end
-        backend="X11 · software" if selected[0]=="x11" else "Wayland"
+        backend="Normal · Auto backend (see diagnostics)" if normal else ("X11 · software" if selected[0]=="x11" else "Wayland")
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)
         state=(running,visible,self.ready,stopped,failed,selected,self.changing)
         if self.last!=state:
@@ -313,7 +313,7 @@ class Manager:
                 xvfb.require()
             detail="Dev restores the saved display settings and independent app controls."
             if not normal:
-                detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
+                detail="Normal tries private GPU-backed KWin on the verified RTX 3070 configuration and falls back to standalone X11. Both use 1366 × 768 and the private GTK Adwaita theme."
                 #%special
                 detail+=" Normal sets the Cordial game cap to 30 FPS. When you select approved Cordial, it enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in every session. On startup, Cordial may download and verify Roblox if its private build store is empty."
                 #%end

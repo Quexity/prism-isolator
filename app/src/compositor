@@ -3,7 +3,7 @@
 case "$PRIVATE_BACKEND" in
  kwin)
     caps=$(kwin_wayland --help 2>&1)
-    [[ $caps == *--virtual* ]] || { echo "KWin lacks --virtual; use Weston"; exit 1; }
+    [[ $caps == *--virtual* ]] || { echo "KWin lacks --virtual; use Weston"; return 1; }
     extra=()
     for opt in --no-lockscreen --no-global-shortcuts --no-kactivities; do
       if [[ $caps == *"$opt"* ]]; then extra+=("$opt"); fi

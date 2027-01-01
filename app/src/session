@@ -28,14 +28,14 @@ dbus-daemon --config-file=/lab/bus.conf --address="$DBUS_SESSION_BUS_ADDRESS" --
 readonly width=${RI_GEOMETRY%x*} height=${RI_GEOMETRY#*x}
 start_display() {
 if [[ $PRIVATE_BACKEND != xvfb ]]; then
-source /lab/compositor
+source /lab/compositor || return 1
 for ((i=0;i<160;i++)); do
-  kill -0 "$k" || exit 1
+  kill -0 "$k" || return 1
   [[ -S "$XDG_RUNTIME_DIR/private-wl" ]] && break
   sleep .05
 done
 export WAYLAND_DISPLAY=private-wl
-wayland-info | grep -Ei 'dmabuf|wl_output|wl_seat'
+wayland-info | grep -Ei 'dmabuf|wl_output|wl_seat' || return 1
 fi
 export DISPLAY=:83 XAUTHORITY="$XDG_RUNTIME_DIR/lab.xauth"
 mkdir -p /tmp/.X11-unix
@@ -53,27 +53,45 @@ x=$!
 fi
 if [[ $PRIVATE_BACKEND == xvfb ]]; then x=$k; fi
 for ((i=0;i<160;i++)); do
-  kill -0 "$x" || exit 1
+  kill -0 "$x" || return 1
   xdpyinfo >/dev/null 2>&1 && break
   sleep .05
 done
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE GDK_BACKEND QT_QPA_PLATFORM SDL_VIDEODRIVER SDL_VIDEO_DRIVER
-xdpyinfo >/tmp/extensions
+xdpyinfo >/tmp/extensions || return 1
 actual=$(awk '/dimensions:/ {print $2; exit}' /tmp/extensions)
-[[ $actual == "$RI_GEOMETRY" ]] || { echo "Expected private resolution $RI_GEOMETRY, got $actual"; exit 73; }
+[[ $actual == "$RI_GEOMETRY" ]] || { echo "Expected private resolution $RI_GEOMETRY, got $actual"; return 73; }
 echo "Private display resolution $actual"
-for ext in XTEST MIT-SHM Composite; do grep -w "$ext" /tmp/extensions; done
-glxinfo -B >/tmp/gpu
-grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu
+for ext in XTEST MIT-SHM Composite; do grep -w "$ext" /tmp/extensions || return 1; done
+glxinfo -B >/tmp/gpu || return 1
+grep -E 'direct rendering: Yes|OpenGL renderer string:' /tmp/gpu || return 1
 if [[ $PRIVATE_BACKEND != xvfb ]]; then
-grep -w DRI3 /tmp/extensions
-grep -q 'direct rendering: Yes' /tmp/gpu
-if grep -qiE 'llvmpipe|softpipe' /tmp/gpu; then echo 'Software GPU, stopping'; exit 1; fi
+grep -w DRI3 /tmp/extensions || return 1
+grep -q 'direct rendering: Yes' /tmp/gpu || return 1
+if grep -qiE 'llvmpipe|softpipe' /tmp/gpu; then echo 'Software GPU, stopping'; return 1; fi
 fi
+ }
+normal_fallback() {
+    echo "Normal backend fallback: $1"
+    for process in "${x:-}" "${k:-}"; do
+        if [[ $process ]]; then kill "$process" 2>/dev/null || true; fi
+    done
+    for process in "${x:-}" "${k:-}"; do
+        if [[ $process ]]; then wait "$process" 2>/dev/null || true; fi
+    done
+    unset DISPLAY XAUTHORITY WAYLAND_DISPLAY
+    PRIVATE_BACKEND=xvfb
+    start_display
 }
-start_display
+if [[ ${RI_NORMAL:-0} == 1 && $PRIVATE_BACKEND == kwin ]]; then
+    if ! start_display || ! grep -q 'OpenGL renderer string: NVIDIA GeForce RTX 3070/' /tmp/gpu; then
+        normal_fallback "private KWin, DRI3 or verified NVIDIA renderer check failed"
+    fi
+else
+    start_display
+fi
 if [[ $PRIVATE_BACKEND == kwin ]]; then
   # Force real damage before launching any registered application.
   glxgears -geometry 160x120+5+5 >/dev/null 2>&1 &
@@ -83,6 +101,9 @@ if [[ $PRIVATE_BACKEND == kwin ]]; then
   wait "$smoke" 2>/dev/null || true
   if [[ -f /tmp/ri-gl-fault ]]; then
     echo "KWin framebuffer incompatible. No private apps launched."
+    if [[ ${RI_NORMAL:-0} == 1 ]]; then
+      normal_fallback "private KWin framebuffer check failed"
+    else
     [[ -n ${RI_FALLBACK:-} ]] || { echo "Install Weston or run the installer --local-weston and retry."; exit 72; }
     echo "Retrying Wayland with $RI_FALLBACK"
     kill "$x" "$k" 2>/dev/null || true
@@ -90,7 +111,12 @@ if [[ $PRIVATE_BACKEND == kwin ]]; then
     unset DISPLAY XAUTHORITY WAYLAND_DISPLAY
     PRIVATE_BACKEND=$RI_FALLBACK
     start_display
+    fi
   fi
+fi
+if [[ ${RI_NORMAL:-0} == 1 ]]; then
+    if [[ $PRIVATE_BACKEND == kwin ]]; then echo "Normal backend active: private GPU KWin and Xwayland";
+    else echo "Normal backend active: standalone X11"; fi
 fi
 if [[ ${XKB_DEFAULT_LAYOUT:-} == gb ]]; then
   setxkbmap -display "$DISPLAY" -layout gb || echo 'Private UK keymap unavailable. Check setxkbmap.'

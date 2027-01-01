@@ -54,7 +54,12 @@ geometry=$(python3 -IB src/resolution.py ${RI_GEOMETRY+"$RI_GEOMETRY"})
 args+=(--setenv RI_GEOMETRY "$geometry")
 backend=$(<backend)
 if [[ $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
-    [[ ${RI_PRIVATE_DISPLAY:-} == x11 && $geometry == 1366x768 ]] || exit 1
+    [[ $geometry == 1366x768 ]] || exit 1
+    if [[ ${RI_PRIVATE_DISPLAY:-} == wayland ]]; then
+        [[ $backend == kwin ]] || exit 1
+        xvfb=$(python3 -IB src/xvfb.py)
+        args+=(--ro-bind "$xvfb" /private-Xvfb)
+    fi
     args+=(--setenv RI_NORMAL 1 --setenv GTK_THEME Adwaita)
 elif [[ $mode == start && ${RI_DEV_THEME:-} =~ ^[A-Za-z0-9_-]{1,64}$ && -f /usr/share/themes/$RI_DEV_THEME/gtk-3.0/gtk.css ]]; then
     args+=(--setenv GTK_THEME "$RI_DEV_THEME")
@@ -71,7 +76,7 @@ args+=(--setenv PRIVATE_BACKEND "$backend")
 if [[ -f $HOME/.local/share/revolution-isolated-schemas/gschemas.compiled ]]; then
   args+=(--ro-bind "$HOME/.local/share/revolution-isolated-schemas" /ri-schemas)
 fi
-if [[ $backend == kwin ]]; then
+if [[ $backend == kwin && ${RI_NORMAL:-0} != 1 ]]; then
   if [[ -x /usr/bin/weston ]]; then
     args+=(--setenv RI_FALLBACK weston)
   elif [[ -x $HOME/.local/share/revolution-isolated-runtime/usr/bin/weston && -f $HOME/.local/share/revolution-isolated-runtime/.revolution-runtime ]]; then

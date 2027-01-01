@@ -25,6 +25,24 @@ def load(path):
 
 NORMAL=("x11","1366x768")
 
+def normal_display(config,drm=None):
+    """Prefer only the native configuration verified with the RTX 3070."""
+    from pathlib import Path
+    import os
+    try:
+        if config.read_text().strip()!="kwin":
+            return NORMAL,"X11 fallback: native KWin is not configured"
+        if not all(os.access("/usr/bin/"+name,os.X_OK) for name in ("kwin_wayland","Xwayland","glxgears")):
+            return NORMAL,"X11 fallback: KWin or Xwayland tools unavailable"
+        devices=list((drm or Path("/sys/class/drm")).glob("renderD*"))
+        if len(devices)==1:
+            gpu=devices[0]/"device"
+            if ((gpu/"vendor").read_text().strip()=="0x10de" and
+                (gpu/"device").read_text().strip()=="0x2484" and (gpu/"driver").resolve(strict=True).name=="nvidia"):
+                return ("wayland",NORMAL[1]),"trying private GPU KWin on RTX 3070"
+    except OSError:pass
+    return NORMAL,"X11 fallback: GPU configuration has not been validated"
+
 def normal(prefs):
     try:
         with (prefs/"session-mode").open("rb") as marker:

@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.8-experimental
+# Prism Isolator 2.1.9-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -16,7 +16,7 @@ In Dev, select the private Wayland backend and enable **X11 macro recognition** 
 
 ## Normal and Dev modes
 
-Stop all sessions and open **Settings → Mode** in the manager. This choice applies to every session. Upgrades from per-session modes start in Dev until you choose a global mode. The old mode markers and individual Dev settings stay on disk. Normal requires standalone X11 at 1366 × 768 and requests Adwaita for private GTK apps. Revolution edition asks for consent to enable all three Cordial options for the approved selected client and to download and verify Roblox at session startup if that client’s private build store is empty. Setup runs once per start. Use the manual Prepare button to retry a failed download. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
+Stop all sessions and open **Settings → Mode** in the manager. This choice applies to every session. Upgrades from per-session modes start in Dev until you choose a global mode. The old mode markers and individual Dev settings stay on disk. Normal uses 1366 × 768 and requests Adwaita for private GTK apps. With native KWin configured and a single detected NVIDIA RTX 3070 matching the verified PCI ID, Normal tries private GPU-backed KWin/Xwayland. Other setups use standalone X11. If private GPU startup checks fail, Prism retries standalone X11 before launching apps. Normal requires Xvfb for this fallback. Copy diagnostics shows the backend and reason. Dev still uses the saved backend. Revolution edition asks for consent to enable all three Cordial options for the approved selected client and to download and verify Roblox at session startup if that client’s private build store is empty. Setup runs once per start. Use the manual Prepare button to retry a failed download. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
 
 Normal requests a 30 FPS cap for the approved selected Cordial Android client. Dev offers Automatic or a cap from 10 to 240. Automatic uses Cordial's saved settings. A numeric cap applies at the next session start, using a private temporary copy of the default Cordial profile's FastFlags. Other flags are preserved and the saved file is unchanged. Use Automatic in Dev to edit flags with Cordial. This setting does not control viewer FPS, other clients or non-GTK themes. Live game FPS still needs verification in Prism.
 

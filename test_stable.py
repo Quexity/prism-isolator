@@ -206,3 +206,36 @@ with tempfile.TemporaryDirectory() as tmp:
     (prefs/"gtk-theme").write_text("../../host")
     assert resolution.theme(prefs)==""
 print("PASS Normal display enforcement and restoration of saved Dev display")
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    config=root/"backend"
+    config.write_text("kwin")
+    gpu=root/"renderD128/device"
+    gpu.mkdir(parents=True)
+    (root/"nvidia").mkdir()
+    (gpu/"driver").symlink_to(root/"nvidia")
+    (gpu/"vendor").write_text("0x10de")
+    (gpu/"device").write_text("0x2484")
+    with patch("os.access",return_value=True):
+        assert resolution.normal_display(config,root)[0]==("wayland","1366x768")
+        (root/"renderD129").mkdir()
+        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
+        (root/"renderD129").rmdir()
+        (gpu/"device").write_text("0x0000")
+        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
+        config.write_text("weston")
+        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
+    with patch("os.access",return_value=False):
+        config.write_text("kwin")
+        assert resolution.normal_display(config,root)[0]==resolution.NORMAL
+# Execute the exact startup dispatch with fake display startup results.
+source=(base/"src/session").read_text()
+dispatch=source[source.index("normal_fallback()"):source.index('if [[ ${XKB_DEFAULT_LAYOUT',source.index("normal_fallback()"))]
+for normal,backend,fail,expected in (("1","kwin","1","xvfb"),("0","xvfb","0","xvfb"),("1","xvfb","0","xvfb")):
+    stub='start_display() { [[ "$PRIVATE_BACKEND" != kwin || "$FIX_FAIL" == 0 ]]; }\n'
+    env=dict(os.environ,RI_NORMAL=normal,PRIVATE_BACKEND=backend,FIX_FAIL=fail)
+    result=sp.check_output(["bash","-ec",stub+dispatch+'echo "$PRIVATE_BACKEND"'],env=env,text=True)
+    assert result.splitlines()[-1]==expected
+    if backend=="kwin":assert "Normal backend fallback" in result
+print("PASS conservative Normal GPU selection and standalone X11 retry")
