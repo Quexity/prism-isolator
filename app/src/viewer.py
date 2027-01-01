@@ -251,69 +251,38 @@ def gui():
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and not (win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
                     and time.monotonic()-last_frame<.8)
-    route=Gtk.ComboBoxText()
-    saved_route=directory.parent/"function-target" if managed and mode=="start" else None
-    route_names={}
-    def routes():
-        if mode!="start" and route.get_active_id(): return
-        old=route.get_active_id()
-        if not old and saved_route and saved_route.exists(): old=saved_route.read_text()
-        route.remove_all()
-        route.append("session","Session hotkeys")
-        route.append("focus","Focused app")
-        if mode=="start":
-            route_names.clear()
-            route_names.update(feedback.names)
-            for key,title in route_names.items(): route.append(key,"To "+title)
-        if not route.set_active_id(old or "session"):
-            route.append(old,"Missing app")
-            route.set_active_id(old)
-    routes()
-    def save_route(w):
-        value=w.get_active_id()
-        if saved_route and value: ss.atomic(saved_route,value)
-    route.connect("changed",save_route)
-    cell=route.get_cells()[0]
-    cell.set_property("ellipsize",3)
-    cell.set_property("width-chars",19)
-    route.set_tooltip_text("Select an app to briefly focus its private window, send a key and return to the previous private window. Global listeners can also observe X11 events.")
-    keybar.pack_start(route,False,False,0)
     #%special
     from catalog import approved_revolution
     #%end
     def focused_keys():
-        choice=route.get_active_id()
         #%special
         # A passive root grab hides the release from the focused recorder.
         # Use the normal down/up path only when that verified client has focus.
-        if choice=="session" and mode=="start" and focused:
+        if mode=="start" and focused:
             row=feedback.rows.get(focused,{})
             return approved_revolution(row)
         #%end
-        return choice=="focus"
+        return False
     #%special
     def toolbar_tap(button,number):
         if not available():return
-        selected=route.get_active_id()
-        if selected=="session":
-            candidates=[key for key in feedback.records if approved_revolution(feedback.rows.get(key,{}))]
-            if focused in candidates:
-                selected=focused
-            elif len(candidates)==1:
-                selected=candidates[0]
-            elif candidates:
-                notify("Select the Revolution window to send the shortcut")
-                return
-            if selected!="session":
-                send(f"target {selected} {number} {target}")
-                return
-        tap(button,number)
+        candidates=[key for key in feedback.records if approved_revolution(feedback.rows.get(key,{}))]
+        if focused in candidates:
+            selected=focused
+        elif len(candidates)==1:
+            selected=candidates[0]
+        elif candidates:
+            notify("Focus the Revolution window to send the shortcut")
+            return
+        else:
+            tap(button,number)
+            return
+        send(f"target {selected} {number} {target}")
     #%end
     def tap(b,number):
         if available():
             if focused_keys(): send(f"fn {number} tap {target}")
-            elif route.get_active_id()=="session": send(f"hotkey {number} {target}")
-            elif route.get_active_id() in route_names: send(f"target {route.get_active_id()} {number} {target}")
+            else: send(f"hotkey {number} {target}")
     for first in (1,5,9):
         group=Gtk.Box(homogeneous=True)
         group.get_style_context().add_class("linked")
@@ -323,7 +292,7 @@ def gui():
             b=Gtk.Button(label=f"F{number}")
             b.set_can_focus(False)
             b.set_focus_on_click(False)
-            b.set_tooltip_text(f"Send F{number} using the selected private destination")
+            b.set_tooltip_text(f"Send F{number} using private session hotkeys")
             #%special
             b.connect("clicked",toolbar_tap if mode=="start" else tap,number)
             #%generic b.connect("clicked",tap,number)
@@ -432,11 +401,7 @@ def gui():
         if status.get_text()!=status_text:
             status.set_text(status_text)
             status.set_tooltip_text(status_text)
-        name=feedback.names.get(focused) if mode=="start" else None
-        hint=("Send once to "+(name or "the focused private app")) if enabled else "No active private window"
-        if mode=="start" and route_names!=feedback.names: routes()
-        if enabled and route.get_active_id()=="session": hint="Private shortcuts"
-        elif enabled and route.get_active_id()!="focus": hint="Focused  ·  "+(name or "Private window")
+        hint="Private shortcuts" if enabled else "No active private window"
         if running and not has_clip: hint="Clipboard unavailable"
         if keyhint.get_text()!=hint: keyhint.set_text(hint)
         for button,can in ((control,running),(keybar,enabled)):

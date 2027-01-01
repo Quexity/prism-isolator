@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.16-experimental
+# Prism Isolator 2.2.17-experimental
+
+The viewer uses Session hotkeys for toolbar function keys in both modes. The Dev mode switch in Settings shows a warning and asks for confirmation before enabling Dev. Stop all sessions before changing modes.
+
+## Previous experimental release 2.2.16
 
 In **Settings → Prism updates**, choose Stable or Experimental and check GitHub for a newer installer for your edition. Installation requires approval and stopped sessions. Prism verifies the release asset, updates the managed program files, and reopens after success. The in-app update does not run system package transactions or client setup; use the full installer if new dependencies are required. Native Nix installations update through Nix. Older releases without program-only installer support require a manual update.
 

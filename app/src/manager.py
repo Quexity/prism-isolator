@@ -478,10 +478,20 @@ class Manager:
         self.prism_update_panel(settings)
         if ss.MULTI_SESSION:
             sessions_settings=self.settings_group(settings,"Sessions")
-            self.mode_item=button("Change mode…",self.switch_mode)
-            for item in (self.mode_item,button("Session memory trial…",self.memory_settings)):
-                item.set_halign(Gtk.Align.START)
-                sessions_settings.add(item)
+            mode=Gtk.Box(spacing=10)
+            title=Gtk.Label(label="Dev mode",xalign=0)
+            self.mode_item=Gtk.Switch(active=not ss.normal_mode())
+            self.mode_item.get_accessible().set_name("Dev mode")
+            self.mode_handler=self.mode_item.connect("state-set",self.switch_mode)
+            mode.pack_start(title,True,True,0)
+            mode.pack_end(self.mode_item,False,False,0)
+            sessions_settings.add(mode)
+            warning=Gtk.Label(label="Do not use Dev mode unless instructed to or you know what you are doing.",
+                              wrap=True,xalign=0)
+            sessions_settings.add(warning)
+            memory=button("Session memory trial…",self.memory_settings)
+            memory.set_halign(Gtk.Align.START)
+            sessions_settings.add(memory)
         #%special
         updates=self.settings_group(settings,"Official app updates")
         self.official_status=Gtk.Label(label="Checking official Revolution release…",xalign=0,wrap=True)
@@ -1020,19 +1030,26 @@ class Manager:
         except OSError as exc:self.error(exc)
         finally:dialog.destroy()
 
-    def switch_mode(self):
+    def sync_mode_switch(self):
+        enabled=not ss.normal_mode()
+        with self.mode_item.handler_block(self.mode_handler):
+            self.mode_item.set_active(enabled)
+            self.mode_item.set_state(enabled)
+
+    def switch_mode(self,widget,enabled):
         try:
-            normal=ss.normal_mode()
-            detail="Dev restores the saved display settings and independent app controls."
-            if not normal:
-                detail="Normal uses private Wayland only, trying KWin before available Weston, at 1366 × 768 with the private GTK Adwaita theme. Choose Dev and select X11 explicitly to use Xvfb."
-                #%special
-                detail+=" Normal sets the Cordial game cap to 40 FPS. Approved Cordial automatically prepares an empty Roblox store, plays supported links and enables verified macro recognition."
-                #%end
-            if not normal:detail+=" Desktop text sync is active while controlling the private session."
-            detail+=" This applies to all sessions. Stop any running sessions before switching."
-            if not self.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
-            ss.set_mode("dev" if normal else "normal")
+            if enabled == (not ss.normal_mode()):
+                return True
+            if any(ss.busy(key) for key in ss.listing()):
+                raise ValueError("Stop all sessions before changing the application mode.")
+            if enabled and not self.confirm(
+                "Enable Dev mode?",
+                "Do not use Dev mode unless instructed to or you know what you are doing. "
+                "Dev restores saved display settings and independent app controls for all sessions.",
+                "Enable Dev mode",
+            ):
+                return True
+            ss.set_mode("dev" if enabled else "normal")
             #%special
             if self.discord_saved or self.discord_control:
                 self.close_discord()
@@ -1041,7 +1058,12 @@ class Manager:
                 self.discord_note="Mode changed. Review the Bot tab before reconnecting."
             #%end
             self.refresh()
-        except Exception as e:self.error(e)
+        except Exception as e:
+            self.error(e)
+        finally:
+            self.sync_mode_switch()
+        return True
+
     def error(self,e):
         d=Gtk.MessageDialog(transient_for=self.win,modal=True,message_type=Gtk.MessageType.ERROR,
             buttons=Gtk.ButtonsType.CLOSE,text="Could not complete this action")
@@ -1148,7 +1170,7 @@ class Manager:
         if self.bot_active and self.bot_editor and not self.discord_busy and self.discord_control:
             self.bot_status.set_text(self.discord_control.status)
         #%end
-        if ss.MULTI_SESSION:self.mode_item.set_label("Mode · "+("Normal" if ss.normal_mode() else "Dev")+"…")
+        if ss.MULTI_SESSION:self.sync_mode_switch()
         marker=ss.POOL/"present"
         if marker.exists():
             marker.unlink(missing_ok=True)

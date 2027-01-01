@@ -184,7 +184,7 @@ print("PASS session snapshot reads once, sends matching icon bytes and skips uno
 
 # Run the actual toolbar callback with the game, Revolution, and an ambiguous selection.
 toolbar=next(node for node in ast.walk(tree) if isinstance(node,ast.FunctionDef) and node.name=="toolbar_tap")
-env=dict(available=lambda:True,route=NS(get_active_id=lambda:"session"),focused="game",
+env=dict(available=lambda:True,focused="game",
          feedback=NS(records={"macro":1,"game":2},rows={"macro":{"approved":True},"game":{}}),
          approved_revolution=lambda row:row.get("approved"),target=42,send=sent.append,
          notify=updates.append,tap=lambda _,number:sent.append(f"fallback {number}"))
@@ -195,7 +195,7 @@ assert sent==["target macro 1 42","target macro 2 42","target macro 3 42"]
 env["feedback"].records["other"]=3
 env["feedback"].rows["other"]={"approved":True}
 env["toolbar_tap"](None,3)
-assert len(sent)==3 and "Select the Revolution window" in updates[-1]
+assert len(sent)==3 and "Focus the Revolution window" in updates[-1]
 env["focused"]="macro"
 env["toolbar_tap"](None,3)
 assert sent[-1]=="target macro 3 42" and len(sent)==4
