@@ -64,6 +64,10 @@ class Row:
         body.add(actions)
         #%special
         actions.add(button("Startup configuration…",self.startup_settings))
+        from quick_login import show as quick_login_notice
+        self.login_help=button("Quick Log In help…",lambda:quick_login_notice(manager.win,self.path))
+        self.login_help.set_no_show_all(True)
+        actions.add(self.login_help)
         #%end
         self.power=button("Start",lambda:self.action("stop" if ss.busy(key) else "start"))
         self.open=button("Open viewer",lambda:self.action("show"))
@@ -374,6 +378,8 @@ class Row:
         if ss.MULTI_SESSION:self.theme.set_sensitive(not running)
         #%special
         if ss.MULTI_SESSION:self.fps.set_sensitive(not running)
+        from quick_login import is_pending
+        self.login_help.set_visible(is_pending(self.path))
         #%end
         backend="Normal · Auto backend (see diagnostics)" if normal else ("X11 · software" if selected[0]=="x11" else "Wayland")
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)

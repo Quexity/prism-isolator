@@ -229,6 +229,11 @@ def gui():
     close_viewer.connect("clicked",lambda *_:win.close())
     close_viewer.set_tooltip_text("Leave the session running in the background")
     footer.add(close_viewer)
+    #%special
+    login_hint_shown=False
+    if mode=="start" and managed:
+        from quick_login import show as quick_login_notice,mark_pending,is_pending
+    #%end
     if mode=="start":
         #%special
         from client_menu import attach
@@ -636,6 +641,9 @@ def gui():
 
     def refresh():
         nonlocal active,pending,target,last_frame,focused,tracked,has_clip
+        #%special
+        nonlocal login_hint_shown
+        #%end
         if stop.exists(): Gtk.main_quit(); return False
         restart=directory/"restart-request"
         if managed and mode=="start" and restart.exists():
@@ -692,6 +700,8 @@ def gui():
                 setup_phase.set_text(phase)
                 setup_bar.set_visible(not failed_setup)
                 if not failed_setup:setup_bar.pulse()
+            elif mode=="start" and managed and note=="\x04":
+                if not login_hint_shown:mark_pending(directory)
             elif mode=="start" and note.startswith("\x01"):
                 if win.get_mapped() and win.is_active() and not collapsed and control.get_active():
                     release()
@@ -729,6 +739,12 @@ def gui():
             active=True
         visible=viewer_visible()
         if visible:update()
+        #%special
+        if (visible and win.is_active() and mode=="start" and managed and not login_hint_shown
+                and is_pending(directory)):
+            release()
+            login_hint_shown=quick_login_notice(win,directory)
+        #%end
         if not pending:
             capture_pending=managed and (not active or preview.waiting)
             #%special

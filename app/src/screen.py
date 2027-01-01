@@ -69,7 +69,7 @@ def frame(selected=""):
         if mode=="start": dashboard.snapshot(sys.stdout.buffer)
         note=tasks.message.encode("utf8") if mode=="start" else b""
         #%special
-        if mode=="start": note=(b"\x03"+tasks.setup.encode("utf8")) if tasks.setup else (login and login.poll()) or presets.poll() or note
+        if mode=="start": note=(b"\x03"+tasks.setup.encode("utf8")) if tasks.setup else (login and login.poll()) or presets.poll() or (b"\x04" if tasks.quick_login else note)
         #%end
         target=fn.target()
         focused=tracked=""

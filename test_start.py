@@ -105,11 +105,12 @@ updates=[]
 preview=NS(waiting=False)
 window=NS(mapped=False,iconified=False)
 window.get_mapped=lambda:window.mapped
+window.is_active=lambda:True
 window.get_window=lambda:NS(get_state=lambda:int(window.iconified))
 state=dict(win=window,Gdk=NS(WindowState=NS(ICONIFIED=1)),stop=Absent(),hide=Absent(),show=Absent(),
            directory=Path("/invalid-viewer-fixture"),mode="start",stopped=False,
            proc=NS(poll=lambda:None),q=NS(empty=lambda:True),preview=preview,full_preview=None,
-           managed=True,active=True,pending=False,collapsed=False,time=time,last_frame=0,
+           managed=True,active=True,pending=False,collapsed=False,time=time,last_frame=0,login_hint_shown=True,
            update=lambda:updates.append(1),send=sent.append)
 exec(probe,state)
 for _ in range(120):assert state["refresh"]()

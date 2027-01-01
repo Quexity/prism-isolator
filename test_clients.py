@@ -406,6 +406,8 @@ with tempfile.TemporaryDirectory() as td:
     row=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True)
     worker=tasks.Tasks.__new__(tasks.Tasks)
     worker.running={}
+    worker.ids={}
+    worker.quick_login=False
     with patch.dict(os.environ,RI_CLIENT=key,RI_NORMAL_AUTOMATION="1"),patch("tasks.Path.home",return_value=home), \
          patch("tasks.private_command",return_value=(["flatpak","run",CORDIAL_REF],{})), \
          patch.object(worker,"update_build",return_value=1) as update, \
@@ -419,10 +421,20 @@ with tempfile.TemporaryDirectory() as td:
         worker.running.clear()
         worker.prepare_cordial(key,row)
         assert update.call_args.args[0][-1]==CORDIAL_REF
-        assert worker.setup.startswith("Failed")
+        assert worker.setup.startswith("Failed") and not worker.quick_login
         open_app.assert_not_called()
         update.return_value=0
         worker.prepare_cordial(key,row)
+        assert not worker.quick_login
+        open_app.reset_mock()
+        def mapped(*_):
+            worker.running[key]=SimpleNamespace(poll=lambda:None)
+            worker.ids[key]={42}
+        open_app.side_effect=mapped
+        worker.prepare_cordial(key,row)
+        assert worker.quick_login
+        worker.running.clear()
+        worker.quick_login=False
         open_app.assert_called_once_with(key,row)
         update.reset_mock()
         base=home/".var/app"/CORDIAL_REF.split("/")[1]
@@ -430,7 +442,9 @@ with tempfile.TemporaryDirectory() as td:
             store=base/path
             store.mkdir(parents=True)
             (store/"existing").touch()
+            worker.running.clear()
             worker.prepare_cordial(key,row)
+            assert not worker.quick_login
             assert not tasks.empty_cordial_store(home)
             assert tasks.empty_cordial_store(home/"separate-session")
             (store/"existing").unlink()

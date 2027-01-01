@@ -3,10 +3,10 @@
 import base64,hashlib,io,os,re,sys,zipfile,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-NAME="Prism-Isolator-2.2.1-experimental"
+NAME="Prism-Isolator-2.2.2-experimental"
 SPECIAL={"app/dependencies.py"}|{"app/src/"+s for s in (
  "preset_portal.py","presets.py","backend","launch","options","revolution_return.py","router","settings-test","signin_browser.py",
- "signin_requests.py","client_gate.py","client_menu.py","client_port.py","startup.py","discord_control.py")}
+ "signin_requests.py","client_gate.py","client_menu.py","client_port.py","startup.py","discord_control.py","quick_login.py")}
 def read(name):
     p=ROOT/name
     assert p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT)
@@ -69,7 +69,7 @@ def pack(mapping):
 
 def script(payload):
     header="""#!/usr/bin/env bash
-# Prism Isolator 2.2.1-experimental • self-contained user installer
+# Prism Isolator 2.2.2-experimental • self-contained user installer
 set -euo pipefail
 umask 077
 if (( EUID == 0 )); then echo 'Run as your desktop user, without sudo.' >&2; exit 1; fi
@@ -101,7 +101,7 @@ def main():
     dest.mkdir(exist_ok=True,parents=True)
     names=read("payload.txt").splitlines()
     src={n:read(n) for n in names}
-    assert len(names)==len(src)==64 and SPECIAL<=set(names)
+    assert len(names)==len(src)==65 and SPECIAL<=set(names)
     if len(sys.argv)>2:
         raise SystemExit("Usage: python3 build.py OUTPUT")
     assert "MULTI_SESSION=True" in src["app/src/sessions.py"]

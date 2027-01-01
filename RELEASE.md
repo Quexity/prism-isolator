@@ -1,10 +1,12 @@
-# Prism Isolator 2.2.1-experimental
+# Prism Isolator 2.2.2-experimental
 
 Linux x86_64 experimental release. Stop sessions and close Prism Manager before updating. The update preserves saved profiles.
 
 ## Manager tabs
 
 The Revolution manager opens on **Sessions**, followed by **Bot**, **Settings**, and **App library**. Leaving Bot or closing the manager applies valid bot setup changes. File pickers and safety confirmations still open when needed.
+
+After first-run Roblox setup succeeds and Cordial opens, Prism offers Quick Log In help. A visible viewer shows the notice once. Background sessions leave the help available on their manager card.
 
 ## Discord controls in the Revolution edition
 

@@ -158,6 +158,7 @@ class Tasks:
         #%end
         #%special
         self.setup=""
+        self.quick_login=False
         #%end
         for key,row in read_rows(ROOT).items():
             #%special
@@ -270,12 +271,14 @@ class Tasks:
             self.setup=""
             return
         self.setup="Contacting the download source"
+        downloaded=False
         try:
             if empty_cordial_store(Path.home()):
                 cmd,env=private_command(key,row)
                 emit(key,"Launch Cordial first-run Roblox setup")
                 if self.update_build(cmd,env)!=0:
                     raise ValueError("Updater failed")
+                downloaded=True
             current=read_rows(ROOT).get(key,{})
             require(approved(current),"Cordial approval changed")
             self.setup="Opening Cordial"
@@ -283,7 +286,11 @@ class Tasks:
         except Exception:
             self.setup="Failed · Stop and start this session to retry"
             self.report("Cordial setup failed. Stop and start this session to retry.")
-        else:self.setup=""
+        else:
+            child=self.running.get(key)
+            if downloaded and child and child.poll() is None and self.ids.get(key):
+                self.quick_login=True
+            self.setup=""
     def dispatched(self,stream):
         for line in self.lines(stream):emit("sober",line)
     #%end
