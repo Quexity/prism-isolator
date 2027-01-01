@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.3-experimental
+# Prism Isolator 2.2.4-experimental
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.2.3-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.3-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.4-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.4-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -220,7 +220,7 @@ The sidebar reads top-level windows on the private display, including Sober laun
 
 Create a dedicated bot in the Discord Developer Portal. Keep privileged intents off. Install it in servers you trust using the server-install OAuth scopes **bot** and **applications.commands**. Enable Developer Mode in Discord and copy each authorized person's user ID. The bot accepts commands only from the listed users in servers it joins. Direct messages are disabled.
 
-In Prism Manager, open **Bot** tab. Paste the IDs into **Authorized bot users**, separated by lines, spaces or commas. Enter the bot token in the masked local field and leave the tab to apply. Normal enables public replies, screenshots and reconnect using the local desktop keyring. Dev provides separate switches and supports memory-only connections. Anyone with channel access can see public results, including session names, stats and any sensitive information visible in an enabled screenshot. Older single-server credentials are retained in the keyring and require opening and leaving the Bot tab with the masked token present before the bot can act in any server. Changing mode also requires reviewing and closing settings again.
+In Prism Manager, open **Bot** tab. Add each user ID under **Authorised users** with ✓ or Enter. Use × to remove an ID. Enter the bot token in the masked local field and leave the tab to apply. Normal enables public replies, screenshots and reconnect using the local desktop keyring. Dev provides separate switches and supports memory-only connections. Anyone with channel access can see public results, including session names, stats and any sensitive information visible in an enabled screenshot. Older single-server credentials are retained in the keyring and require opening and leaving the Bot tab with the masked token present before the bot can act in any server. Changing mode also requires reviewing and closing settings again.
 
 Authorized users can use **/start**, **/stop**, **/restart**, **/config**, and **/screenshot** with session autocomplete. **/status** shows session state, RAM and swap estimates when available, and small previews when screenshot sharing is enabled. Use a trusted channel. Only the person who opened a configuration panel can interact with it. Clear the token and leave the tab to disconnect and clear saved setup. Closing the manager disconnects the bot, while sessions keep running. Keyring reconnect needs Secret Service and `secret-tool`, commonly available through the `libsecret-tools` or `libsecret` package. Never paste the bot token into chat.
 

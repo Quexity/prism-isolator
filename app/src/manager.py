@@ -612,7 +612,7 @@ class Manager:
 
     #%special
     def clear_bot_tab(self):
-        if self.bot_editor:self.bot_editor[1].set_text("")
+        if self.bot_editor:self.bot_editor[2].set_text("")
         self.bot_editor=None
         for child in self.bot_page.get_children():child.destroy()
 
@@ -629,21 +629,77 @@ class Manager:
         previous=self.discord_control
         self.bot_status=label(previous.status if previous else self.discord_note)
         body.add(self.bot_status)
-        body.add(label("Authorized bot users"))
-        users=Gtk.TextView(wrap_mode=Gtk.WrapMode.CHAR)
-        users.get_accessible().set_name("Authorized bot users")
-        users.get_buffer().set_text("\n".join(map(str,saved.users)) if saved else "")
-        scroll=Gtk.ScrolledWindow(min_content_height=75)
-        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-        scroll.add(users)
-        body.add(scroll)
-        body.add(label("Paste user IDs separated by lines, spaces or commas.",True))
+        token_group=self.settings_group(body,"Bot token")
         token=Gtk.Entry(placeholder_text="Bot token",visibility=False,max_length=200)
         if saved:token.set_text(saved.token)
         for signal in ("copy-clipboard","cut-clipboard"):
             token.connect(signal,lambda entry,name=signal:entry.stop_emission_by_name(name))
         token.get_accessible().set_name("Bot token")
-        body.add(token)
+        token_group.add(token)
+
+        group=self.settings_group(body,"Authorised users")
+        group.add(label("Add an authorised user"))
+        form=Gtk.Box(spacing=6)
+        group.add(form)
+        entry=Gtk.Entry(placeholder_text="User ID")
+        entry.get_accessible().set_name("Authorised user ID")
+        form.pack_start(entry,True,True,0)
+        self.bot_error=Gtk.Label(xalign=0,wrap=True)
+        self.bot_error.get_style_context().add_class("error")
+        users=list(saved.users) if saved else []
+        scroll=Gtk.ScrolledWindow(min_content_height=112,max_content_height=180,
+                                  propagate_natural_height=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        users_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+        scroll.add(users_box)
+
+        def icon_button(symbol,title,callback):
+            item=button(symbol,callback)
+            item.set_size_request(34,34)
+            item.set_tooltip_text(title)
+            item.get_accessible().set_name(title)
+            return item
+
+        def add_user():
+            from discord_control import snowflake
+            try:user=snowflake(entry.get_text().strip())
+            except ValueError as exc:
+                self.bot_error.set_text(str(exc))
+                return
+            if user in users:
+                self.bot_error.set_text("That user ID is already in the list.")
+                return
+            if len(users)>=50:
+                self.bot_error.set_text("Keep at most 50 authorised users.")
+                return
+            users.append(user)
+            entry.set_text("")
+            self.bot_error.set_text("")
+            render_users()
+            entry.grab_focus()
+
+        def remove_user(user):
+            users.remove(user)
+            render_users()
+            self.bot_error.set_text("" if users else
+                "Add at least one user or clear the token before leaving. Current access is unchanged until then.")
+            entry.grab_focus()
+
+        def render_users():
+            for child in users_box.get_children():child.destroy()
+            if not users:users_box.add(label("No authorised users",True))
+            for user in users:
+                row=Gtk.Box(spacing=8)
+                row.pack_start(label(str(user)),True,True,0)
+                row.pack_end(icon_button("×",f"Remove user {user}",lambda user=user:remove_user(user)),False,False,0)
+                users_box.add(row)
+            users_box.show_all()
+
+        form.add(icon_button("✓","Add authorised user",add_user))
+        entry.connect("activate",lambda *_:add_user())
+        group.add(scroll)
+        group.add(self.bot_error)
+        render_users()
         capture=Gtk.CheckButton(label="Allow private session screenshots")
         capture.set_active(bool(saved and saved.screenshots))
         public=Gtk.CheckButton(label="Post results in the channel")
@@ -661,16 +717,13 @@ class Manager:
             notice+=(" Public results and enabled screenshots can contain private session details. "
                      "Leave keyring saving off for a memory-only connection.")
         body.add(Gtk.Label(label=notice,wrap=True,max_width_chars=55,xalign=0))
-        self.bot_error=Gtk.Label(xalign=0,wrap=True)
-        self.bot_error.get_style_context().add_class("error")
-        body.add(self.bot_error)
-        self.bot_editor=(users,token,capture,public,remember)
+        self.bot_editor=(users,entry,token,capture,public,remember)
         body.show_all()
 
     def apply_bot(self):
-        from discord_control import Settings,user_ids,validate_token
+        from discord_control import Settings,validate_token
         if self.bot_editor is None:return True
-        users,token,capture,public,remember=self.bot_editor
+        users,entry,token,capture,public,remember=self.bot_editor
         secret=token.get_text().strip()
         saved=self.discord_saved
         previous=self.discord_control
@@ -679,15 +732,16 @@ class Manager:
             return True
         try:
             validate_token(secret)
-            buffer=users.get_buffer()
-            ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
+            if entry.get_text().strip():
+                raise ValueError("Add the pending user ID with ✓ or clear the field before leaving.")
+            if not users:raise ValueError("Add at least one authorised user or clear the bot token to disconnect.")
         except ValueError as exc:
             self.bot_error.set_text(str(exc))
-            token.grab_focus()
+            (entry if entry.get_text().strip() or not users else token).grab_focus()
             return False
         self.bot_error.set_text("")
         normal=ss.normal_mode()
-        settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
+        settings=Settings(tuple(users),normal or capture.get_active(),normal or public.get_active(),
                           "normal" if normal else "dev",secret)
         persist=normal or remember.get_active()
         if not (previous and not previous.stopped.is_set() and settings==saved and
