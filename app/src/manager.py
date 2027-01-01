@@ -509,8 +509,6 @@ class Manager:
         saved=self.discord_saved
         dialog=Gtk.Dialog(title="Discord bot",transient_for=self.win,modal=True)
         dialog.add_button("Close",Gtk.ResponseType.CANCEL)
-        dialog.add_button("Disconnect and forget",10)
-        dialog.add_button("Connect",Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         body=dialog.get_content_area()
         body.set_border_width(18)
@@ -526,8 +524,10 @@ class Manager:
         scroll.add(users)
         body.add(scroll)
         body.add(label("Paste user IDs separated by lines, spaces or commas.",True))
-        token=Gtk.Entry(placeholder_text="Bot token (blank keeps saved token)" if saved else "Bot token",
-                        visibility=False,max_length=200)
+        token=Gtk.Entry(placeholder_text="Bot token",visibility=False,max_length=200)
+        if saved:token.set_text(saved.token)
+        for signal in ("copy-clipboard","cut-clipboard"):
+            token.connect(signal,lambda entry,name=signal:entry.stop_emission_by_name(name))
         token.get_accessible().set_name("Bot token")
         body.add(token)
         capture=Gtk.CheckButton(label="Allow private session screenshots")
@@ -538,8 +538,8 @@ class Manager:
         remember.set_active((ss.STATE/"discord-keyring").is_file())
         if not normal:
             for option in (capture,public,remember):body.add(option)
-        notice=("By connecting, you allow the listed users to control sessions from any server this bot joins. "
-                "Direct messages are disabled. Only the person who requested a panel can use its controls.")
+        notice=("Closing with a token enables the bot and allows the listed users to control sessions from any server this bot joins. "
+                "Clear the token and close to disconnect and forget it. Direct messages are disabled. Only the person who requested a panel can use its controls.")
         if normal:
             notice+=(" Normal posts results and screenshots in the channel for everyone with access to see. "
                      "The bot token is saved in the local desktop keyring and Prism reconnects when the manager opens.")
@@ -549,19 +549,26 @@ class Manager:
         body.add(Gtk.Label(label=notice,wrap=True,max_width_chars=55,xalign=0))
         dialog.show_all()
         try:
-            response=dialog.run()
-            if response==10:
-                self.discord_setup("clear")
-                return
-            if response!=Gtk.ResponseType.OK:return
-            secret=token.get_text().strip() or (saved.token if saved else "")
-            if not secret or any(ch.isspace() for ch in secret):raise ValueError("Enter a Discord bot token.")
-            buffer=users.get_buffer()
-            ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
-            settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
-                              "normal" if normal else "dev",secret)
-            self.discord_setup("store" if normal or remember.get_active() else "memory",settings)
-        except ValueError as exc:self.error(exc)
+            while dialog.run() in (Gtk.ResponseType.CANCEL,Gtk.ResponseType.DELETE_EVENT):
+                secret=token.get_text().strip()
+                if not secret:
+                    if saved or previous:self.discord_setup("clear")
+                    break
+                try:
+                    from discord_control import validate_token
+                    validate_token(secret)
+                    buffer=users.get_buffer()
+                    ids=user_ids(buffer.get_text(*buffer.get_bounds(),False))
+                except ValueError as exc:
+                    self.error(exc)
+                    continue
+                settings=Settings(ids,normal or capture.get_active(),normal or public.get_active(),
+                                  "normal" if normal else "dev",secret)
+                persist=normal or remember.get_active()
+                if not (previous and not previous.stopped.is_set() and settings==saved and
+                        persist==(ss.STATE/"discord-keyring").is_file()):
+                    self.discord_setup("store" if persist else "memory",settings)
+                break
         finally:
             token.set_text("")
             dialog.destroy()
@@ -581,7 +588,7 @@ class Manager:
                 self.discord_saved=values
                 mode="normal" if ss.normal_mode() else "dev"
                 if values.mode!=mode:
-                    self.discord_note="Review the server access and visibility changes, then choose Connect."
+                    self.discord_note="Review the server access and visibility changes, then close with the token still present."
                     return False
                 control=Control(self,GLib.idle_add,values.users,values.screenshots,values.public)
                 try:control.launch(values.token)
@@ -726,7 +733,7 @@ class Manager:
             if self.discord_saved or self.discord_control:
                 self.close_discord()
                 self.discord_control=None
-                self.discord_note="Mode changed. Review the Discord settings, then choose Connect."
+                self.discord_note="Mode changed. Review the Discord settings, then close with the token still present."
             #%end
             self.refresh()
         except Exception as e:self.error(e)

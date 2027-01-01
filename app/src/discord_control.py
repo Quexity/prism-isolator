@@ -27,6 +27,11 @@ def user_ids(text):
     return ids
 
 
+def validate_token(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",token):
+        raise ValueError("Enter a valid Discord bot token, or clear the field to disconnect.")
+
+
 @dataclass(frozen=True)
 class Settings:
     users:tuple

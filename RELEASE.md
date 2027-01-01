@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.30-experimental
+# Prism Isolator 2.1.31-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -38,6 +38,8 @@ Startup waits for Revolution’s current-process hotkey, runtime, and frontend r
 Discord replies use native embeds with status colours, timestamps and a Prism footer. Screenshots are displayed inline. Action requests remain distinct from confirmed session state.
 
 Discord bot setup accepts a list of authorized users and works across the servers the bot joins. Normal enables public results, screenshots and keyring reconnect. Dev keeps individual switches. Existing single-server setups require confirmation before reconnecting.
+
+Discord bot settings apply on Close. A masked token enables the bot, and clearing the token disconnects it and forgets saved credentials.
 
 ## Private session memory trial
 
