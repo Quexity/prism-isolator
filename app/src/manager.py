@@ -90,12 +90,36 @@ class Row:
             self.theme.set_active_id(resolution.theme(ss.options(key)))
             self.theme.connect("changed",self.save_theme)
             display.add(self.theme)
+        #%special
+        if ss.MULTI_SESSION:
+            from tasks import cordial_fps
+            self.fps=Gtk.SpinButton.new_with_range(9,240,1)
+            self.fps.set_value(cordial_fps(ss.options(key)) or 9)
+            self.fps.connect("output",self.fps_text)
+            self.fps.connect("value-changed",self.save_fps)
+            self.fps.set_tooltip_text("Cordial FPS at next start. The lowest value is Automatic.")
+            display.add(label("Cordial FPS",True))
+            display.add(self.fps)
+        #%end
         display.show_all()
         display.set_no_show_all(True)
         body.add(display)
         self.backend.connect("changed",self.choice)
         self.resolution.connect("changed",self.choice)
         self.last=None
+    #%special
+    def fps_text(self,widget):
+        value=widget.get_value_as_int()
+        widget.set_text("Automatic" if value==9 else str(value))
+        return True
+    def save_fps(self,widget):
+        try:
+            with ss.transaction():
+                if ss.busy(self.key) or resolution.normal(ss.options(self.key)):return
+                value=widget.get_value_as_int()
+                ss.atomic(ss.options(self.key)/"cordial-fps",str(value) if 10<=value<=240 else "")
+        except Exception as e:self.manager.error(e)
+    #%end
     def save_theme(self,widget):
         value=widget.get_active_id()
         try:
@@ -116,7 +140,7 @@ class Row:
             if not normal:
                 detail="Normal uses standalone X11 at 1366 × 768 and the private GTK Adwaita theme."
                 #%special
-                detail+=" When you select approved Cordial, Normal enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session. On startup, Cordial may download and verify Roblox if its private build store is empty."
+                detail+=" Normal sets the Cordial game cap to 30 FPS. When you select approved Cordial, it enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in this session. On startup, Cordial may download and verify Roblox if its private build store is empty."
                 #%end
             if not self.manager.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
             with ss.transaction():
@@ -214,6 +238,9 @@ class Row:
         self.display_controls.set_visible(not normal)
         self.mode_button.set_sensitive(not running)
         if ss.MULTI_SESSION:self.theme.set_sensitive(not running)
+        #%special
+        if ss.MULTI_SESSION:self.fps.set_sensitive(not running)
+        #%end
         self.mode_button.set_label("Normal · Change…" if normal else "Dev · Change…")
         backend="X11 · software" if selected[0]=="x11" else "Wayland"
         self.changing=running and ((self.path/"restart-request").exists() or (self.path/"demo").exists() or stopped)

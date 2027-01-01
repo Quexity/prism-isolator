@@ -43,6 +43,41 @@ def empty_cordial_store(home):
         except OSError:return False
     return True
 
+def cordial_fps(prefs,normal=False):
+    if normal:return 30
+    try:
+        with (prefs/"cordial-fps").open("rb") as src:raw=src.read(4)
+    except OSError:return None
+    if re.fullmatch(rb"[1-9][0-9]{1,2}",raw) and 10<=int(raw)<=240:return int(raw)
+    return None
+
+def cordial_override(home,runtime,cap):
+    """Copy only the default Cordial profile's flags into the private runtime."""
+    import json,stat,tempfile
+    from diagnostics import directory
+    profile=home/".var/app"/CORDIAL_REF.split("/")[1]/"data/cordial/profiles/default"
+    flags={}
+    try:
+        with directory(profile) as fd:
+            with os.fdopen(os.open("flags.json",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd),"rb") as src:
+                info=os.fstat(src.fileno())
+                require(stat.S_ISREG(info.st_mode) and info.st_uid==os.getuid() and info.st_nlink==1,"Unsafe flags file")
+                raw=src.read(262145)
+                require(len(raw)<=262144,"Flags file is too large")
+                if raw.strip():flags=json.loads(raw)
+    except FileNotFoundError:pass
+    require(isinstance(flags,dict) and all(type(v) in (str,bool,int,float) for v in flags.values()),
+            "Unsupported flags file")
+    flags["DFIntTaskSchedulerTargetFps"]=str(cap)
+    data=json.dumps(flags,allow_nan=False)
+    with tempfile.NamedTemporaryFile(mode="w",dir=runtime,prefix="prism-cordial-",suffix=".json",delete=False) as dest:
+        path=Path(dest.name)
+        try:dest.write(data)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+    return path
+
 def place_args(place,key,prefs):
     from client_menu import autoplay
     from client_gate import launch,destination
@@ -224,6 +259,11 @@ class Tasks:
                 yield "[oversize line omitted]"
             else:yield chunk.decode(errors="replace")
     def watch(self,key,p,row):
+        try:self.watch_output(key,p,row)
+        finally:
+            file=getattr(p,"launch_overlay",None)
+            if file:file.unlink(missing_ok=True)
+    def watch_output(self,key,p,row):
         name=row["name"]
         reason=""
         for line in self.lines(p.stdout):
@@ -264,7 +304,25 @@ class Tasks:
             cmd.insert(-1,"--command=cordial-shell")
             cmd.extend(place_args(place,key,Path("/ri-prefs")))
         #%end
-        child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
+        overlay=None
+        #%special
+        from catalog import approved
+        if approved(row) and key==os.getenv("RI_CLIENT"):
+            cap=cordial_fps(Path("/ri-prefs"),os.getenv("RI_NORMAL")=="1")
+            if cap is not None:
+                try:
+                    overlay=cordial_override(Path.home(),Path(os.environ["XDG_RUNTIME_DIR"]),cap)
+                except (OSError,ValueError,RecursionError):
+                    raise ValueError("Could not prepare Cordial FPS flags. Check Flags settings or choose Automatic in Dev.") from None
+                cmd[cmd.index(row["ref"]):cmd.index(row["ref"])]=[
+                    "--filesystem=xdg-run/"+overlay.name+":ro","--env=CORDIAL_FLAGS="+str(overlay)]
+        #%end
+        try:
+            child=sp.Popen(cmd,env=env,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
+        except BaseException:
+            if overlay:overlay.unlink(missing_ok=True)
+            raise
+        if overlay:child.launch_overlay=overlay
         self.running[key]=child
         #%special
         if approved_revolution(row):child.prism_identity=(row["hash"],row["commit"])

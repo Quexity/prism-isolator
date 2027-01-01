@@ -425,3 +425,30 @@ with tempfile.TemporaryDirectory() as td:
             if expected:assert q.get_nowait()==("prepare-cordial",key)
             assert q.empty()
 print("PASS one Normal setup request per start, gated by empty store and client approval")
+
+with tempfile.TemporaryDirectory() as td:
+    import json
+    home=Path(td)
+    prefs=home/"prefs"
+    prefs.mkdir()
+    marker=prefs/"cordial-fps"
+    for raw,val in (("",""),("10",10),("240",240),("241",""),("9",""),("30\n",""),("030","")):
+        marker.write_text(raw)
+        assert tasks.cordial_fps(prefs)==(val or None)
+        assert tasks.cordial_fps(prefs,True)==30
+    profile=home/".var/app"/CORDIAL_REF.split("/")[1]/"data/cordial/profiles/default"
+    profile.mkdir(parents=True)
+    original=profile/"flags.json"
+    original.write_text('{"FFlagExisting":true,"DFIntTaskSchedulerTargetFps":"90"}')
+    prior=original.read_bytes()
+    overlay=tasks.cordial_override(home,prefs,30)
+    assert overlay.stat().st_mode & 0o777==0o600
+    assert json.loads(overlay.read_text())=={"FFlagExisting":True,"DFIntTaskSchedulerTargetFps":"30"}
+    assert original.read_bytes()==prior
+    overlay.unlink()
+    original.unlink()
+    original.symlink_to(marker)
+    try:tasks.cordial_override(home,prefs,30)
+    except OSError:pass
+    else:raise AssertionError("followed a linked flags document")
+print("PASS Cordial FPS validation, owner-only merge, original preservation and symlink refusal")

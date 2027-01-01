@@ -10,7 +10,7 @@ The native Nix Revolution package now offers the same optional verified Cordial 
 
 Stop the session and use its mode button in the manager. Existing sessions start in Dev. Normal requires standalone X11 at 1366 × 768 and requests Adwaita for private GTK apps. Revolution edition asks for consent to enable all three Cordial options for the approved selected client and to download and verify Roblox at session startup if that client’s private build store is empty. Setup runs once per start. Use the manual Prepare button to retry a failed download. Dev restores saved display and Cordial settings and offers the installed system GTK themes for the private session.
 
-Cordial's game FPS setting remains in its Graphics settings. This version does not apply a game FPS cap or control Qt and other non-GTK themes.
+Normal requests a 30 FPS cap for the approved selected Cordial Android client. Dev offers Automatic or a cap from 10 to 240. Automatic uses Cordial's saved settings. A numeric cap applies at the next session start, using a private temporary copy of the default Cordial profile's FastFlags. Other flags are preserved and the saved file is unchanged. Use Automatic in Dev to edit flags with Cordial. This setting does not control viewer FPS, other clients or non-GTK themes. Live game FPS still needs verification in Prism.
 
 Tobias verified signed-in public and intended private-server arrival using Revolution hotfix7 and a direct game-page `privateServerLinkCode` link. Cordial 0.37.8 does not accept modern Roblox `/share` invites.
 
