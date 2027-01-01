@@ -359,3 +359,40 @@ def private_routes():
     assert diagnostics.excerpt(rows)[1]==rows
 private_routes()
 print("PASS bounded typed private links, consent, caller/session isolation, replay, redaction and diagnostics")
+
+# First-run setup must never update an existing or ambiguous store.
+with tempfile.TemporaryDirectory() as td:
+    home=Path(td)
+    key="a"*32
+    row=dict(kind="flatpak",ref=CORDIAL_REF,hash=CORDIAL_DIGEST,commit=CORDIAL_COMMIT,private_network=True)
+    worker=tasks.Tasks.__new__(tasks.Tasks)
+    worker.running={}
+    with patch.dict(os.environ,RI_CLIENT=key),patch("tasks.Path.home",return_value=home), \
+         patch("tasks.private_command",return_value=(["flatpak","run",CORDIAL_REF],{})), \
+         patch("tasks.sp.run",return_value=SimpleNamespace(returncode=1)) as update, \
+         patch("tasks.read_rows",return_value={key:row}),patch("tasks.emit"), \
+         patch.object(worker,"open") as open_app,patch.object(worker,"report"):
+        worker.prepare_cordial(key,dict(row,private_network=False))
+        worker.prepare_cordial("b"*32,row)
+        worker.running[key]=SimpleNamespace(poll=lambda:None)
+        worker.prepare_cordial(key,row)
+        update.assert_not_called()
+        worker.running.clear()
+        worker.prepare_cordial(key,row)
+        assert update.call_args.args[0][-1]=="--update-roblox"
+        open_app.assert_not_called()
+        update.return_value.returncode=0
+        worker.prepare_cordial(key,row)
+        open_app.assert_called_once_with(key,row)
+        update.reset_mock()
+        base=home/".var/app"/CORDIAL_REF.split("/")[1]
+        for path in ("data/cordial/builds","cache/cordial/builds","cache/cordial/build"):
+            store=base/path
+            store.mkdir(parents=True)
+            (store/"existing").touch()
+            worker.prepare_cordial(key,row)
+            assert not tasks.empty_cordial_store(home)
+            assert tasks.empty_cordial_store(home/"separate-session")
+            (store/"existing").unlink()
+        update.assert_not_called()
+print("PASS approved selected Cordial setup, failure, and no repeat download with existing build data")

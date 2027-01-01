@@ -29,6 +29,20 @@ def cordial_storage():
         flags.extend(["--filesystem=~/"+str(path.relative_to(home)),f"--env=XDG_{name.upper()}_HOME={path}"])
     return flags
 
+def empty_cordial_store(home):
+    """Only bootstrap a demonstrably empty store. Cordial checks existing builds."""
+    base=home/".var/app"/CORDIAL_REF.split("/")[1]
+    for relative in ("data/cordial/builds","cache/cordial/builds","cache/cordial/build"):
+        path=base
+        for part in relative.split("/"):
+            path=path/part
+            if path.is_symlink():return False
+        try:
+            if any(path.iterdir()):return False
+        except FileNotFoundError:pass
+        except OSError:return False
+    return True
+
 def place_args(place,key,prefs):
     from client_menu import autoplay
     from client_gate import launch,destination
@@ -130,6 +144,8 @@ class Tasks:
                 if action=="focus": self.focus(key)
                 elif action=="open": self.open(key,row)
                 #%special
+                elif action=="prepare-cordial":
+                    self.prepare_cordial(key,row)
                 elif isinstance(action,tuple) and action[0]=="client":
                     from catalog import approved
                     from client_port import current_caller
@@ -166,6 +182,33 @@ class Tasks:
         else: raise RuntimeError("Private window did not gain focus")
         self.report("Focused private window "+str(wid))
     #%special
+    def prepare_cordial(self,key,row):
+        from catalog import approved
+        if not approved(row) or key!=os.getenv("RI_CLIENT"):
+            self.report("Select and approve Cordial in this session first.")
+            return
+        running=self.running.get(key)
+        if running and running.poll() is None:
+            self.report("Close Cordial before preparing Roblox.")
+            return
+        cmd,env=private_command(key,row)
+        if not empty_cordial_store(Path.home()):
+            self.report("Existing Cordial build data kept. Use Cordial to check or repair it.")
+            self.open(key,row)
+            return
+        self.report("Cordial is downloading and verifying Roblox.")
+        emit(key,"Launch Cordial first-run Roblox setup")
+        try:
+            result=sp.run([*cmd,"--update-roblox"],env=env,stdin=sp.DEVNULL,
+                          stdout=sp.DEVNULL,stderr=sp.DEVNULL,timeout=300)
+        except (OSError,sp.TimeoutExpired):
+            self.report("Cordial setup failed or timed out. Retry or use Download in Cordial.")
+            return
+        if result.returncode:
+            self.report("Cordial setup failed. Retry or use Download in Cordial.")
+            return
+        if approved(read_rows(ROOT).get(key,{})):
+            self.open(key,row)
     def dispatched(self,stream):
         for line in self.lines(stream):emit("sober",line)
     #%end

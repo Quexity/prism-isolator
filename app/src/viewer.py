@@ -223,7 +223,7 @@ def gui():
         #%special
         from client_menu import attach
         update_client=attach(win,side,registry,client,has_sober,
-            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11")
+            lambda:ss.atomic(directory/"restart-request",resolution.encode(display,geometry)),display=="x11",lambda:send("prepare-cordial "+client))
         fps_label=Gtk.Label(label=log.fps_text(),xalign=0)
         fps_label.set_tooltip_text("Cordial game runtime presents averaged over about 30 seconds, including idle time. Viewer refresh and monitor refresh are separate.")
         side.add(fps_label)

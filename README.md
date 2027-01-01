@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.3-experimental
+# Prism Isolator 2.1.4-experimental
 
 A local Linux desktop viewer for Sober and other trusted X11 apps. The only default application is Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -6,8 +6,8 @@ A local Linux desktop viewer for Sober and other trusted X11 apps. The only defa
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.3-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.3-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.4-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.4-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -26,6 +26,10 @@ The native Nix Revolution package offers the same setup when you open the graphi
 For **standalone X11**, prepare Cordial with an ordinary launch first. Select Cordial in the viewer, enable **Auto-play public links**, then check **X11 macro recognition** before F1. The recognition checkbox defaults off and is saved per session and client registration. It temporarily changes the X11 window class on the verified game runtime launched by Revolution for a supported place. Other X11 apps on this private display can also see that class. Uncheck it to restore the original class. The launcher, title, Flatpak identity, Sober sessions and host remain unchanged. Stop with F3 if the macro retries. Signed-in gameplay and reconnect require separate testing.
 
 **Auto-play public links** is off by default. Open Cordial normally first to install the Roblox build and prepare your profile. Select Cordial under **Session client**, confirm the session restart if prompted and enable this checkbox below the selector. The next verified Revolution request for a public numeric place uses Cordial’s [documented Play command](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/adr/ADR-058-partydeck-and-gamescope.md) with that place ID and the [fullscreen flag](https://github.com/luohoa97/cordial/blob/v0.37.8/docs/partydeck.md#start-a-game-from-the-command-line). It fills the private display and leaves the desktop viewer at its existing size. The checkbox applies immediately to this session and registration. Turn it off to return to the link waiting banner. Ordinary **Open app** still opens the launcher. This does not enable private links, log you in or guarantee that Revolution recognizes Cordial’s game window.
+
+## First-run Cordial setup
+
+With approved Cordial selected, use **Prepare Roblox in Cordial** in the viewer and confirm the download. Close any running Cordial window first. The pinned Cordial updater downloads and verifies Roblox in this session's private storage when its build store is empty. Existing or ambiguous build data is left to Cordial's own launcher, including repair when needed. When setup succeeds, Cordial opens. Use **Play** and complete Quick Sign In in Roblox if prompted. Cordial 0.37.8 exposes no documented command to open Quick Sign In or query signed-in state for this flow.
 
 ## Private server links in the Revolution edition
 

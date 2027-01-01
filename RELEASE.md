@@ -1,10 +1,14 @@
-# Prism Isolator 2.1.3-experimental
+# Prism Isolator 2.1.4-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
 Newer Revolution Flatpaks can be imported and opened in the ordinary offline private sandbox. The known official bundles retain the dedicated Sober and Cordial integrations. Bundle integrity, deployment verification and account policy checks still apply.
 
 The native Nix Revolution package now offers the same optional verified Cordial setup when opening its graphical manager. It uses the existing app catalogue, skip preference, and account policy checks.
+
+## First-run Cordial setup
+
+With approved Cordial selected, use **Prepare Roblox in Cordial** in the viewer and confirm the download. Close any running Cordial window first. The pinned Cordial updater downloads and verifies Roblox in this session's private storage when its build store is empty. Existing or ambiguous build data is left to Cordial's own launcher, including repair when needed. When setup succeeds, Cordial opens. Use **Play** and complete Quick Sign In in Roblox if prompted. Cordial 0.37.8 exposes no documented command to open Quick Sign In or query signed-in state for this flow.
 
 ## Bazzite and Fedora Atomic paths
 
