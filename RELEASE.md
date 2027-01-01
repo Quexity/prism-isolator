@@ -18,7 +18,7 @@ Hidden and minimized viewers skip periodic widget refreshes and avoid scaling an
 
 ## Cordial recognition on private Xwayland
 
-In Dev, select the private Wayland backend and enable **X11 macro recognition** in the viewer. Recognition also covers an already-open Cordial game started from Prism's private launcher. It requires a selected, approved Cordial client, one verified Cordial game window and a verified window belonging to an approved Revolution process. Revoking consent or closing Revolution restores the game's original X11 class when the same window is still present. Start or stop the macro yourself. Normal continues using standalone X11.
+In Dev, select the private Wayland backend and enable **X11 macro recognition** in the viewer. Recognition also covers an already-open Cordial game started from Prism's private launcher. It requires a selected, approved Cordial client, one verified Cordial game window and a verified window belonging to an approved Revolution process. Revoking consent or closing Revolution restores the game's original X11 class when the same window is still present. Start or stop the macro yourself. Normal automatically tries private GPU KWin/Xwayland on compatible configurations and falls back to standalone X11.
 
 ## Normal and Dev modes
 
@@ -30,7 +30,7 @@ Normal requests 40 FPS for approved selected Cordial. Dev offers Automatic or 10
 
 In the Revolution edition, **Settings → Review Cordial automation** explains and authorizes automatic verified Roblox preparation for empty stores, auto-play of supported links from approved Revolution, and X11 macro recognition. These automatic permissions are off until approved. Consent applies to future Normal launches. No changes are made to running sessions.
 
-Tobias verified signed-in public and intended private-server arrival using Revolution hotfix7 and a direct game-page `privateServerLinkCode` link. Cordial 0.37.8 does not accept modern Roblox `/share` invites.
+Live testing verified signed-in public and intended private-server arrival using Revolution hotfix7 and a direct game-page `privateServerLinkCode` link. Cordial 0.37.8 does not accept modern Roblox `/share` invites.
 
 ## First-run Cordial setup
 
@@ -102,7 +102,7 @@ Cordial 0.37.8’s updater verified Roblox 2.751.0.1608 on KWin. After a full st
 
 ## Revolution edition
 
-- Sober remains the default when installed and enabled. The installer no longer offers or installs Sober. Missing Sober does not block other clients.
+- In earlier experimental builds, Sober was the default when installed and enabled. Normal now uses Cordial only. Sober remains optional in Dev, and the installer does not offer or install it.
 - Install fresh and Update offer verified Cordial 0.37.8 when absent. Later makes no change. Skip future offers remembers the decision. Download and approve allows private network and GPU access for that registration. No game is installed. Use App library to approve or revoke an existing entry.
 - Choose a session client in the viewer. Confirming restarts only that session. The private environment mounts runtimes and only the selected, verified Sober deployment when enabled. Restart existing sessions after changing library permissions.
 - The experimental adapter accepts a small set of Revolution window and public place requests. It checks the sender’s process tree, Flatpak identity and commit. It uses the real Cordial identity for all ownership and security checks. That version rejected private links. Browser tickets remain unsupported.
