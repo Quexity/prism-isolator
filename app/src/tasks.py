@@ -304,8 +304,9 @@ class Tasks:
         reason=""
         for line in self.lines(p.stdout):
             #%special
-            if approved_revolution(row) and re.search(r"\[hotkey\] hotkey fired id=Start\b|\bOpening Roblox\b",line):
-                p.startup_activity=True
+            if approved_revolution(row):
+                from startup import observe
+                observe(p,line)
             #%end
             emit(key,line)
             m=re.search(r"ModuleNotFoundError: No module named '([a-zA-Z0-9_.-]+)'",line)

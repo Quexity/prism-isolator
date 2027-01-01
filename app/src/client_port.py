@@ -73,6 +73,7 @@ def handle(dash,key,conn):
         from client_menu import autoplay
         if not autoplay(Path("/ri-prefs"),key,"cordial-private"):
             return decline("enable Auto-play private links")
+    callers[0].startup_activity=True
     if not route(dash,key,rows[key],kind,url,callers[0]):
         return decline("window ownership, close or approval changed")
     emit(key,"Prism route accepted - "+kind)

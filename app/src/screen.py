@@ -117,7 +117,7 @@ try:
             except (OSError,ValueError,KeyError,RuntimeError):
                 pass
             continue
-        if mode=="start" and cmd in ("fn","hotkey","target","fresh","kbd","button","close"):
+        if mode=="start" and cmd in ("fn","hotkey","target","fresh","kbd","button","close","open","focus"):
             startup.done=True
         if mode=="start" and dashboard.pending and (
             (cmd=="target" and args[1:2]==["1"]) or (cmd in ("fn","hotkey") and args[:1]==["1"])):
