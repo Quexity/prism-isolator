@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.26-experimental
+# Prism Isolator 2.1.27-experimental
 
 A Linux session manager for trusted local applications. Starts with an empty App library. This installer bundles the launcher, icon and menu entry only.
 
@@ -8,8 +8,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Use a terminal in the folder containing this file. Run as your normal desktop user.
 
-    bash Prism-Isolator-2.1.26-experimental.sh --check
-    bash Prism-Isolator-2.1.26-experimental.sh
+    bash Prism-Isolator-2.1.27-experimental.sh --check
+    bash Prism-Isolator-2.1.27-experimental.sh
 
 ## Installer choices
 

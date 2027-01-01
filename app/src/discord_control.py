@@ -205,29 +205,34 @@ class Control:
             return [app.Choice(name=name,value=key) for key,name in names.items()
                     if current.casefold() in name.casefold()][:25]
 
-        async def reply(interaction,text):
-            if self.allows(interaction):await interaction.followup.send(text,ephemeral=True)
+        def safe_name(name):
+            return discord.utils.escape_mentions(discord.utils.escape_markdown(name))
 
-        async def success(interaction,**message):
+        async def success(interaction,*,first=True,**message):
             if not self.allows(interaction):return
-            if self.public:
-                await interaction.channel.send(**message,allowed_mentions=discord.AllowedMentions.none())
+            if self.public and first:
+                attachments=message.pop("files",[])
+                if "file" in message:attachments.append(message.pop("file"))
+                await interaction.edit_original_response(**message,attachments=attachments,
+                    allowed_mentions=discord.AllowedMentions.none())
             else:
-                await interaction.followup.send(**message,ephemeral=True)
+                await interaction.followup.send(**message,ephemeral=not self.public,
+                    allowed_mentions=discord.AllowedMentions.none())
 
-        async def posted(interaction):
-            if self.public and self.allows(interaction):
-                await interaction.edit_original_response(content="Posted in this channel.")
+        async def reply(interaction,text):
+            await success(interaction,content=text)
 
-        def config_view(row,requester):
+        def config_view(row,requester,session_name):
             key=row.key
             prefs=ss.options(key)
             selected=read(prefs)
             view=discord.ui.View(timeout=90)
-            def embed():
+            def embed(error=None):
                 value="Off" if selected is None else "Open only" if selected==0 else f"Open and send F{selected}"
-                return discord.Embed(title="Startup configuration",
-                                     description=f"Next session start: **{value}**")
+                card=discord.Embed(title="Startup configuration · "+safe_name(session_name),
+                                   description=f"Next session start: **{value}**")
+                if error:card.set_footer(text=error)
+                return card
             async def change(interaction,value):
                 nonlocal selected
                 if not self.allows(interaction) or interaction.user.id!=requester:
@@ -238,14 +243,16 @@ class Control:
                         raise ValueError("Configuration changed. Open /config again.")
                     ss.atomic(prefs/CONFIG,"" if value is None else "open" if value==0 else f"F{value}")
                     return value
-                await interaction.response.defer(ephemeral=True)
+                await interaction.response.defer()
                 try:
                     if time.monotonic()-self.last.get((key,"config-edit"),-10)<1:
                         raise ValueError("Wait a moment before changing configuration.")
                     self.last[(key,"config-edit")]=time.monotonic()
                     selected=await self.local(interaction,save)
                     if self.allows(interaction):await interaction.edit_original_response(embed=embed(),view=view)
-                except (ValueError,TimeoutError):await reply(interaction,"Configuration is unavailable or changed. Open /config again.")
+                except (ValueError,TimeoutError):
+                    if self.allows(interaction):
+                        await interaction.edit_original_response(embed=embed("Could not save. Open /config again."),view=view)
             for title,value in (("Disable",None),("Open only",0)):
                 item=discord.ui.Button(label=title)
                 async def click(interaction,value=value):await change(interaction,value)
@@ -262,13 +269,14 @@ class Control:
             if not self.allows(interaction):
                 await interaction.response.send_message("Not authorized.",ephemeral=True)
                 return
-            await interaction.response.defer(ephemeral=True,thinking=True)
+            await interaction.response.defer(ephemeral=not self.public,thinking=True)
             now=time.monotonic()
             if "status" in self.inflight or now-self.last.get("status",-100)<10:
                 await reply(interaction,"The status report is rate limited. Try again in a moment.")
                 return
             self.inflight.add("status")
             self.last["status"]=now
+            first=True
             try:
                 rows=await self.local(interaction,self.status_rows)
                 if not rows:
@@ -287,17 +295,18 @@ class Control:
                         if key not in latest:continue
                         _,name,state,details,current=latest[key]
                         description=state+("\n"+details if state!="Stopped" else "")
-                        embed=discord.Embed(title=name,description=description)
+                        embed=discord.Embed(title=safe_name(name),description=description)
                         if png and current==identity and state=="Active":
                             filename=f"session-{i+1}.png"
                             files.append(discord.File(png,filename=filename))
                             embed.set_thumbnail(url="attachment://"+filename)
                         embeds.append(embed)
                     if embeds and self.allows(interaction):
-                        await success(interaction,embeds=embeds,files=files)
-                await posted(interaction)
+                        await success(interaction,first=first,embeds=embeds,files=files)
+                        first=False
+                if first:await reply(interaction,"No sessions are available.")
             except (ValueError,OSError,TimeoutError,discord.HTTPException):
-                await reply(interaction,"Session status could not be refreshed.")
+                await success(interaction,first=first,content="Session status could not be refreshed.")
             finally:
                 self.inflight.discard("status")
 
@@ -309,8 +318,11 @@ class Control:
                 if not self.allows(interaction):
                     await interaction.response.send_message("Not authorized.",ephemeral=True)
                     return
-                await interaction.response.defer(ephemeral=True,thinking=True)
-                try:key=await self.local(interaction,lambda:self.resolve(session))
+                await interaction.response.defer(ephemeral=not self.public,thinking=True)
+                def lookup():
+                    key=self.resolve(session)
+                    return key,ss.listing()[key]
+                try:key,display_name=await self.local(interaction,lookup)
                 except (ValueError,TimeoutError):
                     await reply(interaction,"Choose an available session from autocomplete.")
                     return
@@ -322,20 +334,19 @@ class Control:
                 try:
                     if name=="config":
                         row=await self.local(interaction,lambda:self.session(key))
-                        embed,view=config_view(row,interaction.user.id)
+                        embed,view=config_view(row,interaction.user.id,display_name)
                         if self.allows(interaction):
                             await success(interaction,embed=embed,view=view)
                     elif name=="screenshot":
                         identity=await self.local(interaction,lambda:self.screenshot_request(key))
                         png=await asyncio.to_thread(self.screenshot,key,identity)
                         if self.allows(interaction):
-                            await success(interaction,content="Session screenshot.",
+                            await success(interaction,content=f"Screenshot of **{safe_name(display_name)}**.",
                                 file=discord.File(png,filename="prism-session.png"))
                     else:
                         text=await self.local(interaction,lambda:self.session(key).remote_action(name))
-                        await success(interaction,content=text)
-                    await posted(interaction)
-                except ValueError as exc:await reply(interaction,str(exc))
+                        await success(interaction,content=f"{text.rstrip('.')} for **{safe_name(display_name)}**.")
+                except ValueError as exc:await reply(interaction,"Prism could not complete the request." if self.public else str(exc))
                 except Exception:await reply(interaction,"Prism could not complete the request.")
                 finally:self.inflight.discard(key)
             spec=app.Command(name=name,description=description,callback=command)
