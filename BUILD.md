@@ -18,6 +18,6 @@ For the two public release assets, see the [publishing checklist](docs/PUBLISHIN
 
 The reviewed **stable** branch is frozen between explicitly approved, tested promotions. Create **experimental** from the exact approved stable commit and record that base. Merge every subsequently approved stable change forward into experimental. Resolve conflicts there, preserve opt-in features and retest both variants. Never automatically merge experimental into stable. Promote individual reviewed changes only with approval. Do not rewrite history, change main, tags, releases, the default branch or repository name as part of this process.
 
-Stable 2.2.5 promotes the multi-session behavior from 2.2.5-experimental. Build with `python3 -B build.py dist`. Merge subsequently approved stable fixes forward.
+Stable 2.2.10 promotes the verified build and packaging changes from 2.2.10-experimental. Build with `python3 -B build.py dist`. Merge subsequently approved stable fixes forward.
 
 Run `python3 -B test_clients.py` to check client selection, launch restrictions, bundle integrity and data location precedence. It also checks private XDG mounts, permission changes and refusal of linked storage using temporary profiles. Public place tests cover automatic Play consent, scope and rejection of unsafe input.

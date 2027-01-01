@@ -19,12 +19,12 @@ Run separate Roblox accounts through Cordial on one Linux desktop. Prism gives e
 
 Use the Bash installer on a graphical x86-64 Linux desktop. On NixOS, start with the [Nix installation guide](docs/NIX.md).
 
-1. Download `Prism-Isolator-2.2.5-Revolution.sh` and check its SHA-256 against the release’s checksum. [Prism 2.2.5 stable release](https://github.com/Quexity/prism-isolator/releases/tag/v2.2.5)
+1. Download `Prism-Isolator-2.2.10-Revolution.sh` and check its SHA-256 against the release’s checksum. [Prism 2.2.10 stable release](https://github.com/Quexity/prism-isolator/releases/tag/v2.2.10)
 2. In a terminal in the download folder, run the read-only prerequisite check, then open the installer menu as your desktop user.
 
    ```bash
-   bash Prism-Isolator-2.2.5-Revolution.sh --check
-   bash Prism-Isolator-2.2.5-Revolution.sh
+   bash Prism-Isolator-2.2.10-Revolution.sh --check
+   bash Prism-Isolator-2.2.10-Revolution.sh
    ```
 
 3. Choose **Install fresh** or **Update**. Review any native package transaction before approving it. Setup registers the pinned Cordial bundle if missing. It needs the Flatpak GNOME Platform 50 runtime and working system account policy. The manager checks for an official Revolution bundle at startup when official updates are enabled. Release checks are asynchronous and installation waits for stopped sessions. [Installer options](MANUAL.md#installer-choices)
@@ -42,7 +42,7 @@ These are starting points based on package availability. Full desktop and GPU co
 | Debian | **13 (Trixie)** | Use `passt` and `malcontent`. Debian 12 has an older `passt` and remains less verified. [Trixie passt](https://packages.debian.org/en/trixie/passt) · [Trixie malcontent](https://packages.debian.org/trixie/malcontent) · [Bookworm passt](https://packages.debian.org/bookworm/passt) |
 | Fedora | **44 or 45** | Use `passt`, `malcontent` and `accountsservice`. On Silverblue, Kinoite and other rpm-ostree systems, use the booted host and follow the staged package workflow. [Fedora passt](https://packages.fedoraproject.org/pkgs/passt/passt/) · [Fedora malcontent](https://packages.fedoraproject.org/pkgs/malcontent/malcontent/index.html) · [Atomic setup](MANUAL.md#fedora-atomic-and-nixos) |
 | Arch Linux | **Fully updated rolling release** | The official repositories provide `passt`, `malcontent`, `accountsservice` and `xorg-server-xvfb` for standalone X11. [passt](https://archlinux.org/packages/extra/x86_64/passt/) · [malcontent](https://archlinux.org/packages/extra/x86_64/malcontent/) · [AccountsService](https://archlinux.org/packages/extra/x86_64/accountsservice/) · [Xvfb](https://archlinux.org/packages/extra/x86_64/xorg-server-xvfb/) |
-| NixOS | **26.11 or the flake’s pinned package set** (experimental) | Use the native package or reviewed FHS wrapper. Check Flatpak, AccountsService and malcontent on the host. The native 2.2.5 desktop path remains unverified on current NixOS. [Nix guide](docs/NIX.md) · [Pinned inputs](flake.lock) |
+| NixOS | **26.11 or the flake’s pinned package set** (experimental) | Use the native package or reviewed FHS wrapper. Check Flatpak, AccountsService and malcontent on the host. The native 2.2.10 desktop path remains unverified on current NixOS. [Nix guide](docs/NIX.md) · [Pinned inputs](flake.lock) |
 
 ## Guides
 

@@ -1,32 +1,18 @@
-# Prism Isolator 2.2.10-experimental
+# Prism Isolator 2.2.10
 
-Normal uses private Wayland only, preferring KWin and retrying with available Weston. Revolution still runs on private Xwayland. If both Wayland paths fail validation, the session stops with diagnostics. Xvfb is optional and runs only when X11 is explicitly selected in Dev. Saved Dev display settings and profiles are preserved.
+Stable release for Linux x86-64. Stop all sessions and close Prism Manager, then select **Update** in the Revolution Bash installer. Saved profiles and Dev display preferences are retained.
 
-## Previous experimental release 2.2.9
+## Changes since 2.2.5
 
-This private test disables WebKitGTK’s DMA-BUF renderer only for the approved Revolution launcher on KWin or Weston with private Xwayland. Test whether Revolution’s window content renders correctly. Standalone X11 and other apps retain their existing settings. See [WebKit issue 280210](https://bugs.webkit.org/show_bug.cgi?id=280210).
+- **Normal uses private Wayland only.** Prism tries private KWin and then available Weston. The session stops with diagnostics if neither passes display, GPU and frame checks. Revolution still runs through private Xwayland. Standalone Xvfb is optional and starts only when you explicitly select X11 in Dev.
+- **KWin setup.** On supported distributions, fresh installs and updates offer the native Wayland compositor package. System package changes require approval. Run the installer from a terminal on mutable systems if the graphical installer cannot request package approval. On Fedora Atomic, review the staged deployment, reboot manually, then rerun setup. No full Plasma desktop metapackage is requested.
+- **Atomic home paths.** Session logs and project folder imports accept the trusted root-owned `/home → /var/home` alias while continuing to reject other symlinks and overlapping import paths.
+- **Dark theme for new Revolution profiles.** Prism seeds the setting before Revolution’s first launch. Existing settings, later edits and deletions are preserved.
+- **Revolution rendering mitigation.** The approved Revolution launcher disables WebKitGTK’s DMA-BUF renderer on private Xwayland. This is a targeted mitigation for reported window corruption. Whether it resolves the reported issue on the affected GPU remains unverified. [WebKit issue 280210](https://bugs.webkit.org/show_bug.cgi?id=280210)
 
-## Previous experimental release 2.2.8
+Offline checks cover the backend selection, home alias and installer paths. Native AMD, Intel, Fedora Atomic and NixOS startup were not verified for this promotion.
 
-New Revolution edition profiles start with Revolution’s dark theme. Prism writes the initial setting before the first launch. Existing profiles and later changes are preserved, and deleting the settings file does not cause Prism to recreate it. A disposable official Hotfix 7 test verified the initial dark setting.
-
-## Previous experimental release 2.2.7
-
-Normal tries private KWin with Xwayland on supported GPU setups. It checks private geometry, DRI3, direct rendering and an actual captured GL frame. If the check fails, it tries Weston when available before standalone X11. Standalone X11 does not provide accelerated DRI3. The host desktop stays unchanged and Dev keeps its saved display choice.
-
-The installer offers the native KWin Wayland compositor for fresh installs and updates. You review and approve any package-manager changes. No Plasma desktop metapackage is requested. APT uses `kwin-wayland` without recommended packages. Fedora and Atomic use `kwin-wayland`, and Arch uses `kwin`. Atomic layering requires booting the approved deployment manually. Both Nix paths declare `kdePackages.kwin` alongside Weston.
-
-Download size depends on the libraries the host already has. Account for the full transaction shown by the package manager, especially on desktops that have few Qt or KDE libraries installed.
-
-[Debian package](https://packages.debian.org/trixie/amd64/kwin-wayland) · [Ubuntu package](https://packages.ubuntu.com/resolute/kwin-wayland) · [Fedora package](https://packages.fedoraproject.org/pkgs/kwin/kwin-wayland/) · [Arch package](https://archlinux.org/packages/extra/x86_64/kwin/)
-
-## Previous experimental release 2.2.6
-
-Prism accepts the root-owned system alias /home → /var/home for session logs and project folder imports. It continues to refuse other symlinks and overlapping import paths. Tests cover a simulated Atomic layout. Native Bazzite testing is pending.
-
-If you previously edited the installed Python files, the managed updater will refuse the modified installation. Preserve your session data and back up your edits separately. Restore the exact files from the installer version you changed and move any backup files out of the managed program directory before running Update. Keep the original installed manifest.
-
-[Stable 2.2.5 release notes](https://github.com/Quexity/prism-isolator/releases/tag/v2.2.5)
+[Discord bot setup](docs/DISCORD.md) · [Nix installation](docs/NIX.md) · [Stable 2.2.5 release notes](https://github.com/Quexity/prism-isolator/releases/tag/v2.2.5)
 
 ## Previous stable release 2.2.5
 

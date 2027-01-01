@@ -1,6 +1,6 @@
 # Install Prism Isolator on NixOS
 
-Prism 2.2.5 provides an x86-64 Linux flake. Use the native Revolution package for Cordial and Revolution support. You can try it once, keep it in your user profile or declare it in your NixOS configuration. The Bash installer has a separate compatibility wrapper.
+Prism 2.2.10 provides an x86-64 Linux flake. Use the native Revolution package for Cordial and Revolution support. You can try it once, keep it in your user profile or declare it in your NixOS configuration. The Bash installer has a separate compatibility wrapper.
 
 ## Host prerequisites
 
@@ -25,10 +25,10 @@ If Flathub is missing, follow Flatpak’s NixOS setup instructions before runnin
 
 ## Run once or install in your profile
 
-The ref below selects the stable release tag `v2.2.5`. Use one route. Nix needs the `nix-command` and `flakes` features enabled.
+The ref below selects the stable release tag `v2.2.10`. Use one route. Nix needs the `nix-command` and `flakes` features enabled.
 
 ```bash
-prism='github:Quexity/prism-isolator/v2.2.5'
+prism='github:Quexity/prism-isolator/v2.2.10'
 nix run "${prism}#revolution"
 ```
 
@@ -46,7 +46,7 @@ The launcher offers first-time setup for the verified Cordial bundle and officia
 Add this input to your existing `flake.nix`. Keep the host’s own pinned Nixpkgs input.
 
 ```nix
-inputs.prism.url = "github:Quexity/prism-isolator/v2.2.5";
+inputs.prism.url = "github:Quexity/prism-isolator/v2.2.10";
 ```
 
 Add `prism` to the existing `outputs` arguments and include both entries below in your host’s `nixosSystem.modules` list. The module builds against your host’s Nixpkgs. Choose the edition explicitly since the module defaults to Standard.
@@ -66,16 +66,16 @@ Review and activate your configuration using your usual NixOS workflow, then lau
 Use this route if you specifically want the Bash installer on NixOS. From the folder with the pinned release installer, print the module into a **new** file and review it.
 
 ```bash
-bash Prism-Isolator-2.2.5-Revolution.sh --nixos-module > prism.nix
+bash Prism-Isolator-2.2.10-Revolution.sh --nixos-module > prism.nix
 ```
 
 The same module ships in the source archive. Add `./prism.nix` to your host configuration’s `imports`, review the Nixpkgs compatibility note in its header and activate your configuration yourself. The module supplies the `prism-env` launcher and enables Flatpak, malcontent, graphics and portals. Keep it active for subsequent Bash updates or uninstall.
 
 ```bash
-prism-env bash Prism-Isolator-2.2.5-Revolution.sh --check
-prism-env bash Prism-Isolator-2.2.5-Revolution.sh
+prism-env bash Prism-Isolator-2.2.10-Revolution.sh --check
+prism-env bash Prism-Isolator-2.2.10-Revolution.sh
 ```
 
 ## Validation
 
-The native Revolution contributor reported the doctor, private demo, Flatpak import and two sessions working on NixOS unstable with NVIDIA. That report predates 2.2.5. The FHS module was evaluated against the Nixpkgs revision in its header. The 2.2.5 commands here were checked against the package, module and installer definitions. A fresh native 2.2.5 build and live NixOS desktop, portal, Flatpak import and GPU tests remain to be verified. [Native flake and module](../flake.nix) · [Package definition](../package.nix) · [FHS module](../prism.nix)
+The native Revolution contributor reported the doctor, private demo, Flatpak import and two sessions working on NixOS unstable with NVIDIA. That report predates 2.2.10. The FHS module was evaluated against the Nixpkgs revision in its header. The 2.2.10 commands here were checked against the package, module and installer definitions. A fresh native 2.2.10 build and live NixOS desktop, portal, Flatpak import and GPU tests remain to be verified. [Native flake and module](../flake.nix) · [Package definition](../package.nix) · [FHS module](../prism.nix)
