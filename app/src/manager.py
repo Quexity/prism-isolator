@@ -275,6 +275,10 @@ class Manager:
             box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,margin=12)
             self.mode_item=button("Change mode…",self.switch_mode)
             box.add(self.mode_item)
+            #%special
+            self.automation_item=button("Review Cordial automation…",self.switch_automation)
+            box.add(self.automation_item)
+            #%end
             popover.add(box)
             box.show_all()
             settings.set_popover(popover)
@@ -305,6 +309,19 @@ class Manager:
         self.refresh()
         win.show_all()
         GLib.timeout_add(650,self.refresh)
+    #%special
+    def switch_automation(self):
+        allow=not ss.normal_automation()
+        detail=("Allow selected approved Cordial to download and verify Roblox when its private store is empty, "
+                "auto-play public and direct private links from approved Revolution, and enable X11 macro recognition "
+                "in Normal sessions.") if allow else "Turn off Normal's automatic Cordial permissions."
+        detail+=" This applies to every Normal session. Stop all sessions before changing consent."
+        if not self.confirm("Enable Cordial automation?" if allow else "Disable Cordial automation?",detail,
+                            "Allow automation" if allow else "Disable automation"):return
+        try:ss.set_normal_automation(allow)
+        except Exception as e:self.error(e)
+        self.refresh()
+    #%end
     def switch_mode(self):
         try:
             normal=ss.normal_mode()
@@ -313,9 +330,9 @@ class Manager:
                 xvfb.require()
             detail="Dev restores the saved display settings and independent app controls."
             if not normal:
-                detail="Normal tries private GPU-backed KWin on the verified RTX 3070 configuration and falls back to standalone X11. Both use 1366 × 768 and the private GTK Adwaita theme."
+                detail="Normal tries private GPU-backed KWin when a single compatible NVIDIA render node is detected and falls back to standalone X11. Both use 1366 × 768 and the private GTK Adwaita theme."
                 #%special
-                detail+=" Normal sets the Cordial game cap to 30 FPS. When you select approved Cordial, it enables public and direct private auto-play and X11 macro recognition for approved Revolution requests in every session. On startup, Cordial may download and verify Roblox if its private build store is empty."
+                detail+=" Normal sets the Cordial game cap to 40 FPS. Use Settings to review separate Cordial automation consent."
                 #%end
             detail+=" This applies to all sessions. Stop any running sessions before switching."
             if not self.confirm("Switch to "+("Dev" if normal else "Normal")+" mode?",detail,"Switch mode"):return
@@ -396,6 +413,11 @@ class Manager:
         finally: d.destroy()
     def refresh(self):
         if ss.MULTI_SESSION:self.mode_item.set_label("Mode · "+("Normal" if ss.normal_mode() else "Dev")+"…")
+        #%special
+        if ss.MULTI_SESSION:
+            self.automation_item.set_sensitive(ss.normal_mode())
+            self.automation_item.set_label("Disable Cordial automation…" if ss.normal_automation() else "Review Cordial automation…")
+        #%end
         marker=ss.POOL/"present"
         if marker.exists():
             marker.unlink(missing_ok=True)

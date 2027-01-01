@@ -86,7 +86,7 @@ normal_fallback() {
     start_display
 }
 if [[ ${RI_NORMAL:-0} == 1 && $PRIVATE_BACKEND == kwin ]]; then
-    if ! start_display || ! grep -q 'OpenGL renderer string: NVIDIA GeForce RTX 3070/' /tmp/gpu; then
+    if ! start_display || ! grep -Eq '^OpenGL vendor string: NVIDIA Corporation$' /tmp/gpu || ! grep -Eq '^OpenGL renderer string: NVIDIA ' /tmp/gpu; then
         normal_fallback "private KWin, DRI3 or verified NVIDIA renderer check failed"
     fi
 else

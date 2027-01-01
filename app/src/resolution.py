@@ -35,18 +35,19 @@ def normal_display(config,drm=None):
         if not all(os.access("/usr/bin/"+name,os.X_OK) for name in ("kwin_wayland","Xwayland","glxgears")):
             return NORMAL,"X11 fallback: KWin or Xwayland tools unavailable"
         devices=list((drm or Path("/sys/class/drm")).glob("renderD*"))
-        if len(devices)==1:
+        if len(devices)==1 and os.access("/dev/dri/"+devices[0].name,os.R_OK|os.W_OK):
             gpu=devices[0]/"device"
             if ((gpu/"vendor").read_text().strip()=="0x10de" and
-                (gpu/"device").read_text().strip()=="0x2484" and (gpu/"driver").resolve(strict=True).name=="nvidia"):
-                return ("wayland",NORMAL[1]),"trying private GPU KWin on RTX 3070"
+                (gpu/"driver").resolve(strict=True).name=="nvidia"):
+                return ("wayland",NORMAL[1]),"trying private GPU KWin on the detected NVIDIA render node"
     except OSError:pass
     return NORMAL,"X11 fallback: GPU configuration has not been validated"
 
-def normal(prefs):
+def normal(prefs,default=False):
     try:
         with (prefs/"session-mode").open("rb") as marker:
             return marker.read(16)==b"normal"
+    except FileNotFoundError:return default
     except OSError:return False
 
 def effective(path,prefs):

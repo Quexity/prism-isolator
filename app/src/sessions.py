@@ -80,10 +80,23 @@ def atomic(p,content):
     os.replace(f.name,p)
 
 def normal_mode():
-    # Legacy per-session consent does not authorize all sessions. Upgrades
-    # start in Dev until the user explicitly chooses a global mode.
+    # Mode defaults to Normal. Automation consent is independent.
     import resolution
-    return MULTI_SESSION and resolution.normal(STATE)
+    return MULTI_SESSION and resolution.normal(STATE,default=True)
+
+def normal_automation():
+    if not normal_mode():return False
+    try:
+        with (STATE/"normal-automation").open("rb") as marker:
+            return marker.read(8)==b"allow"
+    except OSError:return False
+
+def set_normal_automation(allow):
+    with transaction():
+        if not normal_mode():raise ValueError("Select Normal mode first.")
+        if any(busy(key) for key in listing()):
+            raise ValueError("Stop all sessions before changing automation consent.")
+        atomic(STATE/"normal-automation","allow" if allow else "off")
 
 def set_mode(mode):
     if not MULTI_SESSION or mode not in ("normal","dev"):

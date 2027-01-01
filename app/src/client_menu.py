@@ -12,7 +12,7 @@ def choice(prefs):
 def autoplay(prefs,key,setting="cordial-play"):
     """Bind consent to the selected registration in this session only."""
     if not prefs or not re.fullmatch("[a-f0-9]{32}",key):return False
-    if os.getenv("RI_NORMAL")=="1" and os.getenv("RI_CLIENT")==key:return True
+    if os.getenv("RI_NORMAL_AUTOMATION")=="1" and os.getenv("RI_CLIENT")==key:return True
     try:
         fd=os.open(prefs/setting,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         with os.fdopen(fd,"rb") as f:

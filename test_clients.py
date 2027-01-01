@@ -409,10 +409,10 @@ from client_menu import autoplay
 with tempfile.TemporaryDirectory() as tmp:
     key="a"*32
     prefs=Path(tmp)
-    with patch.dict(os.environ,RI_NORMAL="1",RI_CLIENT=key):
+    with patch.dict(os.environ,RI_NORMAL="1",RI_NORMAL_AUTOMATION="1",RI_CLIENT=key):
         for setting in ("cordial-play","cordial-private","cordial-class"):
             assert autoplay(prefs,key,setting) and not autoplay(prefs,"b"*32,setting)
-    with patch.dict(os.environ,RI_NORMAL="0",RI_CLIENT=key):
+    with patch.dict(os.environ,RI_NORMAL="1",RI_NORMAL_AUTOMATION="0",RI_CLIENT=key):
         assert not autoplay(prefs,key)
     assert not list(prefs.iterdir())
 print("PASS Normal Cordial consent applies only to the selected session client and keeps Dev settings")
@@ -428,7 +428,7 @@ with tempfile.TemporaryDirectory() as td:
                                                             ("0",False,True,False),("1",False,False,False)):
             entry["private_network"]=approved_client
             empty.return_value=not has_build
-            with patch.dict(os.environ,RI_NORMAL=normal):
+            with patch.dict(os.environ,RI_NORMAL="1",RI_NORMAL_AUTOMATION=normal):
                 q=tasks.Tasks().commands
             if expected:assert q.get_nowait()==("prepare-cordial",key)
             assert q.empty()
@@ -443,7 +443,7 @@ with tempfile.TemporaryDirectory() as td:
     for raw,val in (("",""),("10",10),("240",240),("241",""),("9",""),("30\n",""),("030","")):
         marker.write_text(raw)
         assert tasks.cordial_fps(prefs)==(val or None)
-        assert tasks.cordial_fps(prefs,True)==30
+        assert tasks.cordial_fps(prefs,True)==40
     profile=home/".var/app"/CORDIAL_REF.split("/")[1]/"data/cordial/profiles/default"
     profile.mkdir(parents=True)
     original=profile/"flags.json"

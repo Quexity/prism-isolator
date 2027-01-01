@@ -96,7 +96,7 @@ def keyboard_layout():
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
 # Keep the startup reservation in the trusted launcher until bwrap takes over.
-proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout(),RI_NORMAL="1" if normal_mode else "0",RI_DEV_THEME=resolution.theme(ss.options(sid)) if managed and ss.MULTI_SESSION else ""),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout(),RI_NORMAL="1" if normal_mode else "0",RI_NORMAL_AUTOMATION="1" if normal_mode and ss.normal_automation() else "0",RI_DEV_THEME=resolution.theme(ss.options(sid)) if managed and ss.MULTI_SESSION else ""),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
 if mode=='start':log.start(proc)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))

@@ -44,7 +44,7 @@ def empty_cordial_store(home):
     return True
 
 def cordial_fps(prefs,normal=False):
-    if normal:return 30
+    if normal:return 40
     try:
         with (prefs/"cordial-fps").open("rb") as src:raw=src.read(4)
     except OSError:return None
@@ -161,7 +161,7 @@ class Tasks:
             if key=="sober" and os.getenv("SOBER_SCOPE")=="disabled":continue
             if row.get("ref")==CORDIAL_REF:
                 if os.getenv("RI_CLIENT")!=key:continue
-                if os.getenv("RI_NORMAL")=="1" and approved(row) and empty_cordial_store(Path.home()):
+                if os.getenv("RI_NORMAL_AUTOMATION")=="1" and approved(row) and empty_cordial_store(Path.home()):
                     self.request("prepare-cordial",key)
                     continue
             #%end

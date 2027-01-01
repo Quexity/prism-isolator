@@ -60,7 +60,7 @@ if [[ $mode == start && ${RI_NORMAL:-0} == 1 ]]; then
         xvfb=$(python3 -IB src/xvfb.py)
         args+=(--ro-bind "$xvfb" /private-Xvfb)
     fi
-    args+=(--setenv RI_NORMAL 1 --setenv GTK_THEME Adwaita)
+    args+=(--setenv RI_NORMAL 1 --setenv RI_NORMAL_AUTOMATION "${RI_NORMAL_AUTOMATION:-0}" --setenv GTK_THEME Adwaita)
 elif [[ $mode == start && ${RI_DEV_THEME:-} =~ ^[A-Za-z0-9_-]{1,64}$ && -f /usr/share/themes/$RI_DEV_THEME/gtk-3.0/gtk.css ]]; then
     args+=(--setenv GTK_THEME "$RI_DEV_THEME")
 fi
