@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.14-experimental
+# Prism Isolator 2.1.15-experimental
 
 Experimental Linux x86_64 prerelease. It includes stable 2.0.1, the square prism icon, removal of private audio and the native Nix flake contributed by @rbn0000. Experimental enables multiple sessions. Back up profiles, stop sessions and close the manager before switching builds. Each edition shares its existing storage with stable.
 
@@ -11,6 +11,8 @@ The viewer skips a redundant full-frame copy when X11 capture already returns RG
 The private session sidebar reads the app catalogue once per snapshot and loads fallback icons only for open windows that need them.
 
 Normal uses approved Cordial for every session. If Cordial is unavailable, import or approve it in App library, then restart. Sober stays available in Dev with its saved data and preferences.
+
+The viewer’s **Open app** tab shows registered apps as icons. Hover to see an app’s name. In Normal, Ctrl+C and Ctrl+V sync desktop text while Control is on and a private app has focus. Dev retains the clipboard preference and manual buttons.
 
 ## Assisted installation
 
@@ -36,13 +38,13 @@ Normal uses 1366 × 768 with Adwaita for private GTK apps. With native KWin conf
 
 Normal requests 40 FPS for approved selected Cordial. Dev offers Automatic or 10–240. The cap applies at launch via a temporary FastFlags file. Existing saved flags stay intact.
 
-In the Revolution edition, **Settings → Review Cordial automation** explains and authorizes automatic verified Roblox preparation for empty stores, auto-play of supported links from approved Revolution, and X11 macro recognition. These automatic permissions are off until approved. Consent applies to future Normal launches. No changes are made to running sessions.
+In the Revolution edition, approved Cordial automatically prepares empty stores, plays supported links from approved Revolution and enables verified macro recognition in Normal. Revoked or unapproved clients cannot use this setup.
 
 Live testing verified signed-in public and intended private-server arrival using Revolution hotfix7 and a direct game-page `privateServerLinkCode` link. Cordial 0.37.8 does not accept modern Roblox `/share` invites.
 
 ## First-run Cordial setup
 
-When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater after consent in **Settings → Review Cordial automation**. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
+When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater automatically. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
 
 ## Bazzite and Fedora Atomic paths
 

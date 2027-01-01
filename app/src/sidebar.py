@@ -1,6 +1,6 @@
 """Native GTK session controls. Only fixed-size RGBA icon data crosses the display pipe."""
 import re
-from app_icons import picker,append_icon,app_icon
+from app_icons import app_icon
 from gi.repository import Gtk,GdkPixbuf,GLib
 
 def icon_button(icon,tip,fn):
@@ -45,25 +45,25 @@ class Apps:
         self.checked=0
         self.running=False
         self.head=heading("Running apps")
-        box.add(self.head)
+        tabs=Gtk.Notebook()
+        box.pack_start(tabs,True,True,0)
+        running=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6)
+        running.add(self.head)
         scroll=Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
         scroll.set_min_content_height(90)
         self.list=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6)
         scroll.add(self.list)
-        box.pack_start(scroll,True,True,0)
-        tools=Gtk.Box(spacing=6)
-        self.pick=picker(12)
-        self.pick.set_tooltip_text("Choose a registered app")
-        tools.pack_start(self.pick,True,True,0)
-        self.launch=Gtk.Button(label="Open")
-        self.launch.set_can_focus(False)
-        self.launch.set_tooltip_text("Launch in this session")
-        self.launch.connect("clicked",lambda *_:send("open "+self.pick.get_active_id()))
-        tools.add(self.launch)
-        box.add(heading("Open app"))
-        box.add(tools)
-        self.pick.connect("changed",lambda *_:self.enabled())
+        running.pack_start(scroll,True,True,0)
+        tabs.append_page(running,Gtk.Label(label="Running"))
+        launcher=Gtk.ScrolledWindow()
+        launcher.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        self.grid=Gtk.FlowBox()
+        self.grid.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.grid.set_max_children_per_line(4)
+        self.grid.set_valign(Gtk.Align.START)
+        launcher.add(self.grid)
+        tabs.append_page(launcher,Gtk.Label(label="Open app"))
         self.reload()
     def reload(self):
         self.stamp=self.registry.stamp()
@@ -76,16 +76,23 @@ class Apps:
         self.names={k:r["name"] for k,r in self.rows.items()}
         self.rebuild()
     def enabled(self):
-        self.launch.set_sensitive(bool(self.running and self.pick.get_active_id()))
+        self.grid.set_sensitive(self.running)
     def rebuild(self):
-        old=self.pick.get_active_id()
-        self.pick.get_model().clear()
+        for child in self.grid.get_children():child.destroy()
         for k,title in self.names.items():
             #%special
             if k=="sober" and os.environ.get("RI_CLIENT","sober")!="sober":continue
             #%end
-            if k not in self.records:append_icon(self.pick,self.registry,k,self.rows[k])
-        if not old or not self.pick.set_active_id(old):self.pick.set_active(0)
+            if k in self.records:continue
+            tile=Gtk.Button()
+            icon=app_icon(self.registry,k,self.rows[k])
+            tile.set_image(Gtk.Image.new_from_pixbuf(icon) if icon else
+                           Gtk.Image.new_from_icon_name("application-x-executable",Gtk.IconSize.BUTTON))
+            tile.set_tooltip_text(title)
+            tile.get_accessible().set_name("Open "+title)
+            tile.connect("clicked",lambda _,key=k:self.send("open "+key))
+            self.grid.add(tile)
+        self.grid.show_all()
         self.enabled()
         for child in self.list.get_children():child.destroy()
         self.buttons={}

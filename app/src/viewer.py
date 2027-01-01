@@ -96,7 +96,7 @@ def keyboard_layout():
     except (ImportError,ValueError,AttributeError,TypeError): pass
     return "us"
 # Keep the startup reservation in the trusted launcher until bwrap takes over.
-proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout(),RI_NORMAL="1" if normal_mode else "0",RI_NORMAL_AUTOMATION="1" if normal_mode and ss.normal_automation() else "0",RI_DEV_THEME=resolution.theme(ss.options(sid)) if managed and ss.MULTI_SESSION else ""),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
+proc=sp.Popen(["bash","src/sandbox",mode],pass_fds=(lock.fileno(),),env=dict(os.environ,RI_PRIVATE_DISPLAY=display,RI_GEOMETRY=geometry,RI_KEYBOARD=keyboard_layout(),RI_NORMAL="1" if normal_mode else "0",RI_NORMAL_AUTOMATION="1" if normal_mode else "0",RI_DEV_THEME=resolution.theme(ss.options(sid)) if managed and ss.MULTI_SESSION else ""),stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE if mode=='start' else log,start_new_session=True)
 if mode=='start':log.start(proc)
 def send(msg):
     proc.stdin.write((msg+"\n").encode("ascii"))
@@ -237,7 +237,7 @@ def gui():
         feedback=Apps(side,registry,send,notify,normal_mode)
     side.add(Gtk.Separator())
     clipbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
-    side.pack_end(clipbox,False,False,0)
+    if not normal_mode:side.pack_end(clipbox,False,False,0)
     def available():
         return bool(active and target and proc.poll() is None and win.get_mapped()
                     and win.is_active() and not (win.get_window().get_state() & Gdk.WindowState.ICONIFIED)
@@ -321,7 +321,7 @@ def gui():
             group.pack_start(b,True,True,0)
     from clipboard_actions import ClipboardActions
     clipboard=ClipboardActions(clipbox,send,lambda:target if available() and has_clip else 0,notify,
-                               control.get_active,directory.parent/"clipboard-off" if managed else None)
+                               control.get_active,directory.parent/"clipboard-off" if managed and not normal_mode else None)
     keyhint=Gtk.Label(label="Waiting for private focus",xalign=0,ellipsize=3)
     keyhint.get_style_context().add_class("dim-label")
     keybar.pack_start(keyhint,True,True,6)

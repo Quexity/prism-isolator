@@ -92,7 +92,7 @@ def icon_files(root,app):
 @functools.lru_cache(maxsize=256)
 def lookup(base,key,kind,app,ref,commit):
     if valid(app):
-        if (kind=="flatpak" and re.fullmatch("[0-9a-f]{32}",key) and
+        if (kind=="flatpak" and re.fullmatch("(?:\\.official-)?[0-9a-f]{32}",key) and
                 re.fullmatch(r"app/[A-Za-z0-9._-]+/[A-Za-z0-9_]+/[A-Za-z0-9._-]+",ref)
                 and re.fullmatch("[a-f0-9]{64}",commit)):
             store=base/key/"store"
@@ -133,4 +133,6 @@ def app_icon(registry,key,row):
     if kind=="flatpak" and ref.startswith("app/"):app=ref.split("/")[1]
     if kind=="deb":app=Path(row.get("entry","")).name
     if kind in ("py","folder","appimage"):app=row.get("desktop_id",row.get("name",""))
-    return lookup(registry.root,key,kind,app,ref,row.get("commit",""))
+    from catalog import deployment
+    item=deployment(registry.root,key,row)
+    return lookup(registry.root,item.name,kind,app,ref,row.get("commit",""))

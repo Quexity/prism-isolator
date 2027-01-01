@@ -1,6 +1,8 @@
-# Prism Isolator 2.1.14-experimental
+# Prism Isolator 2.1.15-experimental
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
+
+The viewer’s **Open app** tab shows registered apps as icons. Hover to see an app’s name. In Normal, Ctrl+C and Ctrl+V sync desktop text while Control is on and a private app has focus. Dev retains the clipboard preference and manual buttons.
 
 ## Install
 
@@ -8,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.14-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.14-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.15-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.15-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -31,7 +33,7 @@ For private **standalone X11** or **Xwayland**, prepare Cordial with an ordinary
 
 ## First-run Cordial setup
 
-When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater after consent in **Settings → Review Cordial automation**. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
+When Normal starts with approved Cordial and an empty Roblox store, Prism runs Cordial's verified updater automatically. The viewer greys out and shows **Running setup** with the reported phase. Cordial 0.37.8 emits phase names without byte totals, so the progress bar pulses. Cordial opens automatically after success. Existing build data is kept. Stop the session to cancel, or stop and start to retry a failure. Dev can still open its chosen client and use Cordial's own download workflow. Complete sign-in manually if prompted.
 
 ## Private server links in the Revolution edition
 

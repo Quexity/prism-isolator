@@ -6,7 +6,7 @@ import upgrade
 EDITION="Revolution edition"
 #%generic EDITION="Standard edition"
 #%end
-TITLE="Prism Isolator 2.1.14-experimental"
+TITLE="Prism Isolator 2.1.15-experimental"
 LABELS={"fresh":"Install fresh","update":"Update","remove":"Uninstall"}
 KEEP="Session profiles, settings, the app library, installed apps and dependencies will be kept."
 HEADLESS=("No interactive terminal or usable GTK display. Nothing changed. "
@@ -21,8 +21,12 @@ def interactive():
 
 def explanation(action,present):
     if action=="remove":return "Remove the managed launcher, menu entry and icon for this edition? "+KEEP
-    if present:return "Replace this edition’s managed program files and redetect the compositor? "+KEEP
-    return "Install this edition for your user account? "+KEEP
+    normal=" Normal syncs desktop clipboard text while controlling the private session."
+    #%special
+    normal+=" Approved Cordial automatically prepares empty stores, plays supported links and enables verified macro recognition in Normal."
+    #%end
+    if present:return "Replace this edition’s managed program files and redetect the compositor? "+KEEP+normal
+    return "Install this edition for your user account? "+KEEP+normal
 
 def read(prompt):
     try:return input(prompt).strip().casefold()

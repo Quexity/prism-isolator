@@ -64,13 +64,12 @@ with tempfile.TemporaryDirectory() as path:
         alternate.write_text("dev")
         for key in ss.listing():
             (ss.root(key)/"session-display").write_text("wayland 1920x1080")
-        assert ss.normal_mode() and not ss.normal_automation()
+        assert ss.normal_mode()
         with patch("xvfb.require") as require:
             with (ss.POOL/extra/"logs/viewer.lock").open("a") as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
                 rejects(lambda:ss.set_mode("normal"),ValueError,"Stop all sessions")
                 assert not (root/"session-mode").exists()
-                rejects(lambda:ss.set_normal_automation(True),ValueError,"Stop all sessions")
                 require.assert_not_called()
             ss.set_mode("normal")
             require.assert_called_once()
@@ -78,11 +77,7 @@ with tempfile.TemporaryDirectory() as path:
             import resolution
             for key in ss.listing():
                 assert resolution.effective(ss.root(key)/"session-display",root)==("x11","1366x768")
-            assert not ss.normal_automation()
-            ss.set_normal_automation(True)
-            assert ss.normal_automation()
             ss.set_mode("dev")
-            assert not ss.normal_automation()
             assert not ss.normal_mode()
             assert old.read_text()=="normal" and alternate.read_text()=="dev"
             for key in ss.listing():
