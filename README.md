@@ -1,4 +1,4 @@
-# Prism Isolator 2.1.23-experimental
+# Prism Isolator 2.1.24-experimental
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Normal uses approved Cordial, and Dev can use Sober. There is no Revolution downloader, update check, installation or automatic registration. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user. Sober is optional and never installed or offered by this build. To use it, install stable org.vinegarhq.Sober manually from official Flathub.
 
-    bash Prism-Isolator-2.1.23-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.1.23-experimental-Revolution.sh
+    bash Prism-Isolator-2.1.24-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.1.24-experimental-Revolution.sh
 
 ## Optional clients
 
@@ -215,3 +215,13 @@ Use the ID from list or omit it for Default. CLI stop does not prompt. Stop all 
 ## Window discovery in 1.4.1
 
 The sidebar reads top-level windows on the private display, including Sober launched by Revolution. Registered Flatpak classes and tracked processes share one row per app. Other windows use a short class label and an icon fallback. Class labels are hints, never proof of identity. Focus a particular window before closing a multi-window app. Only windows supporting normal close requests can be closed from the sidebar. Background processes without windows are omitted.
+
+## Optional Discord bot
+
+Create a dedicated bot in the Discord Developer Portal. Keep privileged intents off. Install it in a private test server using the server-install OAuth scopes **bot** and **applications.commands**, without administrator or elevated channel permissions. Enable Developer Mode in Discord and copy your own user ID and the server ID.
+
+In Prism Manager open **Settings → Discord bot**. Enter those two IDs and the bot token in the masked local field, then connect. The token stays in memory and must be entered again after closing the manager. Use a bot token only. Treat it like a password. Never post it in chat. If disclosed, reset it in the Developer Portal.
+
+The owner in that server can use **/start**, **/stop**, **/restart**, **/config**, and **/screenshot** with session autocomplete. Start uses existing startup settings. Restart uses the saved display settings. Configuration edits apply on the next start. Commands and attachments reply privately in Discord. Screenshots require separate opt-in and send the private session preview at 192 × 108, including any visible sensitive content. Disable captures for sessions that may show secrets. Disconnect or close the manager to stop remote control. Sessions continue running.
+
+The Revolution Nix package provides discord.py. For the Bash edition the manager's system Python needs discord.py 2.x. Where available install the distribution's `python3-discord` (Debian-family) or `python-discord.py` (Arch) package through your package manager. The Prism installer does not install this optional dependency. If your distribution lacks a package, use the Nix edition.

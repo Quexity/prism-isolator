@@ -237,6 +237,38 @@ class Row:
         self.hint.set_text("Restart to apply" if busy and pending else "Unsaved" if pending else "")
         self.restart.set_label("Restart…" if busy else "Apply")
         self.restart.set_sensitive((busy and self.ready or not busy and pending) and not self.changing)
+    def restart_session(self,setting):
+        with ss.transaction():
+            if not ss.busy(self.key) or not (self.path/"ready").exists():
+                raise ValueError("The session is not ready.")
+            if any((self.path/name).exists() for name in ("restart-request","stop-request","demo")):
+                raise ValueError("The session already has an operation pending.")
+            ss.atomic(self.path/"restart-request",setting)
+
+    #%special
+    def remote_action(self,cmd):
+        if self.manager.install_overlay.get_visible():
+            raise ValueError("Wait for the official app installation to finish.")
+        busy=ss.busy(self.key)
+        if cmd=="start":
+            if busy:raise ValueError("The session is already running or starting.")
+            ss.start(self.key)
+        elif cmd=="stop":
+            with ss.transaction():
+                if not ss.busy(self.key) or (self.path/"stop-request").exists():
+                    raise ValueError("The session is stopped or stopping.")
+                ss.request(self.key,"stop")
+        elif cmd=="restart":
+            if ss.normal_mode():
+                setting=resolution.encode(*resolution.NORMAL)
+            else:
+                setting=resolution.encode(*resolution.load(ss.root(self.key)/"session-display"))
+            self.restart_session(setting)
+        else:raise ValueError("Unknown session action.")
+        self.manager.refresh()
+        return {"start":"Start requested.","stop":"Stop requested.","restart":"Restart requested."}[cmd]
+    #%end
+
     def switch(self):
         if ss.MULTI_SESSION and ss.normal_mode():return
         value=self.backend.get_active_id()
@@ -258,8 +290,7 @@ class Row:
                     self.backend.set_active_id(self.current[0])
                     self.resolution.set_active_id(self.current[1])
                     return
-                if not ss.busy(self.key) or not (self.path/"ready").exists():return
-                ss.atomic(self.path/"restart-request",setting)
+                self.restart_session(setting)
             self.manager.refresh()
         except Exception as e:self.manager.error(e)
     def action(self,cmd):
@@ -383,6 +414,9 @@ class Manager:
     def __init__(self):
         self.rows={}
         self.names={}
+        #%special
+        self.discord_control=None
+        #%end
         win=self.win=Gtk.Window(title="Prism Isolator")
         win.set_default_size(900,605 if ss.MULTI_SESSION else 405)
         win.connect("destroy",lambda *_:Gtk.main_quit())
@@ -407,6 +441,7 @@ class Manager:
             box.add(self.official_status)
             self.official_button=button("Official Revolution update policy…",self.switch_official_updates)
             box.add(self.official_button)
+            box.add(button("Discord bot…",self.discord_settings))
             #%end
             popover.add(box)
             box.show_all()
@@ -463,6 +498,55 @@ class Manager:
         #%end
         GLib.timeout_add(650,self.refresh)
     #%special
+    def discord_settings(self):
+        from discord_control import Control,snowflake
+        dialog=Gtk.Dialog(title="Discord bot",transient_for=self.win,modal=True)
+        dialog.add_button("Close",Gtk.ResponseType.CANCEL)
+        dialog.add_button("Disconnect",10)
+        dialog.add_button("Connect",Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        body=dialog.get_content_area()
+        body.set_border_width(18)
+        body.set_spacing(8)
+        previous=self.discord_control
+        body.add(label(previous.status if previous else "Disconnected"))
+        owner=Gtk.Entry(placeholder_text="Authorized Discord user ID",max_length=20)
+        server=Gtk.Entry(placeholder_text="Discord server ID",max_length=20)
+        token=Gtk.Entry(placeholder_text="Bot token",visibility=False,max_length=200)
+        for title,field in (("Authorized Discord user ID",owner),("Discord server ID",server),("Bot token",token)):
+            field.get_accessible().set_name(title)
+            body.add(field)
+        capture=Gtk.CheckButton(label="Allow private session screenshots")
+        body.add(capture)
+        body.add(Gtk.Label(label="The token stays in memory for this manager run. The authorized user "
+            "can start, stop, restart and configure sessions in the selected server. If enabled, "
+            "screenshots are uploaded to Discord and may contain sensitive on-screen text.",
+            wrap=True,max_width_chars=55,xalign=0))
+        dialog.show_all()
+        try:
+            response=dialog.run()
+            if response==10:
+                self.close_discord()
+                return
+            if response!=Gtk.ResponseType.OK:return
+            secret=token.get_text().strip()
+            if not secret or any(ch.isspace() for ch in secret):raise ValueError("Enter a Discord bot token.")
+            control=Control(self,GLib.idle_add,snowflake(owner.get_text().strip()),
+                            snowflake(server.get_text().strip()),capture.get_active())
+            self.close_discord()
+            try:control.launch(secret)
+            except ImportError:
+                raise ValueError("Discord controls need discord.py 2.x for the manager’s Python. See the README.") from None
+            self.discord_control=control
+        except ValueError as exc:self.error(exc)
+        finally:
+            token.set_text("")
+            dialog.destroy()
+
+    def close_discord(self):
+        if self.discord_control:
+            self.discord_control.close()
+
     def switch_official_updates(self):
         from catalog import Registry
         from dependencies import official_updates,set_official_updates
@@ -695,4 +779,11 @@ def run():
                 finally:dialog.destroy()
         #%end
         manager=Manager()
-        Gtk.main()
+        try:Gtk.main()
+        finally:
+            #%special
+            manager.close_discord()
+            if manager.discord_control and manager.discord_control.thread:
+                manager.discord_control.thread.join(timeout=2)
+            #%generic pass
+            #%end

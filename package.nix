@@ -18,7 +18,7 @@ let
   appId = if revolution then "io.local.RevolutionIsolated" else "io.local.WaylandIsolator";
   name = if revolution then "prism-isolator-revolution" else "prism-isolator";
 
-  python = python3.withPackages (ps: with ps; [ pygobject3 pillow tkinter ]);
+  python = python3.withPackages (ps: with ps; [ pygobject3 pillow tkinter ] ++ lib.optionals revolution [ discordpy ]);
 
   # The app expects an FHS /usr. This tree is mounted as /usr inside its own
   # sandboxes only. The manager itself stays on the host: the Flatpak import

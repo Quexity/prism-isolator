@@ -61,3 +61,4 @@ app/src/client_port.py
 app/src/memory_trial.py
 app/src/startup.py
 app/src/session_memory.py
+app/src/discord_control.py

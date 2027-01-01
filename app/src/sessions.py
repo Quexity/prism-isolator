@@ -189,12 +189,24 @@ def endpoint(key):
     digest=hashlib.sha256(os.fsencode(root(key).resolve())).hexdigest()[:24]
     return str(runtime/("ri-"+digest+".sock"))
 
-def thumbnail(key):
+def thumbnail(key,worker_identity=None):
     # A fresh connection asks only for one raw image. No network or files.
     n=SIZE[0]*SIZE[1]*3
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(3)
         s.connect(endpoint(key))
+        #%special
+        if worker_identity is not None:
+            import struct
+            from ownership import belongs
+            from types import SimpleNamespace
+            from session_memory import worker
+            pid,uid,_=struct.unpack("3i",s.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+            directory=logs(key)
+            if (uid!=os.getuid() or worker(directory)!=worker_identity or
+                    not belongs(pid,SimpleNamespace(pid=worker_identity[0],poll=lambda:None))):
+                return
+        #%end
         data=bytearray()
         while len(data)<n:
             chunk=s.recv(n-len(data))
