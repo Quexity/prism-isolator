@@ -599,6 +599,22 @@ with tempfile.TemporaryDirectory() as td:
         assert (settings/"apps.json").read_bytes()==saved_preferences
         assert Registry(reg.root,settings).rows()[key]["name"]=="Session override"
         rejected("v0.9d-hotfix7","a")
+        # A mutable GitHub release can have different asset bytes at the same tag.
+        download.reset_mock()
+        installed=catalog.deployment(reg.root,key,updated)
+        payload=(installed/"payload").read_bytes()
+        approvals=(reg.root/"apps.json").read_bytes()
+        policy=(reg.root/"official-updates").read_bytes()
+        rejected("v0.9d-hotfix8","e")
+        assert run("v0.9d-hotfix8","b").endswith("ready")
+        download.assert_not_called()
+        assert rows()=={key:updated}
+        assert catalog.deployment(reg.root,key,rows()[key])==installed
+        assert (installed/"payload").read_bytes()==payload
+        assert (reg.root/"apps.json").read_bytes()==approvals
+        assert (reg.root/"official-updates").read_bytes()==policy
+        assert (settings/"apps.json").read_bytes()==saved_preferences
+        print("PASS changed digest at same official tag refused; identical repeat is a no-op")
         reg.approve_revolution(key,catalog.revolution_identity(updated),False)
         assert not catalog.approved_revolution(rows()[key])
         rejected("v0.9d-hotfix9","d")
