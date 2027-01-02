@@ -158,11 +158,158 @@ def busy(key):
         except BlockingIOError: return True
     return False
 
+def owned_directory(fd):
+    info=os.fstat(fd)
+    if info.st_uid!=os.getuid() or info.st_mode & 0o022:
+        raise ValueError("Unsafe session directory.")
+
+
+@contextmanager
+def stopped_session(key):
+    from host_paths import DIRECTORY_FLAGS,open_directory,system_path
+
+    directory=system_path(root(key))
+    with open_directory(directory) as root_fd:
+        owned_directory(root_fd)
+        reset_mount_guard(directory)
+        with transaction():
+            if key not in listing():
+                raise ValueError("Unknown session")
+            try:
+                os.mkdir("logs",mode=0o700,dir_fd=root_fd)
+            except FileExistsError:
+                pass
+            logs_fd=os.open("logs",DIRECTORY_FLAGS,dir_fd=root_fd)
+            try:
+                owned_directory(logs_fd)
+                lock=os.open("viewer.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,
+                             0o600,dir_fd=logs_fd)
+                try:
+                    info=os.fstat(lock)
+                    if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_nlink!=1:
+                        raise ValueError("Unsafe session lock.")
+                    try:
+                        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        fcntl.lockf(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        raise ValueError("Stop this session before changing its data.") from None
+                    yield directory,root_fd,logs_fd
+                finally:
+                    os.close(lock)
+            finally:
+                os.close(logs_fd)
+
+
+def reset_mount_guard(directory):
+    """Reject mount points, including bind mounts on the same filesystem."""
+    targets=[directory/name for name in ("profile","native-data","logs")]
+    with open("/proc/self/mountinfo","rb") as source:
+        for row in source:
+            value=row.split()[4]
+            name=re.sub(rb"\\([0-7]{3})",lambda m:bytes([int(m[1],8)]),value)
+            mount=Path(os.fsdecode(name))
+            if mount==directory or any(mount.is_relative_to(target) for target in targets):
+                raise ValueError("Reset refused because session data contains a mount point.")
+
+
+def mount_id(fd):
+    with open(f"/proc/self/fdinfo/{fd}") as source:
+        return next(line.split()[1] for line in source if line.startswith("mnt_id:"))
+
+
+def remove_staged_tree(fd,mount):
+    from host_paths import DIRECTORY_FLAGS
+    if mount_id(fd)!=mount:
+        raise ValueError("Reset cleanup refused a mounted directory.")
+    with os.scandir(fd) as entries:
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                child=os.open(entry.name,DIRECTORY_FLAGS,dir_fd=fd)
+                try:
+                    remove_staged_tree(child,mount)
+                finally:
+                    os.close(child)
+                os.rmdir(entry.name,dir_fd=fd)
+            else:
+                os.unlink(entry.name,dir_fd=fd)
+
+
+def reset_data(key):
+    """Swap out this session's private data, retaining its identity and lock inode."""
+    from host_paths import DIRECTORY_FLAGS
+
+    with stopped_session(key) as (directory,root_fd,logs_fd):
+        reset_mount_guard(directory)
+        data_names=[]
+        for name in ("profile","native-data"):
+            try:
+                child=os.open(name,DIRECTORY_FLAGS,dir_fd=root_fd)
+            except FileNotFoundError:
+                continue
+            try:
+                owned_directory(child)
+                if mount_id(child)!=mount_id(root_fd):
+                    raise ValueError("Reset refused to move mounted session data.")
+            finally:
+                os.close(child)
+            data_names.append(name)
+
+        stage=Path(tempfile.mkdtemp(prefix=".session-reset-",dir=directory))
+        stage_fd=os.open(stage.name,DIRECTORY_FLAGS,dir_fd=root_fd)
+        try:
+            mounted=mount_id(root_fd)
+            moved=[]
+            seeded=False
+            try:
+                #%special
+                from revolution_theme import create_profile
+                create_profile(stage/"fresh-profile")
+                #%generic (stage/"fresh-profile").mkdir(mode=0o700)
+                #%end
+                os.mkdir("logs",mode=0o700,dir_fd=stage_fd)
+                saved_logs=os.open("logs",DIRECTORY_FLAGS,dir_fd=stage_fd)
+                try:
+                    for name in data_names:
+                        os.rename(name,name,src_dir_fd=root_fd,dst_dir_fd=stage_fd)
+                        moved.append((name,root_fd,stage_fd))
+                    for name in os.listdir(logs_fd):
+                        if name!="viewer.lock":
+                            os.rename(name,name,src_dir_fd=logs_fd,dst_dir_fd=saved_logs)
+                            moved.append((name,logs_fd,saved_logs))
+                    os.rename("fresh-profile","profile",src_dir_fd=stage_fd,dst_dir_fd=root_fd)
+                    seeded=True
+                except OSError:
+                    try:
+                        for name,original,backup in reversed(moved):
+                            os.rename(name,name,src_dir_fd=backup,dst_dir_fd=original)
+                    except OSError as exc:
+                        raise ValueError("Reset rollback was incomplete. Private recovery data: "
+                                         f"{stage}") from exc
+                    moved.clear()
+                    raise
+                finally:
+                    os.close(saved_logs)
+            finally:
+                if not seeded and not moved:
+                    remove_staged_tree(stage_fd,mounted)
+                    os.rmdir(stage.name,dir_fd=root_fd)
+            # Session contents have been reset. If cleanup fails, keep the private
+            # stage for recovery; never follow a symlink or cross a mount.
+            try:
+                remove_staged_tree(stage_fd,mounted)
+                os.rmdir(stage.name,dir_fd=root_fd)
+            except (OSError,ValueError,RecursionError) as exc:
+                raise ValueError("The session was reset, but old data could not be fully deleted. "
+                                 f"Private leftovers: {stage}") from exc
+        finally:
+            os.close(stage_fd)
+
+
 def archive(key):
-    with transaction():
-        if key==DEFAULT or key not in listing(): raise ValueError("Default and unknown sessions cannot be removed.")
-        if busy(key): raise ValueError("Stop this session before removing it.")
-        (root(key)/"name").rename(root(key)/"archived-name")
+    if key==DEFAULT:
+        raise ValueError("Default cannot be removed.")
+    with stopped_session(key) as (_,root_fd,_):
+        os.rename("name","archived-name",src_dir_fd=root_fd,dst_dir_fd=root_fd)
 
 def archives():
     if not MULTI_SESSION:return {}

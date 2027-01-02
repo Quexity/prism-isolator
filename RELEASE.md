@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.18-experimental
+# Prism Isolator 2.2.19-experimental
+
+Use **Edit session** to rename, remove from the manager, or reset a stopped session. Reset permanently deletes that session’s private app data and logs, including sign-ins and downloads. Its name, identity, manager preferences, and shared app library are retained. Default can be reset but remains in the manager.
+
+## Previous experimental release 2.2.18
 
 **Settings → Session timezone** uses the system timezone by default. Choose an IANA timezone to override it for newly started private sessions. Prism passes that setting into the Revolution Flatpak. This affects app text formatted using its local clock. Discord renders native timestamp fields according to the reader’s Discord client, and Prism diagnostics stay in UTC.
 

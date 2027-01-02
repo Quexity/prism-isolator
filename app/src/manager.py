@@ -43,11 +43,7 @@ class Row:
         self.title=label("")
         self.set_name(name)
         header.pack_start(self.title,True,True,0)
-        header.pack_end(button("Rename…",self.rename),False,False,0)
-        if key!=ss.DEFAULT:
-            self.remove=button("Remove…",lambda:self.action("remove"))
-            self.remove.set_relief(Gtk.ReliefStyle.NONE)
-            header.pack_end(self.remove,False,False,0)
+        header.pack_end(button("Edit session…",self.edit),False,False,0)
         self.copy=button("Copy diagnostics",self.diagnostics)
         self.copy.set_tooltip_text("Copy recent filtered errors for this session. Review for private details before sharing.")
         header.pack_end(self.copy,False,False,0)
@@ -211,28 +207,66 @@ class Row:
         self.title.set_markup("<b>"+GLib.markup_escape_text(name)+"</b>")
         self.title.set_tooltip_text(name)
 
-    def rename(self):
-        dialog=Gtk.Dialog(title="Rename session",transient_for=self.manager.win,modal=True)
+    def edit(self):
+        dialog=Gtk.Dialog(title="Edit session",transient_for=self.manager.win,modal=True)
         dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
-        dialog.add_button("Rename",Gtk.ResponseType.OK)
-        dialog.set_default_response(Gtk.ResponseType.OK)
+        stopped=not ss.busy(self.key)
+        reset=dialog.add_button("Reset session data…",1)
+        reset.get_style_context().add_class("destructive-action")
+        reset.set_sensitive(stopped)
+        if self.key!=ss.DEFAULT:
+            dialog.add_button("Remove from manager…",2).set_sensitive(stopped)
+        dialog.add_button("Save name",Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
         field=Gtk.Entry(text=self.name,max_length=48,activates_default=True)
         field.get_accessible().set_name("Session name")
-        field.set_margin_start(18)
-        field.set_margin_end(18)
-        field.set_margin_top(18)
-        field.set_margin_bottom(18)
-        dialog.get_content_area().add(field)
+        body=dialog.get_content_area()
+        body.set_border_width(18)
+        body.add(field)
+        if not stopped:
+            body.add(Gtk.Label(label="Stop this session to reset or remove it.",xalign=0))
         dialog.show_all()
         field.grab_focus()
         try:
-            while dialog.run()==Gtk.ResponseType.OK:
+            while True:
+                response=dialog.run()
+                if response!=Gtk.ResponseType.OK:
+                    break
                 try:ss.rename(self.key,field.get_text())
                 except (OSError,ValueError) as exc:self.manager.error(exc)
                 else:
                     self.manager.refresh()
                     break
         finally:dialog.destroy()
+        if response==1:self.reset_data()
+        elif response==2:self.action("remove")
+
+    def reset_data(self):
+        if not self.manager.confirm("Permanently reset “"+self.name+"”?",
+            "This permanently deletes this session’s private app files, sign-ins, settings, "
+            "downloads, caches and logs. The session name, manager settings and shared apps stay in place. "
+            "Other sessions keep their data.","Reset session data"):
+            return
+        manager=self.manager
+        manager.resetting_session=True
+        manager.win.set_sensitive(False)
+        manager.summary.set_text("Resetting session data…")
+
+        def done(error):
+            manager.resetting_session=False
+            manager.win.set_sensitive(True)
+            manager.refresh()
+            if error is not None:
+                manager.error(error)
+            return False
+
+        def work():
+            error=None
+            try:ss.reset_data(self.key)
+            except (OSError,ValueError,RuntimeError) as exc:error=exc
+            GLib.idle_add(done,error)
+
+        threading.Thread(target=work,daemon=True).start()
 
     def diagnostics(self):
         from diagnostics import report
@@ -273,6 +307,8 @@ class Row:
 
     #%special
     def remote_action(self,cmd):
+        if self.manager.resetting_session:
+            raise ValueError("Wait for the session reset to finish.")
         if self.manager.install_overlay.get_visible():
             raise ValueError("Wait for the official app installation to finish.")
         busy=ss.busy(self.key)
@@ -420,7 +456,6 @@ class Row:
             for b,on in [(self.power,not running),(self.open,running)]:
                 css=b.get_style_context()
                 (css.add_class if on else css.remove_class)("suggested-action")
-            if self.key!=ss.DEFAULT: self.remove.set_sensitive(not running)
             if not self.ready:
                 self.image.set_from_icon_name("video-display-symbolic",Gtk.IconSize.DIALOG)
                 self.next_frame=0
@@ -435,6 +470,7 @@ class Manager:
         self.rows={}
         self.names={}
         self.prism_installing=False
+        self.resetting_session=False
         self.metrics=Sampler()
         self.metric_pending=None
         self.next_metrics=0.
@@ -785,7 +821,7 @@ class Manager:
         if index==self.library_page:self.refresh_library()
 
     def close_window(self,*_):
-        if self.prism_installing or self.library_busy():return True
+        if self.resetting_session or self.prism_installing or self.library_busy():return True
         #%special
         if self.bot_active and not self.apply_bot():return True
         if self.discord_busy:
@@ -1220,6 +1256,7 @@ class Manager:
         return completed
 
     def refresh(self):
+        if self.resetting_session:return True
         #%special
         if self.bot_active and self.bot_editor and not self.discord_busy and self.discord_control:
             self.bot_status.set_text(self.discord_control.status)
