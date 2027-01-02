@@ -63,6 +63,7 @@ app/src/memory_trial.py
 app/src/startup.py
 app/src/session_memory.py
 app/src/session_metrics.py
+app/src/session_timezone.py
 app/src/prism_update.py
 app/src/discord_control.py
 app/src/quick_login.py

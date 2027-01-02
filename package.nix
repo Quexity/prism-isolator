@@ -7,7 +7,7 @@
 , libx11, libxcb, libxfixes, libxres, libxtst
 , dbus, bubblewrap, flatpak, xdg-dbus-proxy, xdg-utils, passt, malcontent
 , marco, mate-desktop, mate-settings-daemon
-, dpkg, squashfsTools, cacert, libsecret
+, dpkg, squashfsTools, cacert, libsecret, tzdata
   # false builds the Standard edition, true the Revolution edition
 , revolution ? false
 }:
@@ -32,7 +32,7 @@ let
       xauth setxkbmap xdotool xdpyinfo xprop xset xsetroot mesa-demos wayland-utils
       dbus bubblewrap flatpak xdg-dbus-proxy xdg-utils passt
       marco mate-desktop mate-settings-daemon
-      dpkg squashfsTools
+      dpkg squashfsTools tzdata
       adwaita-icon-theme hicolor-icon-theme gobject-introspection
     ] ++ map lib.getLib [
       libx11 libxcb libxfixes libxres libxtst
@@ -158,6 +158,7 @@ stdenvNoCC.mkDerivation {
   postFixup = ''
     makeShellWrapper $out/share/${name}/desktop $out/bin/${name} \
       "''${gappsWrapperArgs[@]}" \
+      --set PRISM_ZONEINFO ${tzdata}/share/zoneinfo \
       --set-default SSL_CERT_FILE ${cacert}/etc/ssl/certs/ca-bundle.crt \
       --prefix PATH : ${usr}/bin${lib.optionalString revolution ":${lib.getBin libsecret}/bin"} \
       --run 'umask 077'

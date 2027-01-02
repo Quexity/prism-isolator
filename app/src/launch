@@ -6,6 +6,7 @@ if [[ $1 != macro ]]; then [[ $game_scope != disabled && ! -e /catalog/sober-dis
 case $1 in
  macro)
     bash /lab/backend
+    if [[ -n ${TZ:-} ]]; then rev+=("--env=TZ=$TZ"); fi
     case ${PRIVATE_BACKEND:-} in
       kwin|weston|local-weston) rev+=(--env=WEBKIT_DISABLE_DMABUF_RENDERER=1);;
     esac

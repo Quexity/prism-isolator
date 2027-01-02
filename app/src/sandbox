@@ -95,6 +95,8 @@ fi
 if [[ $mode == demo && ${LAB_UI_CHECK:-} == 1 ]]; then args+=(--setenv LAB_UI_CHECK 1); fi
 if [[ $mode == start ]]; then
   data=$(<state-path)
+  session_tz=$(python3 -IB src/session_timezone.py "$data")
+  args+=(--setenv TZ "$session_tz")
   [[ $data == /* && -d $data ]]
   library=$data/catalog
   session=${RI_SESSION_ID:-default}

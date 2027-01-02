@@ -21,7 +21,7 @@ let
       xauth setxkbmap xdotool xdpyinfo xprop xset xsetroot mesa-demos
       libx11 libxfixes libxtst libxres libxcb libglvnd mesa
       marco mate-settings-daemon mate-desktop
-      dpkg squashfsTools
+      dpkg squashfsTools tzdata
     ];
   };
 in {

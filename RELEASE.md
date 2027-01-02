@@ -1,4 +1,8 @@
-# Prism Isolator 2.2.17-experimental
+# Prism Isolator 2.2.18-experimental
+
+**Settings → Session timezone** uses the system timezone by default. Choose an IANA timezone to override it for newly started private sessions. Prism passes that setting into the Revolution Flatpak. This affects app text formatted using its local clock. Discord renders native timestamp fields according to the reader’s Discord client, and Prism diagnostics stay in UTC.
+
+## Previous experimental release 2.2.17
 
 The viewer uses Session hotkeys for toolbar function keys in both modes. The Dev mode switch in Settings shows a warning and asks for confirmation before enabling Dev. Stop all sessions before changing modes.
 

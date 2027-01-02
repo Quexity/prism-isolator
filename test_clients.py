@@ -702,7 +702,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for backend in ("kwin","weston","local-weston","xvfb",""):
         for action in ("macro","game","config"):
             args,global_value=json.loads(subprocess.check_output(
-                ["bash",str(launch),action],env=dict(env,PRIVATE_BACKEND=backend),text=True))
+                ["bash",str(launch),action],env=dict(env,PRIVATE_BACKEND=backend,TZ="Pacific/Auckland"),text=True))
             assert (flag in args)==(action=="macro" and backend in ("kwin","weston","local-weston"))
             assert global_value is None
-print("PASS per-app WebKit argument through the Revolution launcher only on private Xwayland")
+            assert ("--env=TZ=Pacific/Auckland" in args)==(action=="macro")
+print("PASS session timezone through the Revolution Flatpak launcher and scoped WebKit setting")

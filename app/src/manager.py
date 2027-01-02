@@ -475,6 +475,7 @@ class Manager:
         settings=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=18)
         self.add_tab(settings,"Settings")
         settings.add(self.appearance_panel())
+        self.timezone_panel(settings)
         self.prism_update_panel(settings)
         if ss.MULTI_SESSION:
             sessions_settings=self.settings_group(settings,"Sessions")
@@ -548,6 +549,59 @@ class Manager:
         self.discord_setup("lookup")
         #%end
         GLib.timeout_add(650,self.refresh)
+    def timezone_panel(self,settings):
+        from session_timezone import CONFIG, choices, effective, preference, valid
+
+        group=self.settings_group(settings,"Session timezone")
+        status=Gtk.Label(xalign=0,wrap=True)
+        group.add(status)
+        def update():
+            selected=preference(ss.STATE)
+            zone,available=effective(selected)
+            text=f"Auto · {zone}" if selected=="Auto" else zone
+            if not available:
+                text+=" (fallback · timezone unavailable)"
+            status.set_text(text+" · Applies when a session next starts.")
+
+        def change():
+            dialog=Gtk.Dialog(title="Session timezone",transient_for=self.win,modal=True)
+            dialog.add_button("Cancel",Gtk.ResponseType.CANCEL)
+            dialog.add_button("Save",Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.CANCEL)
+            box=dialog.get_content_area()
+            box.set_border_width(16)
+            box.set_spacing(8)
+            box.add(Gtk.Label(label="Choose Auto to use your system timezone, or enter an IANA name.",
+                              xalign=0,wrap=True))
+            picker=Gtk.ComboBoxText.new_with_entry()
+            entry=picker.get_child()
+            entry.set_max_length(100)
+            entry.get_accessible().set_name("IANA timezone")
+            for value in ("Auto",*choices()):
+                picker.append_text(value)
+            entry.set_text(preference(ss.STATE))
+            box.add(picker)
+            notice=Gtk.Label(xalign=0,wrap=True)
+            box.add(notice)
+            dialog.show_all()
+            try:
+                while dialog.run()==Gtk.ResponseType.OK:
+                    selected=entry.get_text().strip()
+                    if selected!="Auto" and not valid(selected):
+                        notice.set_text("This IANA timezone is unavailable in the system timezone database.")
+                        continue
+                    try:
+                        ss.atomic(ss.STATE/CONFIG,selected)
+                    except OSError as exc:
+                        notice.set_text(str(exc))
+                        continue
+                    update()
+                    break
+            finally:
+                dialog.destroy()
+        group.add(button("Choose timezone…",change))
+        update()
+
     def prism_update_panel(self,settings):
         from diagnostics import VERSION
         from prism_update import check

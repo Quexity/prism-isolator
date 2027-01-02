@@ -1,4 +1,4 @@
-# Prism Isolator 2.2.17-experimental manual
+# Prism Isolator 2.2.18-experimental manual
 
 A local Linux desktop viewer for Cordial and other trusted X11 apps. Both Normal and Dev use approved Cordial. App library buttons open local file pickers. They do not transmit any files.
 
@@ -10,8 +10,8 @@ Normal is the default when no mode has been chosen. Stop all sessions to switch 
 
 Run the matching installer as your regular user.
 
-    bash Prism-Isolator-2.2.17-experimental-Revolution.sh --check
-    bash Prism-Isolator-2.2.17-experimental-Revolution.sh
+    bash Prism-Isolator-2.2.18-experimental-Revolution.sh --check
+    bash Prism-Isolator-2.2.18-experimental-Revolution.sh
 
 ## Cordial setup
 
@@ -119,6 +119,10 @@ Open the imported official Revolution app, turn on **control**, and click its ac
 The viewer accepts a request only from the private trusted app process tree. The browser gets a fresh loopback callback with the required exact /callback path and an unpredictable one-use query parameter. One valid response goes to the original Revolution listener. The desktop browser, portal and provider may retain navigation history. The launcher does not persist the callback, forward browser cookies or open arbitrary addresses. This does not handle Roblox login, account credentials, or diagnostic reports.
 
 Verified with an offline hotfix5 client and mock browser. Actual Discord and Patreon authentication is untested. Version 1.3.0 used a path suffix the dashboard rejects. This release preserves the dashboard path and validates the one-use state before forwarding only the sessionId to the private app. A missing desktop portal, a blocked local redirect or changed provider parameters can prevent sign-in. Check the private session logs for the fixed sign-in status messages. Never share the browser URL or paste it into the viewer. There is no less restrictive fallback.
+
+## Session timezone
+
+In **Settings → Session timezone**, Auto uses the system timezone. You can also choose an IANA name such as `America/New_York`. The selection applies when a session next starts. Prism’s diagnostic timestamps stay in UTC. A report’s plain text can reflect the app’s local timezone when the app uses it. Discord displays native timestamps using the reader’s Discord client settings.
 
 ## Function keys
 
